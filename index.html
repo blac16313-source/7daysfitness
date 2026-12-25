@@ -9,6 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="style.css" />
+<script>document.documentElement.classList.add("js");</script>
 </head>
 <body>
 
@@ -35,7 +36,7 @@
       <a class="btn btn-line" href="plans.html">See plans →</a>
     </div>
   </div>
-  <div class="hero-photo" role="img" aria-label="Gym photo placeholder"><span>Add gym photo</span></div>
+  <div class="hero-photo" role="img" aria-label="Gym photo placeholder"><div class="hero-photo-text"><b>STRONG</b><span>Coached sessions every day</span></div></div>
   <div class="hero-badge float"><b>7</b><span>days open<br>every week</span></div>
   <div class="ticker"><div class="ticker-track">
     <span>STRENGTH</span><i></i><span>CARDIO</span><i></i><span>YOGA</span><i></i><span>HIIT</span><i></i><span>PERSONAL TRAINING</span><i></i><span>RECOVERY</span><i></i>
@@ -67,7 +68,7 @@
       <p>We're open every day so your routine never breaks. Coaches check your form, update your plan and push you when it counts.</p>
       <a class="btn btn-lime" href="visit.html">Start free</a>
     </div>
-    <div class="split-photo reveal d1" role="img" aria-label="Gym photo placeholder"><span>Add photo</span></div>
+    <div class="split-photo reveal d1" role="img" aria-label="Gym photo placeholder"><div class="hero-photo-text"><b>NO EXCUSES</b><span>Open 7 days a week</span></div></div>
   </div>
 </section>
 
@@ -102,6 +103,7 @@
 
   const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: 0.12 });
   document.querySelectorAll(".reveal").forEach(el => io.observe(el));
+  setTimeout(() => document.querySelectorAll(".reveal").forEach(el => el.classList.add("in")), 2500);
 
   document.querySelectorAll("[data-count]").forEach(el => {
     const c = new IntersectionObserver(es => es.forEach(e => {
