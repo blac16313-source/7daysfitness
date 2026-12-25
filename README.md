@@ -118,3 +118,7 @@ Coming later, schema-ready hooks already in SQL (`branches`, `diet_plans`,
 ## Public website Menu button
 
 Owner → Settings → **Public website Menu button** can show/hide the Menu button (with **Gym Management** login) on the public website. The choice is saved in `settings.show_management_menu` and exposed only as a boolean through `public_settings`; direct `/app/` access always remains available. Run the updated `supabase/schema.sql` (or `supabase/20261226_public_menu_visibility.sql`) once.
+
+
+## Website Editor
+Owner login → **Website Editor**: edit plans (price/features/Popular/order), trainers (name/role/bio/photo upload), classes, notices, hero headline/subtext/image, trial text, contact/address/hours and Menu visibility. Staff can use it only if owner enables **Website Editor** permission for them. Run updated `supabase/schema.sql` (or `supabase/20261226_website_editor.sql`) once — it creates the public `website-images` Storage bucket + policies. Public pages read live Supabase views and fall back to built-in content until data/SQL is ready.

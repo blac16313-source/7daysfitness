@@ -37,3 +37,5 @@ button,input,select,textarea{font:inherit}a{color:var(--lime)}.hidden{display:no
 .perm-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.perm{font-size:11px;background:#10160f;border:1px solid var(--line);border-radius:99px;padding:5px 9px;color:var(--muted)}.perm.on{color:var(--lime);border-color:#4a642f}
 @media print{body *{visibility:hidden}#receiptBox,#receiptBox *{visibility:visible}#receiptBox{position:absolute;inset:0}}
 @media(max-width:680px){.qr-box svg{width:190px;height:190px}.member-head{gap:11px}.perm-grid{grid-template-columns:1fr}}
+
+.website-thumb{width:120px;height:80px;object-fit:cover;border-radius:12px;margin-top:8px;display:block}

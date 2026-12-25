@@ -8,19 +8,19 @@ const daysLeft=d=>d?Math.ceil((new Date(d+"T00:00:00")-new Date(today()+"T00:00:
 const fmtD=d=>d?new Date(d+"T00:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"}):"—";
 const DAYS=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
 let S={user:null,profile:null,role:"member",page:"overview",search:"",prefill:{},
- data:{members:[],staff:[],directory:[],plans:[],payments:[],attendance:[],classes:[],bookings:[],leads:[],notices:[],tasks:[],events:[],notifications:[],staffAttendance:[],salaryPayments:[],settings:{gym_name:"7DaysFitness",show_management_menu:true}}};
+ data:{members:[],staff:[],directory:[],plans:[],payments:[],attendance:[],classes:[],bookings:[],leads:[],notices:[],tasks:[],events:[],notifications:[],staffAttendance:[],salaryPayments:[],settings:{gym_name:"7DaysFitness",show_management_menu:true},websiteTrainers:[]}};
 const isOwner=()=>S.role==="owner", isStaff=()=>["owner","staff"].includes(S.role);
 const myMember=()=>S.data.members.find(m=>m.user_id===S.user?.id)||null;
 const memberName=id=>S.data.members.find(m=>m.id===id)?.name||"Member";
 const staffName=id=>(S.data.staff.find(s=>s.id===id)||S.data.directory.find(s=>s.id===id))?.name||"—";
-const PERMS=[["members","Members: view/edit"],["payments","Payments & dues"],["attendance","Member attendance / QR"],["plans","Membership plans"],["classes","Classes"],["leads","Leads / trials"],["notices","Notices"],["notifications","Expiry reminders"],["tasks","Assigned tasks"],["reports","Reports & analytics"]];
+const PERMS=[["members","Members: view/edit"],["payments","Payments & dues"],["attendance","Member attendance / QR"],["plans","Membership plans"],["classes","Classes"],["leads","Leads / trials"],["notices","Notices"],["notifications","Expiry reminders"],["tasks","Assigned tasks"],["reports","Reports & analytics"],["website","Website Editor: plans/trainers/pages"]];
 const LOGIN_DOMAIN="7daysfitness.local";
 const cleanUsername=v=>String(v||"").trim().toLowerCase().replace(/\s+/g,"");
 const usernameToEmail=v=>{const u=cleanUsername(v);if(!u)return "";if(!u.includes("@"))return u+"@"+LOGIN_DOMAIN;if(u.endsWith("@7daysfitness"))return u+".local";return u};
 const displayUsername=v=>{const u=cleanUsername(v);return u.endsWith("@"+LOGIN_DOMAIN)?u.slice(0,-6):u};
 const recordUsername=r=>displayUsername(r?.username||r?.email||"");
 const myStaff=()=>S.data.staff.find(x=>x.user_id===S.user?.id)||null;
-const PAGE_PERM={members:"members",checkin:"attendance",attendance:"attendance",payments:"payments",memberships:"plans",classes:"classes",leads:"leads",notices:"notices",notifications:"notifications",tasks:"tasks",reports:"reports"};
+const PAGE_PERM={members:"members",checkin:"attendance",attendance:"attendance",payments:"payments",memberships:"plans",classes:"classes",leads:"leads",notices:"notices",notifications:"notifications",tasks:"tasks",reports:"reports",website:"website"};
 const hasPerm=k=>isOwner()||(S.role==="staff"&&myStaff()?.permissions?.[k]===true);
 const canPage=pg=>S.role!=="staff"||["overview","staffprofile"].includes(pg)||hasPerm(PAGE_PERM[pg]||pg);
 const assignedMembers=id=>S.data.members.filter(m=>m.trainer_id===id);
@@ -55,11 +55,11 @@ const planOpts=()=>S.data.plans.map(p=>({v:p.id,l:`${p.name} — ${money(p.price
 const ENT={
  member:{table:"members",label:"Member",fields:[["name","Member name","text",1],["phone","Mobile number","tel",1],["photo_url","Member photo","photo",0,null,"wide"],["member_code","Member ID (blank = auto)","text"],["username","Member login username (e.g. kabir@7daysfitness)","text"],["email","Login email / contact email","email"],["date_of_birth","Date of birth (birthday wishes)","date"],["age","Age","number"],["gender","Gender","select",0,()=>["Female","Male","Other","Prefer not to say"].map(v=>({v,l:v}))],["address","Address","textarea",0,null,"wide"],["plan_id","Membership plan","select",0,planOpts],["trainer_id","Trainer","select",0,staffOpts],["join_date","Joining date","date"],["start_date","Membership start date","date"],["expiry_date","Membership expiry date","date"],["status","Active / Inactive status","select",0,()=>["Active","Frozen","Expired","Inactive"].map(v=>({v,l:v}))],["goal","Goal","text"],["emergency_name","Emergency contact name","text"],["emergency_phone","Emergency contact number","tel"],["notes","Notes","textarea",0,null,"wide"]]},
  staff:{table:"staff",label:"Staff / Trainer",fields:[["name","Full name","text",1],["phone","Mobile number","tel",1],["photo_url","Photo","photo",0,null,"wide"],["username","Staff login username (e.g. z@7daysfitness)","text"],["email","Login email / contact email","email"],["role","Staff role","select",1,()=>["Owner","Manager","Trainer","Front Desk","Cleaner","Other"].map(v=>({v,l:v}))],["date_of_birth","Date of birth","date"],["joining_date","Joining date","date"],["address","Address","textarea",0,null,"wide"],["emergency_name","Emergency contact","text"],["emergency_phone","Emergency phone","tel"],["salary","Monthly salary (₹) — owner only","number"],["salary_day","Salary day of month","number"],["specialty","Specialty (trainers)","text"],["bio","Trainer profile bio (website)","textarea",0,null,"wide"],["is_trainer","Is a trainer","checkbox"],["is_public","Show trainer on website","checkbox"],["status","Status","select",0,()=>["Active","Inactive"].map(v=>({v,l:v}))],
- ["perm_members","Permission: Members","checkbox"],["perm_payments","Permission: Payments","checkbox"],["perm_attendance","Permission: Attendance","checkbox"],["perm_classes","Permission: Classes","checkbox"],["perm_leads","Permission: Leads","checkbox"],["perm_notices","Permission: Notices","checkbox"],["perm_notifications","Permission: Notifications","checkbox"],["perm_plans","Permission: Membership plans","checkbox"],["perm_tasks","Permission: Assigned tasks","checkbox"],["perm_reports","Permission: Reports & analytics","checkbox"]]},
+ ["perm_members","Permission: Members","checkbox"],["perm_payments","Permission: Payments","checkbox"],["perm_attendance","Permission: Attendance","checkbox"],["perm_classes","Permission: Classes","checkbox"],["perm_leads","Permission: Leads","checkbox"],["perm_notices","Permission: Notices","checkbox"],["perm_notifications","Permission: Notifications","checkbox"],["perm_plans","Permission: Membership plans","checkbox"],["perm_tasks","Permission: Assigned tasks","checkbox"],["perm_reports","Permission: Reports & analytics","checkbox"],["perm_website","Permission: Website Editor","checkbox"]]},
  salary:{table:"salary_payments",label:"Salary Payment",fields:[["staff_id","Staff / Trainer","select",1,staffOpts],["amount","Salary amount (₹)","number",1],["salary_month","Salary month (YYYY-MM)","text",1],["method","Method","select",0,()=>["Bank transfer","UPI","Cash","Online","Other"].map(v=>({v,l:v}))],["paid_on","Paid on","date"],["status","Status","select",0,()=>["Paid","Pending"].map(v=>({v,l:v}))],["gross_amount","Gross salary (₹)","number"],["deduction_amount","Half-day / absent deduction (₹)","number"],["half_days","Half days","number"],["absent_days","Absent days","number"],["note","Note","text",0,null,"wide"]]},
- plan:{table:"plans",label:"Plan",fields:[["name","Plan name","text",1],["plan_type","Plan type","select",1,()=>["Monthly","3 Months","6 Months","Yearly","Custom"].map(v=>({v,l:v}))],["price","Plan price (₹)","number",1],["duration","Duration (days) — Monthly 30 · 3M 90 · 6M 180 · Yearly 365","number",1],["description","Description","text",0,null,"wide"],["features","Features (comma separated)","textarea",0,null,"wide"],["is_public","Show on website","checkbox"],["is_active","Active","checkbox"]]},
+ plan:{table:"plans",label:"Plan",fields:[["name","Plan name","text",1],["plan_type","Plan type","select",1,()=>["Monthly","3 Months","6 Months","Yearly","Custom"].map(v=>({v,l:v}))],["price","Plan price (₹)","number",1],["duration","Duration (days) — Monthly 30 · 3M 90 · 6M 180 · Yearly 365","number",1],["description","Description","text",0,null,"wide"],["features","Features (comma separated)","textarea",0,null,"wide"],["is_public","Show on website","checkbox"],["is_active","Active","checkbox"],["is_popular","Popular plan badge","checkbox"],["sort_order","Website order (1 first)","number"]]},
  payment:{table:"payments",label:"Payment",fields:[["member_id","Member","select",1,memberOpts],["payment_type","Payment type","select",1,()=>["Membership fee","Refund","Other"].map(v=>({v,l:v}))],["total_fee","Total fee (₹)","number"],["amount","Amount paid / refunded (₹)","number",1],["method","Method","select",0,()=>["Cash","UPI","Online","Card","Bank transfer","Other"].map(v=>({v,l:v}))],["paid_on","Paid on","date"],["period_start","Membership period start","date"],["period_end","Membership period end / expiry","date"],["note","Note","text",0,null,"wide"]]},
- class:{table:"classes",label:"Class",fields:[["name","Class name","text",1],["weekday","Day","select",1,()=>DAYS.map((l,v)=>({v,l}))],["starts_at","Starts","time",1],["ends_at","Ends","time"],["trainer_id","Trainer","select",0,staffOpts],["capacity","Capacity","number"],["description","Description","textarea",0,null,"wide"],["is_public","Show on website","checkbox"],["is_active","Active","checkbox"]]},
+ class:{table:"classes",label:"Class",fields:[["name","Class name","text",1],["image_url","Class image (upload or leave blank)","photo",0,null,"wide"],["weekday","Day","select",1,()=>DAYS.map((l,v)=>({v,l}))],["starts_at","Starts","time",1],["ends_at","Ends","time"],["trainer_id","Trainer","select",0,staffOpts],["capacity","Capacity","number"],["description","Description","textarea",0,null,"wide"],["is_public","Show on website","checkbox"],["is_active","Active","checkbox"]]},
  lead:{table:"leads",label:"Lead",fields:[["name","Name","text",1],["phone","Phone","tel",1],["email","Email","email"],["interest","Interested in","text"],["preferred_date","Preferred trial date","date"],["status","Status","select",0,()=>["New","Contacted","Trial booked","Converted","Lost"].map(v=>({v,l:v}))],["message","Message","textarea",0,null,"wide"]]},
  notice:{table:"notices",label:"Notice",fields:[["title","Title","text",1, null,"wide"],["body","Message","textarea",1,null,"wide"],["audience","Audience","select",0,()=>[{v:"all",l:"Everyone"},{v:"member",l:"Members"},{v:"staff",l:"Staff"},{v:"owner",l:"Owner"}]],["is_public","Show on website","checkbox"],["published","Published","checkbox"]]},
  task:{table:"tasks",label:"Task",fields:[["title","Task","text",1,null,"wide"],["details","Details","textarea",0,null,"wide"],["assigned_to","Assign to","select",0,staffOpts],["due_date","Due date","date"],["status","Status","select",0,()=>["Open","Done"].map(v=>({v,l:v}))]]}
@@ -67,11 +67,11 @@ const ENT={
 
 /* ---------- Navigation by role ---------- */
 const NAV={
- owner:[["overview","◫","Dashboard"],["members","♙","Members"],["memberships","▤","Plans"],["checkin","✓","Attendance"],["payments","₹","Payments"],["notifications","🔔","Expiry Reminders"],["reports","📊","Reports & Analytics"],["staff","♟","Trainer & Staff"],["classes","◷","Classes"],["leads","✉","Leads / Trials"],["notices","📣","Notices"],["tasks","☑","Tasks"],["settings","⚙","Settings"]],
- staff:[["overview","◫","Dashboard"],["members","♙","Members"],["memberships","▤","Plans"],["checkin","✓","Attendance"],["payments","₹","Payments"],["notifications","🔔","Expiry Reminders"],["reports","📊","Reports"],["staffprofile","♟","My Trainer/Staff Profile"],["classes","◷","Classes"],["leads","✉","Leads / Trials"],["notices","📣","Notices"],["tasks","☑","My tasks"]],
+ owner:[["overview","◫","Dashboard"],["members","♙","Members"],["memberships","▤","Plans"],["checkin","✓","Attendance"],["payments","₹","Payments"],["notifications","🔔","Expiry Reminders"],["reports","📊","Reports & Analytics"],["staff","♟","Trainer & Staff"],["classes","◷","Classes"],["leads","✉","Leads / Trials"],["notices","📣","Notices"],["tasks","☑","Tasks"],["website","✎","Website Editor"],["settings","⚙","Settings"]],
+ staff:[["overview","◫","Dashboard"],["members","♙","Members"],["memberships","▤","Plans"],["checkin","✓","Attendance"],["payments","₹","Payments"],["notifications","🔔","Expiry Reminders"],["reports","📊","Reports"],["staffprofile","♟","My Trainer/Staff Profile"],["classes","◷","Classes"],["leads","✉","Leads / Trials"],["notices","📣","Notices"],["tasks","☑","My tasks"],["website","✎","Website Editor"]],
  member:[["overview","◫","My gym"],["classes","◷","Classes"],["payments","₹","My payments"],["attendance","✓","My attendance / QR"],["notices","📣","Notices"],["notifications","🔔","My notifications"],["profile","♙","My profile"]]
 };
-const TITLES={overview:"Overview",checkin:"Attendance",members:"Members",payments:"Payments",classes:"Classes",staff:"Staff & Trainers",memberships:"Membership Plans",leads:"Leads / Free Trials",notices:"Notices",tasks:"Tasks",reports:"Reports & Analytics",settings:"Settings",attendance:"Attendance",notifications:"Expiry Reminders",staffprofile:"My Staff Profile",profile:"My Profile"};
+const TITLES={overview:"Overview",checkin:"Attendance",members:"Members",payments:"Payments",classes:"Classes",staff:"Staff & Trainers",memberships:"Membership Plans",leads:"Leads / Free Trials",notices:"Notices",tasks:"Tasks",reports:"Reports & Analytics",settings:"Settings",attendance:"Attendance",notifications:"Expiry Reminders",staffprofile:"My Staff Profile",profile:"My Profile",website:"Website Editor"};
 function renderNav(){
  $("nav").innerHTML=`<div class="nav-label">${S.role.toUpperCase()} WORKSPACE</div>`+
   NAV[S.role].filter(([p])=>canPage(p)).map(([p,i,l])=>`<button class="nav-btn ${S.page===p?"active":""}" data-nav="${p}"><span class="nav-icon">${i}</span>${l}</button>`).join("");
@@ -426,6 +426,60 @@ function pageNotifications(){
   S.role==="member"?"":`<a class="btn small" target="_blank" rel="noopener" href="${n.channel==="SMS"?smsLink(n.phone,n.message):waLink(n.phone,n.message)}" data-notif-open="${n.id}">Open ${esc(n.channel)}</a>${n.status!=="Sent"?`<button class="btn small primary" data-notif-sent="${n.id}">Mark sent</button>`:""}`,statusPill(n.status))).join("")||empty("No notifications queued yet.")}</div></div>`;
 }
 
+
+function websiteTrainers(){return isOwner()?S.data.staff.filter(x=>x.is_trainer):(S.data.websiteTrainers||[])}
+function pageWebsite(){
+ if(!hasPerm("website"))return head("Website Editor","Owner only — or staff the owner grants Website Editor permission.")+`<div class="card">${empty("You do not have website permission. Ask the owner to enable Website Editor in your staff permissions.")}</div>`;
+ const g=S.data.settings,plans=[...S.data.plans].sort((a,b)=>(a.sort_order??99)-(b.sort_order??99)||a.price-b.price);
+ const f=(n,l,v="",type="text")=>`<label class="field"><span>${l}</span><input name="${n}" type="${type}" value="${esc(v||"")}"></label>`;
+ const ta=(n,l,v="")=>`<label class="field wide"><span>${l}</span><textarea name="${n}" rows="2">${esc(v||"")}</textarea></label>`;
+ return head("Website Editor","Owner controls the public website from here — plans, trainers, classes, notices, hero, trial text, contact and Menu visibility. Save → public pages update from Supabase.",`<a class="btn" href="../" target="_blank" rel="noopener">View website ↗</a>`)+
+ `<div class="card"><div class="card-head"><div><h2>Hero, trial & contact</h2><p>Homepage headline/image, free-trial text, address, hours and Menu button.</p></div></div>
+ <form id="websiteSettingsForm" class="form-grid">
+ ${f("gym_name","Gym name",g.gym_name)}${f("phone","Phone",g.phone,"tel")}${f("email","Email",g.email,"email")}${f("whatsapp","WhatsApp number",g.whatsapp,"tel")}
+ ${f("instagram","Instagram handle / link",g.instagram)}${f("hours","Hours",g.hours)}
+ ${ta("address","Address",g.address)}${ta("hero_headline","Hero headline (one line per row)",g.hero_headline||"TRAIN\nHARD.\nEVERY DAY.")}
+ ${ta("hero_subtext","Hero subtext",g.hero_subtext)}${f("hero_image_url","Hero image URL (or upload below)",g.hero_image_url,"url")}
+ <label class="field wide"><span>Upload hero image</span><input name="hero_image_file" type="file" accept="image/*">${g.hero_image_url?`<img class="website-thumb" src="${esc(g.hero_image_url)}" alt="">`:""}</label>
+ ${f("trial_heading","Trial heading",g.trial_heading)}${f("trial_button_text","Trial button text",g.trial_button_text)}${ta("trial_text","Trial text",g.trial_text)}
+ <label class="check wide"><input type="checkbox" name="show_management_menu" ${g.show_management_menu===false?"":"checked"}> <span><b>Show Menu button on public website</b><br><small class="muted">Hide it anytime; direct /app/ login always works.</small></span></label>
+ <div class="form-actions"><button class="btn primary" type="submit">Save website</button></div></form></div>
+ <div class="card"><div class="card-head"><div><h2>Website plans</h2><p>Name, price, duration, features, Popular badge, order, show/hide.</p></div>${addBtn("plan","Add Plan")}</div>
+ <div class="list">${plans.map(p=>item(esc(p.name),`${money(p.price)} · ${p.duration} days · ${esc(p.features||p.description||"")}`,editBtn("plan",p.id)+delBtn("plan",p.id,p.name),p.is_popular?`<span class="pill">POPULAR</span>`:p.is_public&&p.is_active?`<span class="pill">On website</span>`:`<span class="pill grey">Hidden</span>`)).join("")||empty("No plans yet.")}</div></div>
+ <div class="card"><div class="card-head"><div><h2>Trainers on website</h2><p>Name, role/specialty, bio and photo. Upload goes to Supabase Storage.</p></div><button class="btn primary" data-website-trainer="">+ Add Trainer</button></div>
+ <div class="list">${websiteTrainers().map(t=>item(esc(t.name),`${esc(t.specialty||t.role||"Coach")}${t.bio?" · "+esc(t.bio):""}`,`<button class="btn small" data-website-trainer="${t.id}">Edit</button>`,t.is_public&&t.status==="Active"?`<span class="pill">On website</span>`:`<span class="pill grey">Hidden</span>`)).join("")||empty("No trainers yet. Add the first trainer profile.")}</div></div>
+ <div class="grid2"><div class="card"><div class="card-head"><div><h2>Classes</h2><p>Schedule, trainer, image, show/hide.</p></div>${addBtn("class","Add Class")}</div>
+ <div class="list">${S.data.classes.map(c=>item(esc(c.name),`${DAYS[c.weekday]} · ${String(c.starts_at).slice(0,5)} · ${esc(staffName(c.trainer_id))}`,editBtn("class",c.id)+delBtn("class",c.id,c.name),c.is_public&&c.is_active?`<span class="pill">On website</span>`:`<span class="pill grey">Hidden</span>`)).join("")||empty("No classes yet.")}</div></div>
+ <div class="card"><div class="card-head"><div><h2>Notices</h2><p>Tick “Show on website” + Published.</p></div>${addBtn("notice","Add Notice")}</div>
+ <div class="list">${S.data.notices.map(n=>item(esc(n.title),esc(n.body),editBtn("notice",n.id)+delBtn("notice",n.id,n.title),n.is_public&&n.published?`<span class="pill">On website</span>`:`<span class="pill grey">Hidden</span>`)).join("")||empty("No notices yet.")}</div></div></div>`;
+}
+async function uploadWebsiteImage(file,folder){
+ if(!file)return null;
+ try{
+  const ext=(file.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"")||"jpg";
+  const path=folder+"/"+Date.now()+"-"+Math.random().toString(36).slice(2,8)+"."+ext;
+  const {error}=await sb.storage.from("website-images").upload(path,file,{upsert:false,contentType:file.type||undefined});
+  if(error)throw error;
+  return sb.storage.from("website-images").getPublicUrl(path).data.publicUrl;
+ }catch(e){
+  // Fallback only if storage bucket/SQL not run yet: compressed data URL.
+  const fake={elements:{photo_file:{files:[file]}}};return photoFromForm(fake);
+ }
+}
+function websiteTrainerForm(id){
+ const t=websiteTrainers().find(x=>x.id===id)||{};
+ showModal(id?"Edit trainer":"Add trainer",`<form id="websiteTrainerForm" class="form-grid" data-id="${id||""}">
+ <label class="field"><span>Trainer name</span><input name="name" required value="${esc(t.name||"")}"></label>
+ <label class="field"><span>Role</span><input name="role" value="${esc(t.role||"Trainer")}"></label>
+ <label class="field"><span>Specialty</span><input name="specialty" value="${esc(t.specialty||"")}" placeholder="Strength · Muscle"></label>
+ <label class="field"><span>Website order</span><input name="website_sort" type="number" min="0" value="${t.website_sort??""}"></label>
+ <label class="field wide"><span>Bio</span><textarea name="bio" rows="3">${esc(t.bio||"")}</textarea></label>
+ <label class="field wide"><span>Photo URL</span><input name="photo_url" type="url" value="${esc(t.photo_url||"")}"></label>
+ <label class="field wide"><span>Or upload photo</span><input name="photo_file" type="file" accept="image/*">${t.photo_url?`<img class="website-thumb" src="${esc(t.photo_url)}" alt="">`:""}</label>
+ <label class="check"><input type="checkbox" name="is_public" ${t.is_public===false?"":"checked"}> Show on website</label>
+ <label class="check"><input type="checkbox" name="is_active" ${t.status==="Inactive"?"":"checked"}> Active</label>
+ <div class="form-actions"><button type="button" class="btn" onclick="document.getElementById('modal').classList.add('hidden')">Cancel</button><button class="btn primary" type="submit">Save trainer</button></div></form>`);
+}
 function pageSettings(){
  const g=S.data.settings;
  const f=(n,l,v="",type="text")=>`<label class="field"><span>${l}</span><input name="${n}" type="${type}" value="${esc(v||"")}"></label>`;
@@ -451,7 +505,7 @@ function pageSettings(){
   biometric attendance · multiple branches. Database hooks are ready; these are <b>not active yet</b> — QR attendance,
   WhatsApp/SMS reminder links and single-gym management are the current working system.</p></div>`;
 }
-const PAGES={overview:pageOverview,checkin:pageCheckin,members:pageMembers,staff:pageStaff,memberships:pagePlans,payments:pagePayments,classes:pageClasses,leads:pageLeads,notices:pageNotices,tasks:pageTasks,reports:pageReports,settings:pageSettings,attendance:pageAttendance,notifications:pageNotifications,staffprofile:pageStaffProfile,profile:pageProfile};
+const PAGES={overview:pageOverview,checkin:pageCheckin,members:pageMembers,staff:pageStaff,memberships:pagePlans,payments:pagePayments,classes:pageClasses,leads:pageLeads,notices:pageNotices,tasks:pageTasks,reports:pageReports,website:pageWebsite,settings:pageSettings,attendance:pageAttendance,notifications:pageNotifications,staffprofile:pageStaffProfile,profile:pageProfile};
 function render(){
  if(!NAV[S.role].find(n=>n[0]===S.page)||!canPage(S.page))S.page="overview";
  renderNav();$("content").innerHTML=(PAGES[S.page]||pageOverview)();
@@ -667,6 +721,7 @@ async function saveForm(e,type){
  e.preventDefault();const btn=e.target.querySelector('[type=submit]');btn.disabled=true;btn.textContent="Saving…";
  const values=cleanValues(type,e.target),cfg=ENT[type],col=COLLECTION[type];
  if(type==="member"||type==="staff"){const ph=await photoFromForm(e.target);if(ph)values.photo_url=ph}
+  if(type==="class"){const cf=e.target.elements.photo_file?.files?.[0];if(cf)values.image_url=await uploadWebsiteImage(cf,"classes")}
  try{
    const q=editing?sb.from(cfg.table).update(values).eq("id",editing.id).select().single()
                   :sb.from(cfg.table).insert(values).select().single();
@@ -721,6 +776,7 @@ document.addEventListener("click",async e=>{
    if(rec)await updateRow("staff_attendance",rec.id,{day_type:sdt.dataset.dayType},"staffAttendance");
    else await insertRow("staff_attendance",{staff_id:sdt.dataset.staffDay,attendance_date:today(),day_type:sdt.dataset.dayType,source:"Owner marked"},"staffAttendance");
    closeModal();render();toast(sdt.dataset.dayType+" marked ✓")}catch(err){alert(err.message)}return}
+ const wt=e.target.closest("[data-website-trainer]");if(wt)return websiteTrainerForm(wt.dataset.websiteTrainer);
  const sd=e.target.closest("[data-staff-detail]");if(sd)return staffDetail(sd.dataset.staffDetail);
  const md=e.target.closest("[data-member-detail]");if(md)return memberDetail(md.dataset.memberDetail);
  const rn=e.target.closest("[data-renew]");if(rn)return renewForm(rn.dataset.renew);
@@ -775,6 +831,16 @@ document.addEventListener("submit",async e=>{
  if(e.target.id==="manualQrForm"){e.preventDefault();const code=new FormData(e.target).get("code");const m=findByCode(code);
   if(!m)return alert("No member found for code: "+code);
   try{await attendanceToggle(m.id,"QR");render()}catch(err){alert(err.message)}return}
+ if(e.target.id==="websiteSettingsForm"){e.preventDefault();const v=Object.fromEntries(new FormData(e.target).entries());delete v.hero_image_file;
+   v.show_management_menu=!!e.target.elements.show_management_menu.checked;
+   try{const hf=e.target.elements.hero_image_file?.files?.[0];if(hf)v.hero_image_url=await uploadWebsiteImage(hf,"hero");
+    const {data,error}=await sb.from("settings").upsert({id:1,...v}).select().single();if(error)throw error;S.data.settings=data;
+    try{localStorage.setItem("7df_show_management_menu",v.show_management_menu?"1":"0")}catch(_){}
+    render();toast("Website saved ✓ — public pages updated")}catch(err){alert(err.message+" — run updated supabase/schema.sql first.")}}
+  if(e.target.id==="websiteTrainerForm"){e.preventDefault();const v=Object.fromEntries(new FormData(e.target).entries());
+   try{const pf=e.target.elements.photo_file?.files?.[0];if(pf)v.photo_url=await uploadWebsiteImage(pf,"trainers");
+    const {error}=await sb.rpc("save_website_trainer",{p_id:e.target.dataset.id||null,p_name:v.name,p_role:v.role||"Trainer",p_specialty:v.specialty||null,p_bio:v.bio||null,p_photo_url:v.photo_url||null,p_is_public:!!e.target.elements.is_public.checked,p_status:e.target.elements.is_active.checked?"Active":"Inactive",p_website_sort:v.website_sort?Number(v.website_sort):null});
+    if(error)throw error;await loadAll(false);closeModal();render();toast("Trainer saved ✓ — website updated")}catch(err){alert(err.message+" — run updated supabase/schema.sql first.")}}
  if(e.target.id==="settingsForm"){e.preventDefault();const v=Object.fromEntries(new FormData(e.target).entries());
   try{
    const {data,error}=await sb.from("settings").upsert({id:1,...v}).select().single();if(error)throw error;S.data.settings=data;
@@ -807,6 +873,7 @@ async function loadAll(show=true){
  entries.forEach(([k],i)=>{const r=results[i];if(r.error){errors.push(k+": "+r.error.message);return}
   S.data[k]=k==="settings"?(r.data||{gym_name:"7DaysFitness"}):(r.data||[])});
  if(isOwner())S.data.directory=S.data.staff;
+ if(S.role==="staff"&&hasPerm("website")){const wt=await sb.rpc("list_website_trainers");if(!wt.error)S.data.websiteTrainers=wt.data||[]}
  if(errors.length){$("setupBanner").innerHTML="<b>Database setup incomplete.</b> Run <code>supabase/schema.sql</code> in Supabase SQL Editor, then sign in again.<br>"+esc(errors.join(" · "));
   $("setupBanner").classList.remove("hidden")}else $("setupBanner").classList.add("hidden");
  if(show)render();

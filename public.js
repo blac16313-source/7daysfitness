@@ -24,40 +24,52 @@
   });
   const [settings,plans,classes,trainers,notices]=await Promise.all([
    sb.from("public_settings").select("*").maybeSingle(),
-   sb.from("public_plans").select("*").order("price"),
+   sb.from("public_plans").select("*").order("sort_order",{ascending:true,nullsFirst:false}).order("price"),
    sb.from("public_classes").select("*").order("weekday"),
-   sb.from("public_trainers").select("*"),
+   sb.from("public_trainers").select("*").order("website_sort",{ascending:true,nullsFirst:false}),
    sb.from("public_notices").select("*").order("created_at",{ascending:false}).limit(3)]);
+  let plansData=plans.data,trainersData=trainers.data;
+  if(plans.error)plansData=(await sb.from("public_plans").select("*").order("price")).data;
+  if(trainers.error)trainersData=(await sb.from("public_trainers").select("*")).data;
   const g=settings.data;
   if(g&&typeof g.show_management_menu==="boolean")applyMenuVisibility(g.show_management_menu);
   if(g){document.querySelectorAll("[data-gym-name]").forEach(el=>el.textContent=g.gym_name||el.textContent);
    const set=(id,val)=>{const el=document.getElementById(id);if(el&&val)el.textContent=val};
    set("gymAddress",g.address);set("gymPhone",g.phone);set("gymHours",g.hours);
+   const hh=document.getElementById("heroHeadline");
+   if(hh&&g.hero_headline)hh.innerHTML=String(g.hero_headline).split(/\n+/).filter(Boolean).map((l,i)=>`<span class="line-mask"><span class="${i===1?"outline-word":i===2?"lime":""}">${esc(l)}</span></span>`).join("");
+   set("heroSubtext",g.hero_subtext);
+   const hp=document.getElementById("heroPhoto");
+   if(hp&&g.hero_image_url)hp.style.backgroundImage=`linear-gradient(180deg,transparent 35%,rgba(0,0,0,.72)),url("${String(g.hero_image_url).replace(/"/g,"%22")}")`;
+   document.querySelectorAll("[data-trial-heading]").forEach(el=>{if(g.trial_heading)el.textContent=g.trial_heading});
+   document.querySelectorAll("[data-trial-text]").forEach(el=>{if(g.trial_text)el.textContent=g.trial_text});
+   document.querySelectorAll("[data-trial-button]").forEach(el=>{if(g.trial_button_text)el.textContent=g.trial_button_text});
    const strip=document.getElementById("contactStrip");
-   if(strip&&(g.phone||g.address||g.hours)){strip.innerHTML=
-     [g.address&&"📍 "+esc(g.address),g.phone&&"📞 "+esc(g.phone),g.hours&&"◷ "+esc(g.hours)].filter(Boolean).join("<span>·</span>");
+   if(strip&&(g.phone||g.address||g.hours||g.whatsapp||g.instagram)){strip.innerHTML=
+     [g.address&&"📍 "+esc(g.address),g.phone&&"📞 "+esc(g.phone),g.hours&&"◷ "+esc(g.hours),g.whatsapp&&"WhatsApp "+esc(g.whatsapp),g.instagram&&"Instagram "+esc(g.instagram)].filter(Boolean).join("<span>·</span>");
      strip.classList.remove("hidden")}}
   const livePlans=document.getElementById("livePlans");
-  if(livePlans&&plans.data?.length){livePlans.innerHTML=plans.data.map((p,i)=>`
-   <article class="plan ${i===1?"hot":""}">${i===1?'<span class="ribbon">POPULAR</span>':""}
+  if(livePlans&&plansData?.length){livePlans.innerHTML=plansData.map((p,i)=>{const hot=p.is_popular===true||(p.is_popular===undefined&&i===1);return `
+   <article class="plan ${hot?"hot":""}">${hot?'<span class="ribbon">POPULAR</span>':""}
    <h3>${esc(p.name.toUpperCase())}</h3><p class="price">₹${Number(p.price).toLocaleString("en-IN")}<small>/${p.duration} days</small></p>
    ${p.description?`<p>${esc(p.description)}</p>`:""}<ul>${String(p.features||"").split(",").filter(Boolean).map(f=>`<li>${esc(f.trim())}</li>`).join("")}</ul>
-   <a class="btn ${i===1?"btn-lime":"btn-line"} btn-block" href="visit.html">Choose ${esc(p.name)}</a></article>`).join("");
+   <a class="btn ${hot?"btn-lime":"btn-line"} btn-block" href="visit.html">Choose ${esc(p.name)}</a></article>`}).join("");
    document.getElementById("examplePlans")?.classList.add("hidden");
    document.getElementById("plansNote")?.classList.add("hidden");}
   const liveClasses=document.getElementById("liveClasses");
   if(liveClasses&&classes.data?.length){liveClasses.innerHTML=
    `<div class="sec-head"><p class="kicker">LIVE SCHEDULE</p><h2>This week at the gym.</h2></div><div class="grid3">`+
-   classes.data.map(c=>`<div class="card spot"><div class="card-img c3"><span>${esc(DAYS[c.weekday])}</span></div>
+   classes.data.map(c=>`<div class="card spot"><div class="card-img c3" ${c.image_url?`style="background-image:linear-gradient(180deg,transparent,rgba(0,0,0,.55)),url(\'${esc(c.image_url)}\');background-size:cover;background-position:center"`:""}><span>${esc(DAYS[c.weekday])}</span></div>
     <h3>${esc(c.name)}</h3><p>${String(c.starts_at).slice(0,5)}${c.ends_at?"–"+String(c.ends_at).slice(0,5):""}${c.trainer_name?" · "+esc(c.trainer_name):""}</p>
     ${c.description?`<p>${esc(c.description)}</p>`:""}</div>`).join("")+"</div>";
    liveClasses.classList.remove("hidden");}
-  const liveTrainers=document.getElementById("liveTrainers");
-  if(liveTrainers&&trainers.data?.length){liveTrainers.innerHTML=trainers.data.map((t,i)=>`
-   <article class="trainer"><div class="trainer-img t${(i%3)+1}"><span>${esc(t.name.split(" ").map(x=>x[0]).join(""))}</span></div>
+  if(trainersData?.length){const html=trainersData.map((t,i)=>`
+   <article class="trainer tilt reveal in"><div class="trainer-img t${(i%3)+1}" ${t.photo_url?`style="background-image:linear-gradient(180deg,transparent 45%,rgba(0,0,0,.65)),url('${esc(t.photo_url)}');background-size:cover;background-position:center"`:""}><span>${esc(t.specialty||t.role||"Coach")}</span></div>
    <div class="trainer-info"><h3>${esc(t.name)}</h3><p class="kicker lime">${esc((t.specialty||t.role||"Coach").toUpperCase())}</p>
    ${t.bio?`<p>${esc(t.bio)}</p>`:""}</div></article>`).join("");
+   document.querySelectorAll(".live-trainers").forEach(el=>el.innerHTML=html);
    document.getElementById("exampleTrainers")?.classList.add("hidden");
+   document.getElementById("homeExampleTrainers")?.classList.add("hidden");
    document.getElementById("trainersNote")?.classList.add("hidden");}
   const liveNotices=document.getElementById("liveNotices");
   if(liveNotices&&notices.data?.length){liveNotices.innerHTML=
