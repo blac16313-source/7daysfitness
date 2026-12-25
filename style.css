@@ -224,3 +224,8 @@ p { color: var(--muted); }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .js .reveal, .js .fade-up { opacity: 1; transform: none; }
 }
+
+/* Live data additions (2026-12-25) */
+.hidden{display:none!important}
+.contact-strip{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center;padding:16px 20px;font-weight:700;font-size:14px}
+.contact-strip span{opacity:.45}

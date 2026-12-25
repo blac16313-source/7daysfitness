@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="style.css" />
 <script>document.documentElement.classList.add("js");</script>
-</head>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0e130e"><link rel="apple-touch-icon" href="icons/icon-192.png"></head>
 <body>
 
 <header class="nav" id="nav">
@@ -20,7 +20,7 @@
     <a href="plans.html" data-p="plans">Plans</a>
     <a href="trainers.html" data-p="trainers">Trainers</a>
     <a href="visit.html" data-p="visit" class="on">Visit</a>
-    <a class="nav-cta" href="visit.html">Free trial</a>
+    <a href="app/">Login</a><a class="nav-cta" href="visit.html">Free trial</a>
   </nav>
   <button class="menu-btn" id="menuBtn" aria-label="Open menu"><span></span><span></span></button>
 </header>
@@ -33,9 +33,9 @@
 
 <section class="sec visit">
   <div class="visit-info reveal">
-    <div class="info"><b>Address</b><p>Add the gym's full address here</p></div>
-    <div class="info"><b>Phone</b><p>Add the gym's phone number here</p></div>
-    <div class="info"><b>Hours</b><p>Open 7 days a week. Add daily hours here.</p></div>
+    <div class="info"><b>Address</b><p id="gymAddress">Add the gym's full address in app Settings</p></div>
+    <div class="info"><b>Phone</b><p id="gymPhone">Add the gym's phone in app Settings</p></div>
+    <div class="info"><b>Hours</b><p id="gymHours">Open 7 days a week.</p></div>
     <div class="hours">
       <div><span>Mon – Fri</span><b>6:00 AM – 10:00 PM</b></div>
       <div><span>Saturday</span><b>7:00 AM – 9:00 PM</b></div>
@@ -44,13 +44,16 @@
     <p class="note">Sample hours. Replace with the gym's real timings.</p>
   </div>
 
-  <form class="trial reveal d1" onsubmit="event.preventDefault(); this.reset(); alert('Thanks! We will contact you soon.');">
+  <form class="trial reveal d1" id="trialForm">
     <h3>BOOK YOUR FREE TRIAL</h3>
-    <label><span>Your name</span><input type="text" required /></label>
-    <label><span>Phone number</span><input type="tel" required /></label>
+    <label><span>Your name</span><input name="name" type="text" required /></label>
+    <label><span>Phone number</span><input name="phone" type="tel" required /></label>
     <label><span>Interested in</span>
-      <select><option>Strength</option><option>Cardio</option><option>Group classes</option><option>Personal training</option></select>
+      <select name="interest"><option>Strength</option><option>Cardio</option><option>Group classes</option><option>Personal training</option></select>
     </label>
+    <label><span>Preferred trial date</span><input name="preferred_date" type="date" /></label>
+    <label><span>Message (optional)</span><input name="message" type="text" placeholder="Morning batch, weight loss goal…" /></label>
+    <p id="trialMsg" class="note hidden"></p>
     <button class="btn btn-lime btn-block" type="submit">Send request</button>
   </form>
 </section>
@@ -65,7 +68,7 @@
   </div>
   <div class="footer-bottom">
     <p>&copy; 2026 7 Days Fitness Club</p>
-    <a class="staff-link" href="app/">Staff login</a>
+    <a class="staff-link" href="app/">Owner / Staff / Member login</a>
   </div>
 </footer>
 
@@ -99,5 +102,8 @@
     card.style.setProperty("--my", (e.clientY - r.top) + "px");
   }));
 </script>
-</body>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
+<script src="app/config.js"></script>
+<script src="public.js?v=20261225a"></script>
+<script src="pwa.js"></script></body>
 </html>
