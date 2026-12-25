@@ -503,3 +503,158 @@ grant select,insert,update,delete on public.branches,public.diet_plans,public.wo
 
 -- MAKE THE OWNER (run once, replace email):
 -- update public.profiles set role='owner' where lower(email)=lower('owner@example.com');
+
+-- =====================================================================
+-- 2026-12-25 username logins + granular permissions + half-day salary
+-- Username z@7daysfitness maps to Auth email z@7daysfitness.local.
+-- Owner creates staff/member logins via Edge Function create-gym-user.
+-- =====================================================================
+alter table public.profiles add column if not exists username text;
+alter table public.members add column if not exists username text;
+alter table public.staff add column if not exists username text;
+create unique index if not exists profiles_username_lower_idx on public.profiles(lower(username)) where username is not null;
+create unique index if not exists members_username_lower_idx on public.members(lower(username)) where username is not null;
+create unique index if not exists staff_username_lower_idx on public.staff(lower(username)) where username is not null;
+alter table public.staff_attendance add column if not exists day_type text not null default 'Full day'
+  check(day_type in ('Full day','Half day','Absent','Leave'));
+alter table public.staff_attendance add column if not exists note text;
+alter table public.salary_payments add column if not exists gross_amount numeric check(gross_amount is null or gross_amount>=0);
+alter table public.salary_payments add column if not exists deduction_amount numeric not null default 0 check(deduction_amount>=0);
+alter table public.salary_payments add column if not exists half_days numeric not null default 0 check(half_days>=0);
+alter table public.salary_payments add column if not exists absent_days numeric not null default 0 check(absent_days>=0);
+
+-- Strict permission: owner always; staff only if owner explicitly enabled it.
+create or replace function public.staff_permission(p text) returns boolean
+language sql stable security definer set search_path=public as $$
+  select public.is_owner() or coalesce(
+    (select (permissions->>p)::boolean from public.staff where user_id=auth.uid() limit 1), false)
+$$;
+create or replace function public.staff_can_any(ps text[]) returns boolean
+language sql stable security definer set search_path=public as $$
+  select public.is_owner() or exists(
+    select 1 from public.staff s, unnest(ps) p
+    where s.user_id=auth.uid() and coalesce((s.permissions->>p)::boolean,false))
+$$;
+
+-- Link new Auth users by username/email and store display username.
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path=public as $$
+declare r text := 'member'; uname text;
+begin
+  uname := case when lower(new.email) like '%@7daysfitness.local'
+    then replace(lower(new.email),'.local','') else lower(new.email) end;
+  if exists(select 1 from public.staff where lower(email)=lower(new.email) or lower(username)=uname) then r:='staff';
+  elsif exists(select 1 from public.members where lower(email)=lower(new.email) or lower(username)=uname) then r:='member'; end if;
+  insert into public.profiles(id,email,username,role) values(new.id,new.email,uname,r)
+    on conflict(id) do update set email=excluded.email,username=excluded.username;
+  update public.staff set user_id=new.id,username=coalesce(username,uname)
+    where (lower(email)=lower(new.email) or lower(username)=uname) and user_id is null;
+  update public.members set user_id=new.id,username=coalesce(username,uname)
+    where (lower(email)=lower(new.email) or lower(username)=uname) and user_id is null;
+  return new;
+end $$;
+
+-- Members are view-only: details changed by owner/authorised staff only.
+create or replace function public.update_my_member_profile_v2(
+  p_name text,p_phone text,p_goal text,p_emergency_name text,p_emergency_phone text,
+  p_photo_url text default null,p_date_of_birth date default null,p_age integer default null,
+  p_gender text default null,p_address text default null)
+returns void language plpgsql security definer set search_path=public as $$
+begin raise exception 'Member details are managed by the gym owner/authorised staff'; end $$;
+
+-- Granular staff RLS (replace broad staff policies; owner_all remains).
+drop policy if exists staff_members_read on public.members;
+create policy staff_members_read on public.members for select to authenticated
+  using(public.staff_can_any(array['members','payments','attendance','notifications','reports']));
+drop policy if exists staff_members_write on public.members;
+create policy staff_members_write on public.members for insert to authenticated
+  with check(public.staff_permission('members'));
+drop policy if exists staff_members_update on public.members;
+create policy staff_members_update on public.members for update to authenticated
+  using(public.staff_permission('members')) with check(public.staff_permission('members'));
+
+drop policy if exists payments_staff on public.payments;
+create policy payments_staff on public.payments for select to authenticated
+  using(public.staff_can_any(array['payments','reports']));
+drop policy if exists payments_staff_insert on public.payments;
+create policy payments_staff_insert on public.payments for insert to authenticated
+  with check(public.staff_permission('payments'));
+drop policy if exists payments_staff_update on public.payments;
+create policy payments_staff_update on public.payments for update to authenticated
+  using(public.staff_permission('payments')) with check(public.staff_permission('payments'));
+
+drop policy if exists attendance_staff on public.attendance;
+create policy attendance_staff on public.attendance for all to authenticated
+  using(public.staff_permission('attendance')) with check(public.staff_permission('attendance'));
+
+drop policy if exists plans_staff_insert on public.plans;
+create policy plans_staff_insert on public.plans for insert to authenticated
+  with check(public.staff_permission('plans'));
+drop policy if exists plans_staff_update on public.plans;
+create policy plans_staff_update on public.plans for update to authenticated
+  using(public.staff_permission('plans')) with check(public.staff_permission('plans'));
+
+drop policy if exists classes_staff_write on public.classes;
+create policy classes_staff_write on public.classes for insert to authenticated
+  with check(public.staff_permission('classes'));
+drop policy if exists classes_staff_update on public.classes;
+create policy classes_staff_update on public.classes for update to authenticated
+  using(public.staff_permission('classes')) with check(public.staff_permission('classes'));
+
+drop policy if exists leads_staff on public.leads;
+create policy leads_staff on public.leads for select to authenticated
+  using(public.staff_permission('leads'));
+drop policy if exists leads_staff_insert on public.leads;
+create policy leads_staff_insert on public.leads for insert to authenticated
+  with check(public.staff_permission('leads'));
+drop policy if exists leads_staff_update on public.leads;
+create policy leads_staff_update on public.leads for update to authenticated
+  using(public.staff_permission('leads')) with check(public.staff_permission('leads'));
+
+drop policy if exists notices_staff_insert on public.notices;
+create policy notices_staff_insert on public.notices for insert to authenticated
+  with check(public.staff_permission('notices'));
+drop policy if exists notices_staff_update on public.notices;
+create policy notices_staff_update on public.notices for update to authenticated
+  using(public.staff_permission('notices')) with check(public.staff_permission('notices'));
+
+drop policy if exists notifications_staff_read on public.notifications;
+create policy notifications_staff_read on public.notifications for select to authenticated
+  using(public.staff_permission('notifications'));
+drop policy if exists notifications_staff_insert on public.notifications;
+create policy notifications_staff_insert on public.notifications for insert to authenticated
+  with check(public.staff_permission('notifications'));
+drop policy if exists notifications_staff_update on public.notifications;
+create policy notifications_staff_update on public.notifications for update to authenticated
+  using(public.staff_permission('notifications')) with check(public.staff_permission('notifications'));
+
+drop policy if exists tasks_staff_read on public.tasks;
+create policy tasks_staff_read on public.tasks for select to authenticated
+  using(public.is_owner() or assigned_to=public.my_staff_id() or public.staff_permission('tasks'));
+drop policy if exists tasks_staff_insert on public.tasks;
+create policy tasks_staff_insert on public.tasks for insert to authenticated
+  with check(public.staff_permission('tasks'));
+drop policy if exists tasks_staff_update on public.tasks;
+create policy tasks_staff_update on public.tasks for update to authenticated
+  using(public.is_owner() or assigned_to=public.my_staff_id() or public.staff_permission('tasks'))
+  with check(public.is_owner() or assigned_to=public.my_staff_id() or public.staff_permission('tasks'));
+
+-- Staff attendance: own record only for staff; owner marks half/absent for anyone.
+drop policy if exists staff_attendance_staff_read on public.staff_attendance;
+create policy staff_attendance_staff_read on public.staff_attendance for select to authenticated
+  using(public.is_owner() or staff_id=public.my_staff_id());
+drop policy if exists staff_attendance_own_insert on public.staff_attendance;
+create policy staff_attendance_own_insert on public.staff_attendance for insert to authenticated
+  with check(staff_id=public.my_staff_id());
+drop policy if exists staff_attendance_own_update on public.staff_attendance;
+create policy staff_attendance_own_update on public.staff_attendance for update to authenticated
+  using(staff_id=public.my_staff_id()) with check(staff_id=public.my_staff_id());
+drop policy if exists bookings_staff on public.class_bookings;
+create policy bookings_staff on public.class_bookings for all to authenticated
+  using(public.staff_permission('classes')) with check(public.staff_permission('classes'));
+drop policy if exists events_staff_read on public.membership_events;
+create policy events_staff_read on public.membership_events for select to authenticated
+  using(public.staff_can_any(array['members','payments','reports']));
+drop policy if exists events_staff_insert on public.membership_events;
+create policy events_staff_insert on public.membership_events for insert to authenticated
+  with check(public.staff_can_any(array['members','payments']));

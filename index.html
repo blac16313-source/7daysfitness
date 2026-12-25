@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="style.css" />
 <script>document.documentElement.classList.add("js");</script>
-<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0e130e"><link rel="apple-touch-icon" href="icons/icon-192.png"></head>
+<meta name="theme-color" content="#0e130e"><link rel="apple-touch-icon" href="icons/icon-192.png"></head>
 <body>
 
 <header class="nav" id="nav">
@@ -20,7 +20,7 @@
     <a href="plans.html" data-p="plans">Plans</a>
     <a href="trainers.html" data-p="trainers">Trainers</a>
     <a href="visit.html" data-p="visit">Visit</a>
-    <a href="app/">Login</a><a class="nav-cta" href="visit.html">Free trial</a>
+    <a href="app/">Member / Staff Login</a><a class="nav-cta" href="visit.html">Free trial</a>
   </nav>
   <button class="menu-btn" id="menuBtn" aria-label="Open menu"><span></span><span></span></button>
 </header>
@@ -36,7 +36,7 @@
       <a class="btn btn-line" href="plans.html">See plans →</a>
     </div>
   </div>
-  <div class="hero-photo" role="img" aria-label="Gym photo placeholder"><div class="hero-photo-text"><b>STRONG</b><span>Coached sessions every day</span></div></div>
+  <div class="hero-photo" role="img" aria-label="Athlete training with battle ropes in a gym"><div class="hero-photo-text"><b>STRONG</b><span>Coached sessions every day</span></div></div>
   <div class="hero-badge float"><b>7</b><span>days open<br>every week</span></div>
   <div class="ticker"><div class="ticker-track">
     <span>STRENGTH</span><i></i><span>CARDIO</span><i></i><span>YOGA</span><i></i><span>HIIT</span><i></i><span>PERSONAL TRAINING</span><i></i><span>RECOVERY</span><i></i>
@@ -69,10 +69,16 @@
       <p>We're open every day so your routine never breaks. Coaches check your form, update your plan and push you when it counts.</p>
       <a class="btn btn-lime" href="visit.html">Start free</a>
     </div>
-    <div class="split-photo reveal d1" role="img" aria-label="Gym photo placeholder"><div class="hero-photo-text"><b>NO EXCUSES</b><span>Open 7 days a week</span></div></div>
+    <div class="split-photo reveal d1" role="img" aria-label="Athlete training with battle ropes in a gym"><div class="hero-photo-text"><b>NO EXCUSES</b><span>Open 7 days a week</span></div></div>
   </div>
 </section>
 
+<section class="sec" id="homePlans"><div class="sec-head reveal"><p class="kicker">MEMBERSHIP PLANS</p><h2>Pick your plan.</h2></div><div class="plans" id="livePlans"></div><div class="plans" id="examplePlans">
+<article class="plan reveal"><h3>MONTHLY</h3><p class="price">₹1,500<small>/30 days</small></p><ul><li>Gym floor access</li><li>Weights + cardio</li><li>Locker</li></ul><a class="btn btn-line btn-block" href="visit.html">Start monthly</a></article>
+<article class="plan hot reveal d1"><span class="ribbon">POPULAR</span><h3>PRO MONTHLY</h3><p class="price">₹2,500<small>/30 days</small></p><ul><li>Gym + group classes</li><li>Coached sessions</li><li>Progress tracking</li></ul><a class="btn btn-lime btn-block" href="visit.html">Start Pro</a></article>
+<article class="plan reveal d2"><h3>YEARLY</h3><p class="price">₹20,000<small>/365 days</small></p><ul><li>Best value</li><li>Gym + classes</li><li>Guest passes</li></ul><a class="btn btn-line btn-block" href="visit.html">Start yearly</a></article></div>
+<p class="note" id="plansNote">Example plans — live prices update from the gym software.</p></section>
+<section class="sec band software-band"><div class="split"><div class="split-text reveal"><p class="kicker">ALREADY A MEMBER?</p><h2>Your gym,<br><span class="orange">in your pocket.</span></h2><p>Members check plan, fees due, attendance and classes. Staff and owner run the full gym from one secure software login — install it once, stay signed in.</p><a class="btn btn-lime" href="app/">Open software login</a></div><div class="split-photo app-photo reveal d1"><div class="hero-photo-text"><b>7DF APP</b><span>Owner · Staff · Member</span></div></div></div></section>
 <section class="sec hidden" id="liveNotices"></section>
 <section class="cta-big reveal">
   <h2>YOUR FIRST SESSION<br>IS <span class="lime">ON US.</span></h2>
@@ -89,7 +95,7 @@
   </div>
   <div class="footer-bottom">
     <p>&copy; 2026 7 Days Fitness Club</p>
-    <a class="staff-link" href="app/">Owner / Staff / Member login</a>
+    <a class="staff-link" href="app/">Owner / Staff / Member software login</a>
   </div>
 </footer>
 
@@ -126,5 +132,5 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
 <script src="app/config.js"></script>
 <script src="public.js?v=20261225a"></script>
-<script src="pwa.js"></script></body>
+</body>
 </html>

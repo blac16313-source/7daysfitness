@@ -20,21 +20,24 @@ Supabase. Static HTML/CSS/JS — deploy the repo as-is (e.g. Vercel / GitHub Pag
   reports + CSV downloads, gym settings.
 - **Staff:** QR/manual attendance, member lookup/add/edit, payments + receipts,
   classes, leads, notices, notifications, tasks, own staff profile/attendance/
-  assigned members/salary records. Owner controls each staff member's
-  permissions (members/payments/attendance/classes/leads/notices/
-  notifications/reports). No other salaries, no settings, no deletes.
+  assigned members/salary records. Owner appoints each staff member's tasks/permissions
+  (members/payments/attendance/plans/classes/leads/notices/notifications/
+  tasks/reports), enforced in UI + RLS. Staff can edit members only with
+  Members permission; never other staff, salaries, settings, or deletes.
+  Owner marks half day/absent; salary payable auto-deducts (salary/30 ×
+  half-day 0.5 / absent 1).
 - **Member:** own plan + days left, Member ID + downloadable QR for attendance,
   trainer, payments/pending/receipts, attendance history, class booking
-  (capacity-checked), notices, notifications, profile editing (photo, DOB,
-  age, gender, address, emergency contact).
+  (capacity-checked), notices, notifications, view-only profile details (owner/authorised staff edit).
   Members can only ever read their own records (enforced by RLS, not just UI).
 - **Notifications:** membership expiry, payment due, renewal and birthday
   reminders generated from real records, with ready WhatsApp (`wa.me`) and SMS
   links plus a saved queue/log. Honest limit: automatic sending needs a
   WhatsApp/SMS provider account — without one, staff tap WhatsApp/SMS to send
   from their phone and mark sent in the log.
-- **Downloadable app (PWA):** `manifest.webmanifest` + `sw.js` + install
-  button on website and login/app. Install to home screen, offline app shell;
+- **Downloadable software (PWA):** only `/app/` is installable
+  (`manifest.webmanifest` scope `/app/`, install button on login/software,
+  not forced on the public website). Install once, persistent login, offline shell;
   live gym data always loads from Supabase (never stale-cached). Members/
   payments/attendance/staff/salary/notifications export as CSV; receipts and
   member QR download/print.
@@ -57,10 +60,15 @@ browser only — nothing is written to the database.
    "any signed-in user can do everything" policy.
 2. **Turn off public sign-up:** Authentication → Sign In / Providers →
    turn off "Allow new users to sign up".
-3. **Create logins:** Authentication → Users → Add user (tick
-   **Auto Confirm User**). Use the **same email** as the person's
-   member/staff record in the app — role and record link automatically
-   (staff email → staff role, member email → member role).
+3. **Deploy account-creation function (once):**
+   `supabase functions deploy create-gym-user`
+   (Supabase CLI linked to this project). It verifies the caller is owner
+   and uses the server-side service-role key — never put that key in the app.
+   Then owner uses **Create staff login / Create member login** in the app:
+   username like `z@7daysfitness` (mapped to Auth email
+   `z@7daysfitness.local`) + password owner decides + permissions for staff.
+   Manual fallback: Authentication → Users → Add user with that mapped email,
+   Auto Confirm, and same username in the staff/member record.
 4. **Make the owner** (SQL Editor, once, with the owner's login email):
    `update public.profiles set role='owner' where lower(email)=lower('owner@example.com');`
 5. **Deploy** this repo (Vercel/GitHub Pages). `app/config.js` holds the

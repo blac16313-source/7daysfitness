@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id);
-const sb=window.supabase?window.supabase.createClient(window.SUPABASE_URL,window.SUPABASE_ANON_KEY):null;
+const sb=window.supabase?window.supabase.createClient(window.SUPABASE_URL,window.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}):null;
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money=v=>"₹"+Number(v||0).toLocaleString("en-IN");
 const today=()=>new Date().toISOString().slice(0,10);
@@ -13,11 +13,21 @@ const isOwner=()=>S.role==="owner", isStaff=()=>["owner","staff"].includes(S.rol
 const myMember=()=>S.data.members.find(m=>m.user_id===S.user?.id)||(S.demo&&S.role==="member"?S.data.members[0]:null);
 const memberName=id=>S.data.members.find(m=>m.id===id)?.name||"Member";
 const staffName=id=>(S.data.staff.find(s=>s.id===id)||S.data.directory.find(s=>s.id===id))?.name||"—";
-const PERMS=[["members","Members"],["payments","Payments"],["attendance","Attendance"],["classes","Classes"],["leads","Leads"],["notices","Notices"],["notifications","Notifications"],["reports","Reports"]];
+const PERMS=[["members","Members: view/edit"],["payments","Payments & dues"],["attendance","Member attendance / QR"],["plans","Membership plans"],["classes","Classes"],["leads","Leads / trials"],["notices","Notices"],["notifications","Expiry reminders"],["tasks","Assigned tasks"],["reports","Reports & analytics"]];
+const LOGIN_DOMAIN="7daysfitness.local";
+const cleanUsername=v=>String(v||"").trim().toLowerCase().replace(/\s+/g,"");
+const usernameToEmail=v=>{const u=cleanUsername(v);if(!u)return "";if(!u.includes("@"))return u+"@"+LOGIN_DOMAIN;if(u.endsWith("@7daysfitness"))return u+".local";return u};
+const displayUsername=v=>{const u=cleanUsername(v);return u.endsWith("@"+LOGIN_DOMAIN)?u.slice(0,-6):u};
+const recordUsername=r=>displayUsername(r?.username||r?.email||"");
 const myStaff=()=>S.data.staff.find(x=>x.user_id===S.user?.id)||(S.demo&&S.role==="staff"?S.data.staff.find(x=>x.role==="Front Desk")||S.data.staff[0]:null);
-const hasPerm=k=>isOwner()||S.role!=="staff"||(myStaff()?.permissions?.[k]!==false);
+const PAGE_PERM={members:"members",checkin:"attendance",attendance:"attendance",payments:"payments",memberships:"plans",classes:"classes",leads:"leads",notices:"notices",notifications:"notifications",tasks:"tasks",reports:"reports"};
+const hasPerm=k=>isOwner()||(S.role==="staff"&&myStaff()?.permissions?.[k]===true);
+const canPage=pg=>S.role!=="staff"||["overview","staffprofile"].includes(pg)||hasPerm(PAGE_PERM[pg]||pg);
 const assignedMembers=id=>S.data.members.filter(m=>m.trainer_id===id);
 const staffToday=id=>S.data.staffAttendance.find(a=>a.staff_id===id&&a.attendance_date===today());
+const staffMonthAtt=(id,month=today().slice(0,7))=>S.data.staffAttendance.filter(a=>a.staff_id===id&&a.attendance_date.slice(0,7)===month);
+const staffDayCounts=(id,month)=>{const a=staffMonthAtt(id,month);return{full:a.filter(x=>!x.day_type||x.day_type==="Full day").length,half:a.filter(x=>x.day_type==="Half day").length,absent:a.filter(x=>x.day_type==="Absent").length,leave:a.filter(x=>x.day_type==="Leave").length}};
+const salaryCalc=(st,month=today().slice(0,7))=>{const c=staffDayCounts(st.id,month),gross=Number(st.salary||0),perDay=gross/30,deduction=Math.round(perDay*(c.half*.5+c.absent));return{...c,gross,deduction,net:Math.max(0,gross-deduction)}};
 const planName=m=>S.data.plans.find(p=>p.id===m.plan_id)?.name||m.plan||"No plan";
 const memberCode=m=>m.member_code||("7DF-"+String(m.id).slice(0,6).toUpperCase());
 const qrValue=m=>"7DF:"+ (m.qr_token||memberCode(m));
@@ -41,14 +51,14 @@ function expiryPill(m){const d=daysLeft(m.expiry_date);if(d===null)return status
 /* ---------- Demo data (browser-only, clearly labelled) ---------- */
 function demoData(){
  const t=today();
- const staff=[{id:"s1",name:"Rahul Sharma",phone:"98111 11111",email:"rahul@gym.in",role:"Trainer",salary:35000,salary_day:1,joining_date:addDays(t,-300),date_of_birth:"1995-04-12",address:"Bhopal",emergency_name:"Wife",emergency_phone:"98111 99999",permissions:{members:true,payments:false,attendance:true,classes:true,leads:false,notices:true,notifications:true,reports:false},is_trainer:true,specialty:"Strength & Conditioning",bio:"Powerlifting coach",is_public:true,status:"Active"},
- {id:"s2",name:"Priya Verma",phone:"98222 22222",email:"priya@gym.in",role:"Trainer",salary:32000,salary_day:1,joining_date:addDays(t,-240),date_of_birth:"1997-09-03",address:"Bhopal",emergency_name:"Husband",emergency_phone:"98222 99999",permissions:{members:true,payments:false,attendance:true,classes:true,leads:false,notices:true,notifications:true,reports:false},is_trainer:true,specialty:"Yoga & Mobility",bio:"Yoga instructor",is_public:true,status:"Active"},
- {id:"s3",name:"Aman Gupta",phone:"98333 33333",email:"aman@gym.in",role:"Front Desk",salary:22000,salary_day:5,joining_date:addDays(t,-120),date_of_birth:"2001-01-20",address:"Bhopal",emergency_name:"Father",emergency_phone:"98333 99999",permissions:{members:true,payments:true,attendance:true,classes:true,leads:true,notices:true,notifications:true,reports:false},is_trainer:false,specialty:"",bio:"",is_public:false,status:"Active"}];
+ const staff=[{id:"s1",name:"Rahul Sharma",phone:"98111 11111",email:"rahul@7daysfitness.local",username:"rahul@7daysfitness",role:"Trainer",salary:35000,salary_day:1,joining_date:addDays(t,-300),date_of_birth:"1995-04-12",address:"Bhopal",emergency_name:"Wife",emergency_phone:"98111 99999",permissions:{members:true,payments:false,attendance:true,plans:false,classes:true,leads:false,notices:true,notifications:true,tasks:true,reports:false},is_trainer:true,specialty:"Strength & Conditioning",bio:"Powerlifting coach",is_public:true,status:"Active"},
+ {id:"s2",name:"Priya Verma",phone:"98222 22222",email:"priya@7daysfitness.local",username:"priya@7daysfitness",role:"Trainer",salary:32000,salary_day:1,joining_date:addDays(t,-240),date_of_birth:"1997-09-03",address:"Bhopal",emergency_name:"Husband",emergency_phone:"98222 99999",permissions:{members:true,payments:false,attendance:true,plans:false,classes:true,leads:false,notices:true,notifications:true,tasks:true,reports:false},is_trainer:true,specialty:"Yoga & Mobility",bio:"Yoga instructor",is_public:true,status:"Active"},
+ {id:"s3",name:"Aman Gupta",phone:"98333 33333",email:"aman@7daysfitness.local",username:"aman@7daysfitness",role:"Front Desk",salary:22000,salary_day:5,joining_date:addDays(t,-120),date_of_birth:"2001-01-20",address:"Bhopal",emergency_name:"Father",emergency_phone:"98333 99999",permissions:{members:true,payments:true,attendance:true,plans:false,classes:true,leads:true,notices:true,notifications:true,tasks:true,reports:false},is_trainer:false,specialty:"",bio:"",is_public:false,status:"Active"}];
  const plans=[{id:"p1",name:"Basic Monthly",plan_type:"Monthly",price:1500,duration:30,description:"Gym floor access",features:"Weights, cardio, locker",is_public:true,is_active:true},
  {id:"p2",name:"Pro Monthly",plan_type:"Monthly",price:2500,duration:30,description:"Gym + group classes",features:"Everything in Basic, classes",is_public:true,is_active:true},
  {id:"p3",name:"Elite 3 Months",plan_type:"3 Months",price:10000,duration:90,description:"PT + diet plan",features:"Personal training, diet",is_public:true,is_active:true}];
  plans.push({id:"p4",name:"Pro 6 Months",plan_type:"6 Months",price:12000,duration:180,description:"Half-year value",features:"Gym + classes",is_public:true,is_active:true},{id:"p5",name:"Pro Yearly",plan_type:"Yearly",price:20000,duration:365,description:"Best value",features:"Gym + classes + guest passes",is_public:true,is_active:true},{id:"p6",name:"Custom PT Pack",plan_type:"Custom",price:8000,duration:45,description:"Custom duration",features:"Personal training",is_public:false,is_active:true});
- const members=[{id:"m1",user_id:"demo-member",name:"Kabir Singh",phone:"98765 43210",email:"kabir@mail.in",plan_id:"p2",plan:"Pro",trainer_id:"s1",join_date:addDays(t,-20),expiry_date:addDays(t,10),status:"Active",goal:"Build muscle",member_code:"7DF-2026-KABIR1",qr_token:"demo-kabir-qr",date_of_birth:addDays(t,-365*24),age:24,gender:"Male",address:"MG Road, Bhopal",start_date:addDays(t,-20),emergency_name:"Father",emergency_phone:"98100 00000"},
+ const members=[{id:"m1",user_id:"demo-member",name:"Kabir Singh",phone:"98765 43210",email:"kabir@7daysfitness.local",username:"kabir@7daysfitness",plan_id:"p2",plan:"Pro",trainer_id:"s1",join_date:addDays(t,-20),expiry_date:addDays(t,10),status:"Active",goal:"Build muscle",member_code:"7DF-2026-KABIR1",qr_token:"demo-kabir-qr",date_of_birth:addDays(t,-365*24),age:24,gender:"Male",address:"MG Road, Bhopal",start_date:addDays(t,-20),emergency_name:"Father",emergency_phone:"98100 00000"},
  {id:"m2",name:"Sneha Patel",phone:"97654 32109",email:"sneha@mail.in",plan_id:"p3",plan:"Elite Quarterly",trainer_id:"s2",join_date:addDays(t,-60),expiry_date:addDays(t,30),status:"Active",goal:"Weight loss",member_code:"7DF-2026-SNEHA1",qr_token:"demo-sneha-qr",date_of_birth:(Number(t.slice(0,4))-27)+t.slice(4),age:27,gender:"Female",address:"Arera Colony",start_date:addDays(t,-60),emergency_name:"Mother",emergency_phone:"98200 00000"},
  {id:"m3",name:"Rohan Mehta",phone:"96543 21098",email:"rohan@mail.in",plan_id:"p1",plan:"Basic",trainer_id:"s1",join_date:addDays(t,-35),expiry_date:addDays(t,-5),status:"Expired",goal:"Fitness",member_code:"7DF-2026-ROHAN1",qr_token:"demo-rohan-qr",age:31,gender:"Male",address:"Kolar Road",start_date:addDays(t,-35)},
  {id:"m4",name:"Ananya Rao",phone:"95432 10987",email:"ananya@mail.in",plan_id:"p2",plan:"Pro",trainer_id:"s2",join_date:addDays(t,-3),expiry_date:addDays(t,27),status:"Active",goal:"Yoga",member_code:"7DF-2026-ANANY1",qr_token:"demo-ananya-qr",age:22,gender:"Female",address:"Hoshangabad Road",start_date:t,emergency_name:"Sister",emergency_phone:"98300 00000"}];
@@ -64,7 +74,7 @@ function demoData(){
  tasks:[{id:"t1",title:"Call expiring members",details:"Members expiring in 7 days",assigned_to:"s3",due_date:t,status:"Open"},{id:"t2",title:"Clean power zone",assigned_to:"s1",due_date:addDays(t,1),status:"Open"}],
  events:[{id:"e1",member_id:"m1",event_type:"Renewal",plan_name:"Pro Monthly",start_date:addDays(t,-20),expiry_date:addDays(t,10),amount:2500,created_at:new Date().toISOString()},{id:"e2",member_id:"m3",event_type:"Expired",plan_name:"Basic Monthly",expiry_date:addDays(t,-5),created_at:new Date().toISOString()}],
  notifications:[{id:"nt1",member_id:"m1",channel:"WhatsApp",notification_type:"Membership expiry",title:"Expiry reminder",message:"Your membership expires in 10 days.",phone:"98765 43210",status:"Queued",scheduled_for:t,created_at:new Date().toISOString()}],
- staffAttendance:[{id:"sa1",staff_id:"s1",attendance_date:t,checked_in_at:new Date().toISOString(),source:"Manual"},{id:"sa2",staff_id:"s3",attendance_date:t,checked_in_at:new Date().toISOString(),checked_out_at:new Date().toISOString(),source:"Manual"},{id:"sa3",staff_id:"s1",attendance_date:addDays(t,-1),checked_in_at:new Date().toISOString(),checked_out_at:new Date().toISOString(),source:"Manual"}],
+ staffAttendance:[{id:"sa0",staff_id:"s2",attendance_date:addDays(t,-2),day_type:"Half day",checked_in_at:new Date().toISOString(),checked_out_at:new Date().toISOString(),source:"Owner marked"},{id:"sa1",staff_id:"s1",attendance_date:t,checked_in_at:new Date().toISOString(),source:"Manual"},{id:"sa2",staff_id:"s3",attendance_date:t,checked_in_at:new Date().toISOString(),checked_out_at:new Date().toISOString(),source:"Manual"},{id:"sa3",staff_id:"s1",attendance_date:addDays(t,-1),checked_in_at:new Date().toISOString(),checked_out_at:new Date().toISOString(),source:"Manual"}],
  salaryPayments:[{id:"sal1",staff_id:"s1",amount:35000,salary_month:t.slice(0,7),method:"Bank transfer",paid_on:t,status:"Paid",receipt_no:"7DF-SAL-DEMO1"},{id:"sal2",staff_id:"s2",amount:32000,salary_month:t.slice(0,7),method:"UPI",paid_on:t,status:"Paid",receipt_no:"7DF-SAL-DEMO2"}],
  settings:{gym_name:"7DaysFitness",phone:"",address:"",hours:"Open 7 days"}};
 }
@@ -74,10 +84,10 @@ const memberOpts=()=>S.data.members.map(m=>({v:m.id,l:m.name+" · "+m.phone}));
 const staffOpts=()=>S.data.staff.concat(S.data.directory.filter(d=>!S.data.staff.find(s=>s.id===d.id))).map(s=>({v:s.id,l:s.name+(s.role?" · "+s.role:"")}));
 const planOpts=()=>S.data.plans.map(p=>({v:p.id,l:`${p.name} — ${money(p.price)} / ${p.duration}d`}));
 const ENT={
- member:{table:"members",label:"Member",fields:[["name","Member name","text",1],["phone","Mobile number","tel",1],["photo_url","Member photo","photo",0,null,"wide"],["member_code","Member ID (blank = auto)","text"],["email","Email (for member login)","email"],["date_of_birth","Date of birth (birthday wishes)","date"],["age","Age","number"],["gender","Gender","select",0,()=>["Female","Male","Other","Prefer not to say"].map(v=>({v,l:v}))],["address","Address","textarea",0,null,"wide"],["plan_id","Membership plan","select",0,planOpts],["trainer_id","Trainer","select",0,staffOpts],["join_date","Joining date","date"],["start_date","Membership start date","date"],["expiry_date","Membership expiry date","date"],["status","Active / Inactive status","select",0,()=>["Active","Frozen","Expired","Inactive"].map(v=>({v,l:v}))],["goal","Goal","text"],["emergency_name","Emergency contact name","text"],["emergency_phone","Emergency contact number","tel"],["notes","Notes","textarea",0,null,"wide"]]},
- staff:{table:"staff",label:"Staff / Trainer",fields:[["name","Full name","text",1],["phone","Mobile number","tel",1],["photo_url","Photo","photo",0,null,"wide"],["email","Email (for staff login)","email"],["role","Staff role","select",1,()=>["Owner","Manager","Trainer","Front Desk","Cleaner","Other"].map(v=>({v,l:v}))],["date_of_birth","Date of birth","date"],["joining_date","Joining date","date"],["address","Address","textarea",0,null,"wide"],["emergency_name","Emergency contact","text"],["emergency_phone","Emergency phone","tel"],["salary","Monthly salary (₹) — owner only","number"],["salary_day","Salary day of month","number"],["specialty","Specialty (trainers)","text"],["bio","Trainer profile bio (website)","textarea",0,null,"wide"],["is_trainer","Is a trainer","checkbox"],["is_public","Show trainer on website","checkbox"],["status","Status","select",0,()=>["Active","Inactive"].map(v=>({v,l:v}))],
- ["perm_members","Permission: Members","checkbox"],["perm_payments","Permission: Payments","checkbox"],["perm_attendance","Permission: Attendance","checkbox"],["perm_classes","Permission: Classes","checkbox"],["perm_leads","Permission: Leads","checkbox"],["perm_notices","Permission: Notices","checkbox"],["perm_notifications","Permission: Notifications","checkbox"],["perm_reports","Permission: Reports","checkbox"]]},
- salary:{table:"salary_payments",label:"Salary Payment",fields:[["staff_id","Staff / Trainer","select",1,staffOpts],["amount","Salary amount (₹)","number",1],["salary_month","Salary month (YYYY-MM)","text",1],["method","Method","select",0,()=>["Bank transfer","UPI","Cash","Online","Other"].map(v=>({v,l:v}))],["paid_on","Paid on","date"],["status","Status","select",0,()=>["Paid","Pending"].map(v=>({v,l:v}))],["note","Note","text",0,null,"wide"]]},
+ member:{table:"members",label:"Member",fields:[["name","Member name","text",1],["phone","Mobile number","tel",1],["photo_url","Member photo","photo",0,null,"wide"],["member_code","Member ID (blank = auto)","text"],["username","Member login username (e.g. kabir@7daysfitness)","text"],["email","Login email / contact email","email"],["date_of_birth","Date of birth (birthday wishes)","date"],["age","Age","number"],["gender","Gender","select",0,()=>["Female","Male","Other","Prefer not to say"].map(v=>({v,l:v}))],["address","Address","textarea",0,null,"wide"],["plan_id","Membership plan","select",0,planOpts],["trainer_id","Trainer","select",0,staffOpts],["join_date","Joining date","date"],["start_date","Membership start date","date"],["expiry_date","Membership expiry date","date"],["status","Active / Inactive status","select",0,()=>["Active","Frozen","Expired","Inactive"].map(v=>({v,l:v}))],["goal","Goal","text"],["emergency_name","Emergency contact name","text"],["emergency_phone","Emergency contact number","tel"],["notes","Notes","textarea",0,null,"wide"]]},
+ staff:{table:"staff",label:"Staff / Trainer",fields:[["name","Full name","text",1],["phone","Mobile number","tel",1],["photo_url","Photo","photo",0,null,"wide"],["username","Staff login username (e.g. z@7daysfitness)","text"],["email","Login email / contact email","email"],["role","Staff role","select",1,()=>["Owner","Manager","Trainer","Front Desk","Cleaner","Other"].map(v=>({v,l:v}))],["date_of_birth","Date of birth","date"],["joining_date","Joining date","date"],["address","Address","textarea",0,null,"wide"],["emergency_name","Emergency contact","text"],["emergency_phone","Emergency phone","tel"],["salary","Monthly salary (₹) — owner only","number"],["salary_day","Salary day of month","number"],["specialty","Specialty (trainers)","text"],["bio","Trainer profile bio (website)","textarea",0,null,"wide"],["is_trainer","Is a trainer","checkbox"],["is_public","Show trainer on website","checkbox"],["status","Status","select",0,()=>["Active","Inactive"].map(v=>({v,l:v}))],
+ ["perm_members","Permission: Members","checkbox"],["perm_payments","Permission: Payments","checkbox"],["perm_attendance","Permission: Attendance","checkbox"],["perm_classes","Permission: Classes","checkbox"],["perm_leads","Permission: Leads","checkbox"],["perm_notices","Permission: Notices","checkbox"],["perm_notifications","Permission: Notifications","checkbox"],["perm_plans","Permission: Membership plans","checkbox"],["perm_tasks","Permission: Assigned tasks","checkbox"],["perm_reports","Permission: Reports & analytics","checkbox"]]},
+ salary:{table:"salary_payments",label:"Salary Payment",fields:[["staff_id","Staff / Trainer","select",1,staffOpts],["amount","Salary amount (₹)","number",1],["salary_month","Salary month (YYYY-MM)","text",1],["method","Method","select",0,()=>["Bank transfer","UPI","Cash","Online","Other"].map(v=>({v,l:v}))],["paid_on","Paid on","date"],["status","Status","select",0,()=>["Paid","Pending"].map(v=>({v,l:v}))],["gross_amount","Gross salary (₹)","number"],["deduction_amount","Half-day / absent deduction (₹)","number"],["half_days","Half days","number"],["absent_days","Absent days","number"],["note","Note","text",0,null,"wide"]]},
  plan:{table:"plans",label:"Plan",fields:[["name","Plan name","text",1],["plan_type","Plan type","select",1,()=>["Monthly","3 Months","6 Months","Yearly","Custom"].map(v=>({v,l:v}))],["price","Plan price (₹)","number",1],["duration","Duration (days) — Monthly 30 · 3M 90 · 6M 180 · Yearly 365","number",1],["description","Description","text",0,null,"wide"],["features","Features (comma separated)","textarea",0,null,"wide"],["is_public","Show on website","checkbox"],["is_active","Active","checkbox"]]},
  payment:{table:"payments",label:"Payment",fields:[["member_id","Member","select",1,memberOpts],["payment_type","Payment type","select",1,()=>["Membership fee","Refund","Other"].map(v=>({v,l:v}))],["total_fee","Total fee (₹)","number"],["amount","Amount paid / refunded (₹)","number",1],["method","Method","select",0,()=>["Cash","UPI","Online","Card","Bank transfer","Other"].map(v=>({v,l:v}))],["paid_on","Paid on","date"],["period_start","Membership period start","date"],["period_end","Membership period end / expiry","date"],["note","Note","text",0,null,"wide"]]},
  class:{table:"classes",label:"Class",fields:[["name","Class name","text",1],["weekday","Day","select",1,()=>DAYS.map((l,v)=>({v,l}))],["starts_at","Starts","time",1],["ends_at","Ends","time"],["trainer_id","Trainer","select",0,staffOpts],["capacity","Capacity","number"],["description","Description","textarea",0,null,"wide"],["is_public","Show on website","checkbox"],["is_active","Active","checkbox"]]},
@@ -89,13 +99,13 @@ const ENT={
 /* ---------- Navigation by role ---------- */
 const NAV={
  owner:[["overview","◫","Dashboard"],["members","♙","Members"],["memberships","▤","Plans"],["checkin","✓","Attendance"],["payments","₹","Payments"],["notifications","🔔","Expiry Reminders"],["reports","📊","Reports & Analytics"],["staff","♟","Trainer & Staff"],["classes","◷","Classes"],["leads","✉","Leads / Trials"],["notices","📣","Notices"],["tasks","☑","Tasks"],["settings","⚙","Settings"]],
- staff:[["overview","◫","Dashboard"],["members","♙","Members"],["checkin","✓","Attendance"],["payments","₹","Payments"],["notifications","🔔","Expiry Reminders"],["reports","📊","Reports"],["staffprofile","♟","My Trainer/Staff Profile"],["classes","◷","Classes"],["leads","✉","Leads / Trials"],["notices","📣","Notices"],["tasks","☑","My tasks"]],
+ staff:[["overview","◫","Dashboard"],["members","♙","Members"],["memberships","▤","Plans"],["checkin","✓","Attendance"],["payments","₹","Payments"],["notifications","🔔","Expiry Reminders"],["reports","📊","Reports"],["staffprofile","♟","My Trainer/Staff Profile"],["classes","◷","Classes"],["leads","✉","Leads / Trials"],["notices","📣","Notices"],["tasks","☑","My tasks"]],
  member:[["overview","◫","My gym"],["classes","◷","Classes"],["payments","₹","My payments"],["attendance","✓","My attendance / QR"],["notices","📣","Notices"],["notifications","🔔","My notifications"],["profile","♙","My profile"]]
 };
 const TITLES={overview:"Overview",checkin:"Attendance",members:"Members",payments:"Payments",classes:"Classes",staff:"Staff & Trainers",memberships:"Membership Plans",leads:"Leads / Free Trials",notices:"Notices",tasks:"Tasks",reports:"Reports & Analytics",settings:"Settings",attendance:"Attendance",notifications:"Expiry Reminders",staffprofile:"My Staff Profile",profile:"My Profile"};
 function renderNav(){
  $("nav").innerHTML=`<div class="nav-label">${S.role.toUpperCase()} WORKSPACE</div>`+
-  NAV[S.role].filter(([p])=>S.role!=="staff"||hasPerm(p)||["overview","staffprofile","tasks","notices"].includes(p)).map(([p,i,l])=>`<button class="nav-btn ${S.page===p?"active":""}" data-nav="${p}"><span class="nav-icon">${i}</span>${l}</button>`).join("");
+  NAV[S.role].filter(([p])=>canPage(p)).map(([p,i,l])=>`<button class="nav-btn ${S.page===p?"active":""}" data-nav="${p}"><span class="nav-icon">${i}</span>${l}</button>`).join("");
  const name=S.profile?.full_name||myMember()?.name||S.user?.email||"Demo user";
  $("gymName").textContent=S.data.settings.gym_name||"7DaysFitness";
  $("roleLabel").textContent=S.role.toUpperCase()+" · GYM MANAGEMENT";
@@ -191,17 +201,17 @@ function pageCheckin(){
 function pageMembers(){
  const list=S.data.members.filter(m=>match(m.name,m.phone,m.email,memberCode(m),planName(m),m.status,m.gender,m.address));
  const f=S.search.toLowerCase();
- return head("Members",isOwner()?"Complete record: photo, Member ID, age/gender/address, plan, emergency contact, profile & history.":"Look up members, check expiry, record payments.",addBtn("member","Add Member"))+
+ return head("Members",isOwner()?"Complete record + member login username. Members see own plan/dues/attendance view-only.":"Authorised staff: look up and edit members as permitted.",`<div class="row">${isOwner()?`<button class="btn" data-account="member">Create member login</button>`:""}${hasPerm("members")?addBtn("member","Add Member"):""}</div>`)+
  `<div class="stats">${stat("Total",S.data.members.length,"Member records","lime")}${stat("Active",S.data.members.filter(isActiveMember).length,"Currently valid")}
  ${stat("Expired",S.data.members.filter(isExpired).length,"Need renewal","orange")}${stat("Inactive / Frozen",S.data.members.filter(m=>["Inactive","Frozen"].includes(m.status)).length,"On hold or inactive")}</div>
  <div class="card"><div class="card-head"><div><h2>All members</h2><p>Tap Profile for full history, QR, renewal, freeze, payments and notifications.</p></div>${searchBox("Search name, phone, Member ID, plan…")}</div>
  <div class="row" style="margin-bottom:12px"><button class="btn small" data-member-filter="">All</button><button class="btn small" data-member-filter="Active">Active</button><button class="btn small" data-member-filter="Expired">Expired</button><button class="btn small" data-member-filter="Frozen">Frozen</button><button class="btn small" data-member-filter="Inactive">Inactive</button><button class="btn small" data-export="members">⬇ CSV</button></div>
  <div class="list">${list.map(m=>`<div class="item">${memberAvatar(m,52)}<div class="item-main"><strong>${esc(m.name)} ${expiryPill(m)} ${m.status==="Frozen"?'<span class="pill warn">Frozen</span>':""}</strong>
   <small>${esc(memberCode(m))} · ${esc(m.phone)}${ageOf(m)!==null?" · Age "+ageOf(m):""}${m.gender?" · "+esc(m.gender):""}<br>${esc(planName(m))} · ${fmtD(m.start_date||m.join_date)} → ${fmtD(m.expiry_date)} · Last visit ${fmtD(lastVisit(m.id))}${pendingOf(m)?` · <b>Pending ${money(pendingOf(m))}</b>`:""}</small></div>
-  <div class="item-actions"><button class="btn small primary" data-member-detail="${m.id}">Profile</button><button class="btn small" data-renew="${m.id}">Renew</button><button class="btn small" data-add="payment" data-member="${m.id}">₹ Pay</button>${editBtn("member",m.id)}${delBtn("member",m.id,m.name)}</div></div>`).join("")||empty("No members found. Tap + Add Member to register the first one.")}</div></div>`;
+  <div class="item-actions"><button class="btn small primary" data-member-detail="${m.id}">Profile</button><button class="btn small" data-renew="${m.id}">Renew</button><button class="btn small" data-add="payment" data-member="${m.id}">₹ Pay</button>${isOwner()?`<button class="btn small" data-account="member" data-id="${m.id}">${m.user_id?"Reset login":"Create login"}</button>`:""}${hasPerm("members")?editBtn("member",m.id):""}${delBtn("member",m.id,m.name)}</div></div>`).join("")||empty("No members found. Tap + Add Member to register the first one.")}</div></div>`;
 }
 
-function permPills(st){return `<div class="perm-grid">${PERMS.map(([k,l])=>`<span class="perm ${st.permissions?.[k]!==false?"on":""}">${st.permissions?.[k]!==false?"✓":"✕"} ${l}</span>`).join("")}</div>`}
+function permPills(st){return `<div class="perm-grid">${PERMS.map(([k,l])=>`<span class="perm ${st.permissions?.[k]===true?"on":""}">${st.permissions?.[k]===true?"✓":"✕"} ${l}</span>`).join("")}</div>`}
 function staffDetail(id){
  const st=S.data.staff.find(x=>x.id===id)||S.data.directory.find(x=>x.id===id);if(!st)return;
  const assigned=assignedMembers(id),att=S.data.staffAttendance.filter(a=>a.staff_id===id).sort((a,b)=>b.attendance_date.localeCompare(a.attendance_date));
@@ -214,13 +224,13 @@ function staffDetail(id){
  ${st.bio?"<br>"+esc(st.bio):""}</p></div></div>
  <div class="row" style="margin:14px 0">
   ${staffToday(id)?(staffToday(id).checked_out_at?`<span class="pill grey">Attendance done today</span>`:`<button class="btn small" data-staff-checkout="${staffToday(id).id}">Check out</button>`):`<button class="btn primary small" data-staff-checkin="${id}">Check in</button>`}
-  ${isOwner()?`<button class="btn small" data-add="salary" data-staff="${id}">Pay salary</button><button class="btn small" data-edit="staff" data-id="${id}">Edit role / permissions</button>`:""}
+  ${isOwner()?`<button class="btn small" data-staff-day="${id}" data-day-type="Half day">Mark half day</button><button class="btn small" data-staff-day="${id}" data-day-type="Absent">Mark absent</button><button class="btn small" data-account="staff" data-id="${id}">${st.user_id?"Reset login password":"Create login"}</button><button class="btn small" data-add="salary" data-staff="${id}">Pay salary</button><button class="btn small" data-edit="staff" data-id="${id}">Edit role / permissions</button>`:""}
  </div>
- <h3 class="section-title">Roles & permissions (owner-controlled)</h3>${permPills(st)}
+ <h3 class="section-title">Login & salary this month</h3><p class="muted">Username <b>${esc(recordUsername(st)||"not created")}</b> · Full ${salaryCalc(st).full} · Half ${salaryCalc(st).half} · Absent ${salaryCalc(st).absent} · Leave ${salaryCalc(st).leave}<br>Gross ${money(salaryCalc(st).gross)} − deduction ${money(salaryCalc(st).deduction)} = <b>payable ${money(salaryCalc(st).net)}</b></p><h3 class="section-title">Roles & permissions (owner-controlled)</h3>${permPills(st)}
  <h3 class="section-title">Assigned members (${assigned.length})</h3>
  <div class="list">${assigned.map(m=>item(esc(m.name),`${esc(memberCode(m))} · ${esc(planName(m))} · till ${fmtD(m.expiry_date)} · Last visit ${fmtD(lastVisit(m.id))}`,`<button class="btn small" data-member-detail="${m.id}">Profile</button>`,expiryPill(m))).join("")||empty(st.is_trainer?"No members assigned yet. Assign trainer from member Edit.":"Not a trainer / no assigned members.")}</div>
  <h3 class="section-title">Staff attendance history (${att.length})</h3>
- <div class="list">${att.slice(0,20).map(a=>item(fmtD(a.attendance_date),esc(a.source||"Manual")+(a.checked_out_at?" · Checked out":" · Present"))).join("")||empty("No staff attendance yet.")}</div>
+ <div class="list">${att.slice(0,20).map(a=>item(fmtD(a.attendance_date),esc(a.day_type||"Full day")+" · "+esc(a.source||"Manual")+(a.checked_out_at?" · Checked out":" · Present"))).join("")||empty("No staff attendance yet.")}</div>
  ${isOwner()||myStaff()?.id===id?`<h3 class="section-title">Salary records</h3>
  <div class="list">${sal.map(x=>item(money(x.amount)+" · "+esc(x.salary_month),`${fmtD(x.paid_on)} · ${esc(x.method)} · ${esc(x.receipt_no||"")}${x.note?" · "+esc(x.note):""}`,isOwner()?`${editBtn("salary",x.id)}${delBtn("salary",x.id,"salary record")}`:"",statusPill(x.status))).join("")||empty("No salary payments recorded yet.")}</div>`:""}`);
 }
@@ -228,7 +238,7 @@ function pageStaff(){
  const list=S.data.staff.filter(st=>match(st.name,st.phone,st.email,st.role,st.specialty,st.status));
  const t=today(),month=t.slice(0,7);
  return head("Trainer & Staff Management","Add trainers/staff, profiles, attendance, assigned members, salary records, roles & permissions — owner-controlled.",
-  `<div class="row"><button class="btn" data-export="staff">⬇ Staff CSV</button><button class="btn" data-add="salary">Pay Salary</button>${addBtn("staff","Add Trainer / Staff")}</div>`)+
+  `<div class="row"><button class="btn" data-export="staff">⬇ Staff CSV</button><button class="btn primary" data-account="staff">Create staff login</button><button class="btn" data-add="salary">Pay Salary</button>${addBtn("staff","Add Trainer / Staff")}</div>`)+
  `<div class="stats">${stat("Team members",S.data.staff.length,"Staff records","lime")}${stat("Trainers",S.data.staff.filter(x=>x.is_trainer).length,"Coaches on the floor")}
  ${stat("Present today",S.data.staffAttendance.filter(a=>a.attendance_date===t&&!a.checked_out_at).length,"Staff checked in now")}
  ${stat("Salary paid this month",money(S.data.salaryPayments.filter(x=>x.salary_month===month&&x.status==="Paid").reduce((a,x)=>a+Number(x.amount||0),0)),"Monthly salary records","orange")}</div>
@@ -236,10 +246,10 @@ function pageStaff(){
  <div class="list">${list.map(st=>{const a=staffToday(st.id);return `<div class="item">${memberAvatar(st,52)}<div class="item-main">
   <strong>${esc(st.name)} ${st.is_trainer?`<span class="pill">${st.is_public?"Trainer · Website":"Trainer"}</span>`:statusPill(st.status)}</strong>
   <small>${esc(st.role||"Staff")}${st.specialty?" · "+esc(st.specialty):""} · ${esc(st.phone)}${st.email?" · "+esc(st.email):""}<br>
-  Assigned members: ${assignedMembers(st.id).length} · Salary ${money(st.salary)}${st.salary_day?" on day "+st.salary_day:""} · Today: ${a?(a.checked_out_at?"Checked out":"Present"):"Not checked in"}</small></div>
+  Login: <b>${esc(recordUsername(st)||"not created")}</b> · Assigned: ${assignedMembers(st.id).length} · Salary ${money(st.salary)} · Half days ${salaryCalc(st).half} · Absent ${salaryCalc(st).absent} · Payable ${money(salaryCalc(st).net)}<br>Today: ${a?esc(a.day_type||"Full day")+(a.checked_out_at?" · Checked out":" · Present"):"Not checked in"}</small></div>
   <div class="item-actions"><button class="btn small primary" data-staff-detail="${st.id}">Profile</button>
   ${a?(a.checked_out_at?`<span class="pill grey">Done</span>`:`<button class="btn small" data-staff-checkout="${a.id}">Check out</button>`):`<button class="btn small" data-staff-checkin="${st.id}">Check in</button>`}
-  <button class="btn small" data-add="salary" data-staff="${st.id}">₹ Salary</button>${editBtn("staff",st.id)}${delBtn("staff",st.id,st.name)}</div></div>`}).join("")||empty("No staff yet. Tap + Add Trainer / Staff.")}</div></div>
+  <button class="btn small" data-staff-day="${st.id}" data-day-type="Half day">Half day</button><button class="btn small" data-staff-day="${st.id}" data-day-type="Absent">Absent</button><button class="btn small" data-account="staff" data-id="${st.id}">${st.user_id?"Reset login":"Create login"}</button><button class="btn small" data-add="salary" data-staff="${st.id}">₹ Salary</button>${editBtn("staff",st.id)}${delBtn("staff",st.id,st.name)}</div></div>`}).join("")||empty("No staff yet. Tap + Add Trainer / Staff.")}</div></div>
  <div class="grid2"><div class="card"><div class="card-head"><div><h2>Staff attendance history</h2><p>Latest 30 records</p></div><button class="btn small" data-export="staffAttendance">⬇ CSV</button></div>
   <div class="list">${[...S.data.staffAttendance].sort((a,b)=>b.attendance_date.localeCompare(a.attendance_date)).slice(0,30)
    .map(a=>item(esc(staffName(a.staff_id)),`${fmtD(a.attendance_date)} · ${esc(a.source||"Manual")}${a.checked_out_at?" · Checked out":" · Present"}`)).join("")||empty("No staff attendance yet.")}</div></div>
@@ -258,7 +268,7 @@ function pageStaffProfile(){
  `<div class="hero-card"><div class="row" style="align-items:center">${memberAvatar(st,64)}<div><span class="pill">${esc(st.role||"Staff")}</span><h2>${esc(st.name)}</h2>
  <p>${esc(st.specialty||"")} ${st.joining_date?"· Joined "+fmtD(st.joining_date):""} · Assigned members ${assignedMembers(st.id).length}</p></div></div></div>
  <div class="stats">${stat("Attendance this month",att.filter(x=>x.attendance_date.slice(0,7)===today().slice(0,7)).length,"Days present","lime")}
- ${stat("Assigned members",assignedMembers(st.id).length,"Trainer members")}${stat("Salary records",sal.length,"Payments received")}
+ ${stat("Assigned members",assignedMembers(st.id).length,"Trainer members")}${stat("Half days / absent",salaryCalc(st).half+" / "+salaryCalc(st).absent,"This month","orange")}${stat("Payable this month",money(salaryCalc(st).net),"Gross "+money(salaryCalc(st).gross)+" − "+money(salaryCalc(st).deduction))}
  ${stat("Today",a?(a.checked_out_at?"Checked out":"Present"):"Not checked in","Staff attendance","orange")}</div>
  <div class="card"><div class="card-head"><div><h2>My permissions (set by owner)</h2></div></div>${permPills(st)}</div>
  <div class="grid2"><div class="card"><div class="card-head"><div><h2>Assigned members</h2></div></div>
@@ -271,12 +281,12 @@ function pageStaffProfile(){
 
 function pagePlans(){
  const presets=[["Monthly",30],["3 Months",90],["6 Months",180],["Yearly",365],["Custom",45]];
- return head("Membership Plans","Monthly, 3 / 6 months, yearly and custom plans. Public plans appear on website + member forms.",addBtn("plan","Add Plan"))+
+ return head("Membership Plans","Monthly, 3 / 6 months, yearly and custom plans. Public plans appear on website + member forms.",hasPerm("plans")?addBtn("plan","Add Plan"):"")+
  `<div class="card"><div class="card-head"><div><h2>Quick add plan type</h2><p>Price set kar do, duration auto-filled.</p></div></div>
  <div class="row">${presets.map(([n,d])=>`<button class="btn" data-plan-preset="${n}" data-days="${d}">+ ${n} (${d} days)</button>`).join("")}</div></div>
  <div class="card"><div class="card-head"><div><h2>Plans</h2><p>${S.data.plans.length} plans · ${S.data.members.filter(isActiveMember).length} active members</p></div></div>
  <div class="list">${S.data.plans.map(p=>item(esc(p.name),`${esc(p.plan_type||"Custom")} · ${money(p.price)} · ${p.duration} days · ${S.data.members.filter(m=>m.plan_id===p.id).length} members${p.description?" · "+esc(p.description):""}${p.features?"<br>"+esc(p.features):""}`,
-  `${editBtn("plan",p.id)}${delBtn("plan",p.id,p.name)}`,p.is_public&&p.is_active?`<span class="pill">On website</span>`:`<span class="pill grey">${p.is_active?"Hidden":"Inactive"}</span>`)).join("")||empty("No plans yet. Add Monthly / 3 Months / Yearly to start selling.")}</div></div>
+  `${hasPerm("plans")?editBtn("plan",p.id):""}${delBtn("plan",p.id,p.name)}`,p.is_public&&p.is_active?`<span class="pill">On website</span>`:`<span class="pill grey">${p.is_active?"Hidden":"Inactive"}</span>`)).join("")||empty("No plans yet. Add Monthly / 3 Months / Yearly to start selling.")}</div></div>
  <div class="card"><div class="card-head"><div><h2>Expired membership tracking</h2><p>${S.data.members.filter(isExpired).length} expired · ${S.data.members.filter(m=>m.status==="Frozen").length} frozen / on hold</p></div><button class="btn small" data-nav="notifications">Send reminders</button></div>
  <div class="list">${S.data.members.filter(m=>isExpired(m)||m.status==="Frozen").map(m=>item(esc(m.name),`${esc(memberCode(m))} · ${esc(planName(m))} · till ${fmtD(m.expiry_date)} · ${esc(m.phone)}`,`<button class="btn small" data-renew="${m.id}">Renew</button>`,expiryPill(m))).join("")||empty("No expired or frozen memberships.")}</div></div>`;
 }
@@ -285,7 +295,7 @@ function pagePayments(){
  const list=[...mine].sort((a,b)=>(b.paid_on||"").localeCompare(a.paid_on||"")).filter(p=>match(memberName(p.member_id),p.method,p.note,p.payment_type,p.payment_status,p.receipt_no));
  const t=today(),pending=mine.filter(p=>p.payment_type!=="Refund"&&Number(p.due_amount||0)>0);
  return head(S.role==="member"?"My Payments":"Payments",S.role==="member"?"Your payment history, pending fees and downloadable receipts.":"Membership fee collection — cash / UPI / online, full or partial, pending fees, refunds and auto receipts.",
-  `<div class="row"><button class="btn" data-export="payments">⬇ CSV</button>${S.role==="member"?"":addBtn("payment","Record Payment")}</div>`)+
+  `<div class="row"><button class="btn" data-export="payments">⬇ CSV</button>${S.role!=="member"&&hasPerm("payments")?addBtn("payment","Record Payment"):""}</div>`)+
  `<div class="stats">${stat("Today collection",money(collection(mine.filter(p=>p.paid_on===t))),"Daily collection report","lime")}
  ${stat("Monthly collection",money(collection(mine.filter(p=>(p.paid_on||"").slice(0,7)===t.slice(0,7)))),"Monthly collection report")}
  ${stat("Pending fees",money(pending.reduce((s,p)=>s+Number(p.due_amount||0),0)),pending.length+" partial / pending","orange")}
@@ -297,7 +307,7 @@ function pagePayments(){
  <div class="card"><div class="card-head"><div><h2>Payment history & receipts</h2></div>${searchBox("Search member, method, receipt…")}</div>
  <div class="list">${list.map(p=>item((p.payment_type==="Refund"?"Refund ":"")+money(p.amount)+" · "+esc(memberName(p.member_id)),
   `${esc(p.receipt_no||"Receipt")} · ${fmtD(p.paid_on)} · ${esc(p.method||"Cash")} · ${esc(p.payment_type||"Membership fee")}${p.total_fee?` · Total ${money(p.total_fee)}`:""}${Number(p.due_amount||0)?` · <b>Due ${money(p.due_amount)}</b>`:""}${p.note?" · "+esc(p.note):""}${p.period_end?" · Covers till "+fmtD(p.period_end):""}`,
-  `<button class="btn small" data-receipt="${p.id}">🧾 Receipt</button>${S.role==="member"?"":`${editBtn("payment",p.id)}${delBtn("payment",p.id,"payment")}`}`,statusPill(p.payment_type==="Refund"?"Refund":p.payment_status||"Full"))).join("")||empty("No payments recorded yet.")}</div></div>`;
+  `<button class="btn small" data-receipt="${p.id}">🧾 Receipt</button>${S.role!=="member"&&hasPerm("payments")?`${editBtn("payment",p.id)}${delBtn("payment",p.id,"payment")}`:""}`,statusPill(p.payment_type==="Refund"?"Refund":p.payment_status||"Full"))).join("")||empty("No payments recorded yet.")}</div></div>`;
 }
 
 function nextClassDates(c){const out=[];for(let i=0;i<14&&out.length<2;i++){const d=addDays(today(),i);if(new Date(d+"T00:00:00").getDay()===Number(c.weekday))out.push(d)}return out}
@@ -305,14 +315,14 @@ function pageClasses(){
  const d=S.data,m=myMember();
  const cards=d.classes.filter(c=>c.is_active!==false).sort((a,b)=>a.weekday-b.weekday||String(a.starts_at).localeCompare(String(b.starts_at)));
  return head("Classes",S.role==="member"?"Book your spot. Capacity is checked when you book.":"Weekly schedule. Public classes also show on the website.",
-  S.role==="member"?"":addBtn("class","Add Class"))+
+  S.role!=="member"&&hasPerm("classes")?addBtn("class","Add Class"):"")+
  `<div class="card"><div class="card-head"><div><h2>Weekly schedule</h2><p>${cards.length} classes</p></div></div>
  <div class="list">${cards.map(c=>{const dates=nextClassDates(c);
    const actions=S.role==="member"?dates.map(dt=>{const b=d.bookings.find(x=>x.class_id===c.id&&x.member_id===m?.id&&x.booking_date===dt&&x.status==="Booked");
      const count=d.bookings.filter(x=>x.class_id===c.id&&x.booking_date===dt&&x.status==="Booked").length;
      return b?`<button class="btn small danger" data-cancel-booking="${b.id}">Cancel ${fmtD(dt)}</button>`
        :`<button class="btn primary small" data-book="${c.id}" data-date="${dt}">Book ${fmtD(dt)}${c.capacity?` (${count}/${c.capacity})`:""}</button>`}).join("")
-    :`${editBtn("class",c.id)}${delBtn("class",c.id,c.name)}`;
+    :`${hasPerm("classes")?editBtn("class",c.id):""}${delBtn("class",c.id,c.name)}`;
    const bookedToday=d.bookings.filter(x=>x.class_id===c.id&&x.booking_date===today()&&x.status==="Booked").length;
    return item(esc(c.name),`${DAYS[c.weekday]} · ${String(c.starts_at).slice(0,5)}${c.ends_at?"–"+String(c.ends_at).slice(0,5):""} · Trainer ${esc(staffName(c.trainer_id))}${c.capacity?" · Capacity "+c.capacity:""}${c.description?"<br>"+esc(c.description):""}${isStaff()?"<br>Booked today: "+bookedToday:""}`,
    actions,c.is_public?`<span class="pill">Website</span>`:"")}).join("")||empty("No classes yet. Add HIIT, Yoga, Strength — they appear here and on the website.")}</div></div>`+
@@ -322,17 +332,17 @@ function pageClasses(){
 }
 function pageLeads(){
  const list=[...S.data.leads].sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||""))).filter(l=>match(l.name,l.phone,l.interest,l.status));
- return head("Leads / Free Trials","Website trial requests land here automatically. Call, book, convert.",addBtn("lead","Add Lead"))+
+ return head("Leads / Free Trials","Website trial requests land here automatically. Call, book, convert.",hasPerm("leads")?addBtn("lead","Add Lead"):"")+
  `<div class="stats">${stat("New leads",S.data.leads.filter(l=>l.status==="New").length,"Waiting for a call","orange")}${stat("Trial booked",S.data.leads.filter(l=>l.status==="Trial booked").length,"Coming to visit")}${stat("Converted",S.data.leads.filter(l=>l.status==="Converted").length,"Became members","lime")}${stat("Total leads",S.data.leads.length,"All enquiries")}</div>
  <div class="card"><div class="card-head"><div><h2>Enquiries</h2></div>${searchBox("Search leads…")}</div>
  <div class="list">${list.map(l=>item(esc(l.name),`${esc(l.phone)}${l.interest?" · "+esc(l.interest):""}${l.preferred_date?" · Trial "+fmtD(l.preferred_date):""}${l.message?"<br>"+esc(l.message):""}<br>Source: ${esc(l.source||"Website")}`,
-  `<a class="btn small" href="tel:${esc(l.phone)}">Call</a><button class="btn small" data-convert-lead="${l.id}">Convert</button>${editBtn("lead",l.id)}${delBtn("lead",l.id,l.name)}`,statusPill(l.status))).join("")||empty("No leads yet. Free-trial requests from the website will appear here.")}</div></div>`;
+  `<a class="btn small" href="tel:${esc(l.phone)}">Call</a><button class="btn small" data-convert-lead="${l.id}">Convert</button>${hasPerm("leads")?editBtn("lead",l.id):""}${delBtn("lead",l.id,l.name)}`,statusPill(l.status))).join("")||empty("No leads yet. Free-trial requests from the website will appear here.")}</div></div>`;
 }
 function pageNotices(){
- return head("Notices",S.role==="member"?"Announcements from your gym.":"Post to members, staff, or the public website.",S.role==="member"?"":addBtn("notice","New Notice"))+
+ return head("Notices",S.role==="member"?"Announcements from your gym.":"Post to members, staff, or the public website.",S.role!=="member"&&hasPerm("notices")?addBtn("notice","New Notice"):"")+
  `<div class="card"><div class="list">${[...S.data.notices].sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||"")))
   .map(n=>item(esc(n.title),esc(n.body)+`<br><small>${fmtD(String(n.created_at||today()).slice(0,10))} · Audience: ${esc(n.audience||"all")}${n.is_public?" · On website":""}</small>`,
-  isOwner()?`${editBtn("notice",n.id)}${delBtn("notice",n.id,n.title)}`:"")).join("")||empty("No notices yet.")}</div></div>`;
+  hasPerm("notices")?`${editBtn("notice",n.id)}${delBtn("notice",n.id,n.title)}`:"")).join("")||empty("No notices yet.")}</div></div>`;
 }
 function pageTasks(){
  const list=S.data.tasks.filter(t=>match(t.title,t.details,staffName(t.assigned_to),t.status));
@@ -410,19 +420,11 @@ function pageProfile(){
  return head("My Profile","Your details. Plan, expiry and Member ID are managed by the gym.")+
  `<div class="hero-card"><div class="row" style="align-items:center">${memberAvatar(m,64)}<div><span class="pill">${esc(planName(m))}</span><h2>${esc(m.name)}</h2>
  <p>${esc(memberCode(m))} · ${fmtD(m.start_date||m.join_date)} → ${fmtD(m.expiry_date)} · Trainer ${esc(staffName(m.trainer_id))} · Last visit ${fmtD(lastVisit(m.id))}</p></div></div></div>
- <div class="card"><form id="profileForm" class="form-grid">
-  <label class="field"><span>Name</span><input name="name" value="${esc(m.name)}" required></label>
-  <label class="field"><span>Mobile number</span><input name="phone" value="${esc(m.phone)}" required></label>
-  <label class="field wide"><span>Photo</span><input name="photo_file" type="file" accept="image/*"><input name="photo_url" type="hidden" value="${esc(m.photo_url||"")}"></label>
-  <label class="field"><span>Date of birth</span><input name="date_of_birth" type="date" value="${esc(m.date_of_birth||"")}"></label>
-  <label class="field"><span>Age</span><input name="age" type="number" min="0" max="120" value="${esc(m.age??"")}"></label>
-  <label class="field"><span>Gender</span><select name="gender"><option value="">— Select —</option>${["Female","Male","Other","Prefer not to say"].map(v=>`<option ${m.gender===v?"selected":""}>${v}</option>`).join("")}</select></label>
-  <label class="field"><span>Goal</span><input name="goal" value="${esc(m.goal||"")}" placeholder="Build muscle / lose weight…"></label>
-  <label class="field wide"><span>Address</span><textarea name="address" rows="2">${esc(m.address||"")}</textarea></label>
-  <label class="field"><span>Emergency contact</span><input name="emergency_name" value="${esc(m.emergency_name||"")}"></label>
-  <label class="field"><span>Emergency phone</span><input name="emergency_phone" value="${esc(m.emergency_phone||"")}"></label>
-  <label class="field"><span>Email (login)</span><input value="${esc(m.email||S.user?.email||"")}" disabled></label>
-  <div class="form-actions"><button class="btn primary" type="submit">Save profile</button></div></form></div>`;
+ <div class="card"><div class="card-head"><div><h2>My details (view only)</h2><p>Only owner / authorised staff can change member details. Tell front desk if anything is wrong.</p></div></div>
+ <div class="list">${item("Mobile",esc(m.phone))}${item("Login username",esc(recordUsername(m)||S.user?.email||"—"))}
+ ${item("Age / Gender",esc((ageOf(m)??"—")+" · "+(m.gender||"—")))}${item("Address",esc(m.address||"—"))}
+ ${item("Emergency contact",esc((m.emergency_name||"—")+" "+(m.emergency_phone||"")))}
+ ${item("Goal",esc(m.goal||"—"))}${item("Pending fees",money(pendingOf(m)))}</div></div>`;
 }
 function notifSuggestions(){
  const t=today(),out=[],gym=S.data.settings.gym_name||"7DaysFitness";
@@ -468,9 +470,9 @@ function pageSettings(){
   <label class="field wide"><span>Address</span><textarea name="address" rows="2">${esc(g.address||"")}</textarea></label>
   <div class="form-actions"><button class="btn primary" type="submit">Save settings</button></div></form></div>
  <div class="card"><h2 style="font-size:16px">Accounts & roles</h2><p class="muted">
-  Create logins in Supabase → Authentication → Users (tick Auto Confirm). Use the <b>same email</b> as the member/staff record — the role links automatically.
-  Make the owner once in SQL Editor:<br><code>update public.profiles set role='owner' where lower(email)=lower('owner@example.com');</code><br>
-  Members see only their own plan, payments, attendance and bookings. Staff cannot see salaries, settings, or delete records.</p></div>
+  <b>Owner login:</b> create your Auth user once, run schema, then make owner in SQL Editor:<br><code>update public.profiles set role='owner' where lower(email)=lower('owner@example.com');</code><br>
+  <b>Staff/member logins:</b> use <b>Create login</b> in Trainer & Staff / Members. Username like <b>z@7daysfitness</b> + password you decide. This needs the secure <code>create-gym-user</code> Edge Function deployed once (README) — service-role key stays server-side, never in this app.<br>
+  Staff see only tasks you permit; staff can edit members only with Members permission and can never edit other staff, salaries or settings. Members are view-only for their own plan, dues, attendance and bookings.</p></div>
  <div class="card"><h2 style="font-size:16px">Later phase roadmap (coming later)</h2><p class="muted">
   Diet/workout plans · body measurements · before/after photos · WhatsApp automation (provider needed) ·
   biometric attendance · multiple branches. Database hooks are ready; these are <b>not active yet</b> — QR attendance,
@@ -478,7 +480,7 @@ function pageSettings(){
 }
 const PAGES={overview:pageOverview,checkin:pageCheckin,members:pageMembers,staff:pageStaff,memberships:pagePlans,payments:pagePayments,classes:pageClasses,leads:pageLeads,notices:pageNotices,tasks:pageTasks,reports:pageReports,settings:pageSettings,attendance:pageAttendance,notifications:pageNotifications,staffprofile:pageStaffProfile,profile:pageProfile};
 function render(){
- if(!NAV[S.role].find(n=>n[0]===S.page)||(S.role==="staff"&&!hasPerm(S.page)&&!["overview","staffprofile","tasks","notices"].includes(S.page)))S.page="overview";
+ if(!NAV[S.role].find(n=>n[0]===S.page)||!canPage(S.page))S.page="overview";
  renderNav();$("content").innerHTML=(PAGES[S.page]||pageOverview)();
  const s=$("search");if(s){s.addEventListener("input",()=>{S.search=s.value;const pos=s.selectionStart;render();const n=$("search");n.focus();n.setSelectionRange(pos,pos)})}
 }
@@ -602,12 +604,52 @@ async function startQrScan(){
 }
 function stopQrScan(){if(qrTimer)clearInterval(qrTimer);qrTimer=null;if(qrStream)qrStream.getTracks().forEach(t=>t.stop());qrStream=null;$("qrScanner")?.classList.add("hidden")}
 
+
+/* ---------- Owner-created staff/member logins ---------- */
+function accountForm(kind,record=null){
+ if(!isOwner())return toast("Only owner can create logins");
+ const isStaffKind=kind==="staff";
+ showModal((record?.user_id?"Reset password — ":"Create login — ")+(record?.name||(isStaffKind?"Staff":"Member")),`
+ <form id="accountForm" class="form-grid">
+  <label class="field"><span>Full name</span><input name="name" required value="${esc(record?.name||"")}"></label>
+  <label class="field"><span>Mobile number</span><input name="phone" required value="${esc(record?.phone||"")}"></label>
+  <label class="field"><span>Username (owner decides)</span><input name="username" required placeholder="${isStaffKind?"z@7daysfitness":"kabir@7daysfitness"}" value="${esc(recordUsername(record||{}))}" autocapitalize="none"></label>
+  <label class="field"><span>Password (owner decides, min 8)</span><input name="password" type="text" required minlength="8" placeholder="Give this password to them"></label>
+  ${isStaffKind?`<label class="field"><span>Staff role</span><select name="staff_role">${["Manager","Trainer","Front Desk","Cleaner","Other"].map(r=>`<option ${record?.role===r?"selected":""}>${r}</option>`).join("")}</select></label>
+  <label class="field"><span>Monthly salary (₹)</span><input name="salary" type="number" min="0" value="${esc(record?.salary||"")}"></label>
+  <div class="field wide"><span>Permissions — owner appoints tasks</span><div class="perm-grid">${PERMS.map(([k,l])=>`<label class="check"><input type="checkbox" name="perm_${k}" ${record?record.permissions?.[k]===true:["members","attendance","tasks"].includes(k)?"checked":""}> ${l}</label>`).join("")}</div></div>`:""}
+  <p class="muted wide">Login will be <b>username@7daysfitness</b> style. Password is sent only to the secure server function; it is not saved in the gym database tables.</p>
+  <p id="accountError" class="error wide hidden"></p>
+  <div class="form-actions"><button type="button" class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" type="submit">${record?.user_id?"Reset password":"Create login"}</button></div>
+ </form>`);
+ $("accountForm").addEventListener("submit",async e=>{
+  e.preventDefault();const v=Object.fromEntries(new FormData(e.target).entries());
+  const permissions={};for(const [k] of PERMS)permissions[k]=!!e.target.elements["perm_"+k]?.checked;
+  const payload={action:record?.user_id?"reset_password":"create_user",kind,record_id:record?.id||null,
+   name:v.name,phone:v.phone,username:displayUsername(v.username),password:v.password,
+   staff_role:v.staff_role||null,salary:v.salary?Number(v.salary):null,permissions};
+  const btn=e.target.querySelector('[type=submit]');btn.disabled=true;btn.textContent="Creating securely…";
+  try{
+   if(S.demo){ // demo: show flow without saving credentials anywhere
+    const col=isStaffKind?"staff":"members";
+    if(record)Object.assign(record,{name:v.name,phone:v.phone,username:payload.username,email:usernameToEmail(v.username),user_id:record.user_id||"demo-login",...(isStaffKind?{role:v.staff_role,salary:payload.salary,permissions}:{})});
+    else S.data[col].push({id:"demo-"+Date.now(),name:v.name,phone:v.phone,username:payload.username,email:usernameToEmail(v.username),user_id:"demo-login",status:"Active",join_date:today(),start_date:today(),...(isStaffKind?{role:v.staff_role,salary:payload.salary,permissions,is_trainer:v.staff_role==="Trainer"}:{member_code:"7DF-DEMO-"+Date.now().toString().slice(-4)})});
+    closeModal();render();return toast("Demo login ready: "+payload.username+" ✓");
+   }
+   const {data,error}=await sb.functions.invoke("create-gym-user",{body:payload});
+   if(error)throw new Error(error.message+" — deploy supabase/functions/create-gym-user once (README), or create Auth user manually with email "+usernameToEmail(v.username)+" and same username in record.");
+   if(data?.error)throw new Error(data.error);
+   await loadAll(false);closeModal();render();toast("Login ready: "+payload.username+" ✓ Give password to them privately.");
+  }catch(err){const el=$("accountError");el.textContent=err.message;el.classList.remove("hidden");btn.disabled=false;btn.textContent="Try again"}
+ });
+}
+
 /* ---------- Forms / CRUD ---------- */
 let editing=null;
 function openForm(type,record=null,prefill={}){
  editing=record?{type,id:record.id}:null;
  const cfg=ENT[type];$("modalTitle").textContent=(record?"Edit ":"Add ")+cfg.label;
- const val=n=>n.startsWith("perm_")?(record?.permissions?.[n.slice(5)]!==false):(record?.[n]??prefill[n]??"");
+ const val=n=>n.startsWith("perm_")?(record?record.permissions?.[n.slice(5)]===true:["members","attendance","tasks"].includes(n.slice(5))):(record?.[n]??prefill[n]??"");
  $("modalBody").innerHTML=`<form id="recordForm" class="form-grid">${cfg.fields.map(([n,l,t,req,opts,wide])=>{
   if(t==="photo")return `<label class="field ${wide||""}"><span>${l}</span><input name="photo_file" type="file" accept="image/*"><input name="${n}" type="hidden" value="${esc(val(n))}">${val(n)?`<img class="member-photo" style="width:64px;height:64px" src="${esc(val(n))}" alt="">`:"<small class=muted>Photo saved with member profile</small>"}</label>`;
   if(t==="checkbox")return `<label class="check ${wide||""}"><input type="checkbox" name="${n}" ${val(n)===true||val(n)==="true"||(!record&&["is_public","is_active","published"].includes(n))?"checked":""}> ${l}</label>`;
@@ -633,6 +675,7 @@ function cleanValues(type,form){
   if(!out.member_code)out.member_code="7DF-"+out.join_date.slice(0,4)+"-"+Math.random().toString(36).slice(2,8).toUpperCase();
   if(!editing&&!out.qr_token)out.qr_token=Math.random().toString(36).slice(2)+Date.now().toString(36);
   if(p){out.plan=p.name;if(!out.expiry_date)out.expiry_date=addDays(out.start_date,Number(p.duration||30))}}
+ if((type==="member"||type==="staff")&&out.username){out.username=displayUsername(out.username);if(!out.email||out.email.endsWith("@"+LOGIN_DOMAIN))out.email=usernameToEmail(out.username)}
  if(type==="staff"){out.permissions={};for(const [k] of PERMS){out.permissions[k]=!!out["perm_"+k];delete out["perm_"+k]}
   if(out.role==="Trainer")out.is_trainer=true}
  if(type==="salary"){if(!out.paid_on)out.paid_on=today();if(!out.salary_month)out.salary_month=today().slice(0,7);
@@ -711,9 +754,14 @@ function exportCSV(kind){
 }
 document.addEventListener("click",async e=>{
  const nav=e.target.closest("[data-nav]");if(nav){S.page=nav.dataset.nav;S.search="";render();window.scrollTo(0,0);return}
- const add=e.target.closest("[data-add]");if(add){openForm(add.dataset.add,null,add.dataset.member?{member_id:add.dataset.member}:add.dataset.staff?{staff_id:add.dataset.staff,amount:S.data.staff.find(x=>x.id===add.dataset.staff)?.salary||"",salary_month:today().slice(0,7),paid_on:today()}:S.prefill);S.prefill={};return}
+ const add=e.target.closest("[data-add]");if(add){openForm(add.dataset.add,null,add.dataset.member?{member_id:add.dataset.member}:add.dataset.staff?(()=>{const st=S.data.staff.find(x=>x.id===add.dataset.staff),c=st?salaryCalc(st):{};return{staff_id:add.dataset.staff,amount:c.net??"",gross_amount:c.gross??"",deduction_amount:c.deduction??"",half_days:c.half??"",absent_days:c.absent??"",salary_month:today().slice(0,7),paid_on:today()}})():S.prefill);S.prefill={};return}
  const ed=e.target.closest("[data-edit]");if(ed){const col=COLLECTION[ed.dataset.edit];openForm(ed.dataset.edit,S.data[col].find(x=>x.id===ed.dataset.id));return}
  const del=e.target.closest("[data-delete]");if(del)return deleteRecord(del.dataset.delete,del.dataset.id,del.dataset.name);
+ const ac=e.target.closest("[data-account]");if(ac){const col=ac.dataset.account==="staff"?"staff":"members";return accountForm(ac.dataset.account,ac.dataset.id?S.data[col].find(x=>x.id===ac.dataset.id):null)}
+ const sdt=e.target.closest("[data-staff-day]");if(sdt){try{const rec=S.data.staffAttendance.find(a=>a.staff_id===sdt.dataset.staffDay&&a.attendance_date===today());
+   if(rec)await updateRow("staff_attendance",rec.id,{day_type:sdt.dataset.dayType},"staffAttendance");
+   else await insertRow("staff_attendance",{staff_id:sdt.dataset.staffDay,attendance_date:today(),day_type:sdt.dataset.dayType,source:"Owner marked"},"staffAttendance");
+   closeModal();render();toast(sdt.dataset.dayType+" marked ✓")}catch(err){alert(err.message)}return}
  const sd=e.target.closest("[data-staff-detail]");if(sd)return staffDetail(sd.dataset.staffDetail);
  const md=e.target.closest("[data-member-detail]");if(md)return memberDetail(md.dataset.memberDetail);
  const rn=e.target.closest("[data-renew]");if(rn)return renewForm(rn.dataset.renew);
@@ -828,8 +876,8 @@ document.querySelectorAll("[data-demo]").forEach(b=>b.onclick=()=>startDemo(b.da
 $("exitDemo").onclick=()=>{location.href=location.pathname};
 $("loginForm").addEventListener("submit",async e=>{
  e.preventDefault();$("loginBtn").disabled=true;$("loginBtn").textContent="Signing in…";
- const {email,password}=Object.fromEntries(new FormData(e.target).entries());
- const {error}=await sb.auth.signInWithPassword({email,password});
+ const {username,password}=Object.fromEntries(new FormData(e.target).entries());
+ const {error}=await sb.auth.signInWithPassword({email:usernameToEmail(username),password});
  if(error){$("loginError").textContent=error.message;$("loginError").classList.remove("hidden");
   $("loginBtn").disabled=false;$("loginBtn").textContent="Sign in";return}
  location.reload();
