@@ -5,9 +5,10 @@ Data is stored in the gym's Supabase database. Staff sign in with email and pass
 
 ## Files
 
-- `index.html`: the pages and layout
-- `app.js`: the app logic
-- `config.js`: the Supabase project URL and public (publishable) key
+- `index.html` and `style.css`: the public gym website at the main link
+- `app/index.html`: the management software, at `/app/`
+- `app/app.js`: the management app logic
+- `app/config.js`: the Supabase project URL and public (publishable) key
 - `supabase/schema.sql`: the database tables and security rules
 
 ## One-time setup
