@@ -7,10 +7,10 @@ const addDays=(d,n)=>{const x=new Date(d+"T00:00:00");x.setDate(x.getDate()+n);r
 const daysLeft=d=>d?Math.ceil((new Date(d+"T00:00:00")-new Date(today()+"T00:00:00"))/864e5):null;
 const fmtD=d=>d?new Date(d+"T00:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"}):"—";
 const DAYS=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
-let S={user:null,profile:null,role:"member",demo:false,page:"overview",search:"",prefill:{},
+let S={user:null,profile:null,role:"member",page:"overview",search:"",prefill:{},
  data:{members:[],staff:[],directory:[],plans:[],payments:[],attendance:[],classes:[],bookings:[],leads:[],notices:[],tasks:[],events:[],notifications:[],staffAttendance:[],salaryPayments:[],settings:{gym_name:"7DaysFitness",show_management_menu:true}}};
 const isOwner=()=>S.role==="owner", isStaff=()=>["owner","staff"].includes(S.role);
-const myMember=()=>S.data.members.find(m=>m.user_id===S.user?.id)||(S.demo&&S.role==="member"?S.data.members[0]:null);
+const myMember=()=>S.data.members.find(m=>m.user_id===S.user?.id)||null;
 const memberName=id=>S.data.members.find(m=>m.id===id)?.name||"Member";
 const staffName=id=>(S.data.staff.find(s=>s.id===id)||S.data.directory.find(s=>s.id===id))?.name||"—";
 const PERMS=[["members","Members: view/edit"],["payments","Payments & dues"],["attendance","Member attendance / QR"],["plans","Membership plans"],["classes","Classes"],["leads","Leads / trials"],["notices","Notices"],["notifications","Expiry reminders"],["tasks","Assigned tasks"],["reports","Reports & analytics"]];
@@ -19,7 +19,7 @@ const cleanUsername=v=>String(v||"").trim().toLowerCase().replace(/\s+/g,"");
 const usernameToEmail=v=>{const u=cleanUsername(v);if(!u)return "";if(!u.includes("@"))return u+"@"+LOGIN_DOMAIN;if(u.endsWith("@7daysfitness"))return u+".local";return u};
 const displayUsername=v=>{const u=cleanUsername(v);return u.endsWith("@"+LOGIN_DOMAIN)?u.slice(0,-6):u};
 const recordUsername=r=>displayUsername(r?.username||r?.email||"");
-const myStaff=()=>S.data.staff.find(x=>x.user_id===S.user?.id)||(S.demo&&S.role==="staff"?S.data.staff.find(x=>x.role==="Front Desk")||S.data.staff[0]:null);
+const myStaff=()=>S.data.staff.find(x=>x.user_id===S.user?.id)||null;
 const PAGE_PERM={members:"members",checkin:"attendance",attendance:"attendance",payments:"payments",memberships:"plans",classes:"classes",leads:"leads",notices:"notices",notifications:"notifications",tasks:"tasks",reports:"reports"};
 const hasPerm=k=>isOwner()||(S.role==="staff"&&myStaff()?.permissions?.[k]===true);
 const canPage=pg=>S.role!=="staff"||["overview","staffprofile"].includes(pg)||hasPerm(PAGE_PERM[pg]||pg);
@@ -48,37 +48,6 @@ function toast(msg){$("toast").textContent=msg;$("toast").classList.remove("hidd
 function statusPill(s){const c=/active|booked|done|converted|paid/i.test(s||"")?"":/expir|due|new|open|trial/i.test(s||"")?"warn":/inactive|cancel|lost|expired/i.test(s||"")?"bad":"grey";return `<span class="pill ${c}">${esc(s||"—")}</span>`}
 function expiryPill(m){const d=daysLeft(m.expiry_date);if(d===null)return statusPill(m.status);if(d<0)return `<span class="pill bad">Expired ${Math.abs(d)}d ago</span>`;if(d<=7)return `<span class="pill warn">Expires in ${d}d</span>`;return `<span class="pill">Active · ${d}d left</span>`}
 
-/* ---------- Demo data (browser-only, clearly labelled) ---------- */
-function demoData(){
- const t=today();
- const staff=[{id:"s1",name:"Rahul Sharma",phone:"98111 11111",email:"rahul@7daysfitness.local",username:"rahul@7daysfitness",role:"Trainer",salary:35000,salary_day:1,joining_date:addDays(t,-300),date_of_birth:"1995-04-12",address:"Bhopal",emergency_name:"Wife",emergency_phone:"98111 99999",permissions:{members:true,payments:false,attendance:true,plans:false,classes:true,leads:false,notices:true,notifications:true,tasks:true,reports:false},is_trainer:true,specialty:"Strength & Conditioning",bio:"Powerlifting coach",is_public:true,status:"Active"},
- {id:"s2",name:"Priya Verma",phone:"98222 22222",email:"priya@7daysfitness.local",username:"priya@7daysfitness",role:"Trainer",salary:32000,salary_day:1,joining_date:addDays(t,-240),date_of_birth:"1997-09-03",address:"Bhopal",emergency_name:"Husband",emergency_phone:"98222 99999",permissions:{members:true,payments:false,attendance:true,plans:false,classes:true,leads:false,notices:true,notifications:true,tasks:true,reports:false},is_trainer:true,specialty:"Yoga & Mobility",bio:"Yoga instructor",is_public:true,status:"Active"},
- {id:"s3",name:"Aman Gupta",phone:"98333 33333",email:"aman@7daysfitness.local",username:"aman@7daysfitness",role:"Front Desk",salary:22000,salary_day:5,joining_date:addDays(t,-120),date_of_birth:"2001-01-20",address:"Bhopal",emergency_name:"Father",emergency_phone:"98333 99999",permissions:{members:true,payments:true,attendance:true,plans:false,classes:true,leads:true,notices:true,notifications:true,tasks:true,reports:false},is_trainer:false,specialty:"",bio:"",is_public:false,status:"Active"}];
- const plans=[{id:"p1",name:"Basic Monthly",plan_type:"Monthly",price:1500,duration:30,description:"Gym floor access",features:"Weights, cardio, locker",is_public:true,is_active:true},
- {id:"p2",name:"Pro Monthly",plan_type:"Monthly",price:2500,duration:30,description:"Gym + group classes",features:"Everything in Basic, classes",is_public:true,is_active:true},
- {id:"p3",name:"Elite 3 Months",plan_type:"3 Months",price:10000,duration:90,description:"PT + diet plan",features:"Personal training, diet",is_public:true,is_active:true}];
- plans.push({id:"p4",name:"Pro 6 Months",plan_type:"6 Months",price:12000,duration:180,description:"Half-year value",features:"Gym + classes",is_public:true,is_active:true},{id:"p5",name:"Pro Yearly",plan_type:"Yearly",price:20000,duration:365,description:"Best value",features:"Gym + classes + guest passes",is_public:true,is_active:true},{id:"p6",name:"Custom PT Pack",plan_type:"Custom",price:8000,duration:45,description:"Custom duration",features:"Personal training",is_public:false,is_active:true});
- const members=[{id:"m1",user_id:"demo-member",name:"Kabir Singh",phone:"98765 43210",email:"kabir@7daysfitness.local",username:"kabir@7daysfitness",plan_id:"p2",plan:"Pro",trainer_id:"s1",join_date:addDays(t,-20),expiry_date:addDays(t,10),status:"Active",goal:"Build muscle",member_code:"7DF-2026-KABIR1",qr_token:"demo-kabir-qr",date_of_birth:addDays(t,-365*24),age:24,gender:"Male",address:"MG Road, Bhopal",start_date:addDays(t,-20),emergency_name:"Father",emergency_phone:"98100 00000"},
- {id:"m2",name:"Sneha Patel",phone:"97654 32109",email:"sneha@mail.in",plan_id:"p3",plan:"Elite Quarterly",trainer_id:"s2",join_date:addDays(t,-60),expiry_date:addDays(t,30),status:"Active",goal:"Weight loss",member_code:"7DF-2026-SNEHA1",qr_token:"demo-sneha-qr",date_of_birth:(Number(t.slice(0,4))-27)+t.slice(4),age:27,gender:"Female",address:"Arera Colony",start_date:addDays(t,-60),emergency_name:"Mother",emergency_phone:"98200 00000"},
- {id:"m3",name:"Rohan Mehta",phone:"96543 21098",email:"rohan@mail.in",plan_id:"p1",plan:"Basic",trainer_id:"s1",join_date:addDays(t,-35),expiry_date:addDays(t,-5),status:"Expired",goal:"Fitness",member_code:"7DF-2026-ROHAN1",qr_token:"demo-rohan-qr",age:31,gender:"Male",address:"Kolar Road",start_date:addDays(t,-35)},
- {id:"m4",name:"Ananya Rao",phone:"95432 10987",email:"ananya@mail.in",plan_id:"p2",plan:"Pro",trainer_id:"s2",join_date:addDays(t,-3),expiry_date:addDays(t,27),status:"Active",goal:"Yoga",member_code:"7DF-2026-ANANY1",qr_token:"demo-ananya-qr",age:22,gender:"Female",address:"Hoshangabad Road",start_date:t,emergency_name:"Sister",emergency_phone:"98300 00000"}];
- return {members,staff,directory:staff,plans,
- payments:[{id:"pay1",member_id:"m1",amount:2500,total_fee:2500,due_amount:0,payment_status:"Full",payment_type:"Membership fee",receipt_no:"7DF-R-DEMO001",method:"UPI",paid_on:t,note:"Pro renewal"},{id:"pay2",member_id:"m2",amount:6000,total_fee:10000,due_amount:4000,payment_status:"Partial",payment_type:"Membership fee",receipt_no:"7DF-R-DEMO002",method:"Online",paid_on:addDays(t,-60),note:"Elite part payment"},{id:"pay3",member_id:"m4",amount:2500,total_fee:2500,due_amount:0,payment_status:"Full",payment_type:"Membership fee",receipt_no:"7DF-R-DEMO003",method:"Cash",paid_on:t,note:"New joining"},{id:"pay4",member_id:"m3",amount:500,total_fee:500,due_amount:0,payment_status:"Full",payment_type:"Refund",receipt_no:"7DF-R-DEMO004",method:"UPI",paid_on:addDays(t,-2),note:"Refund unused days"}],
- attendance:[{id:"a1",member_id:"m1",checkin_date:t,checked_in_at:new Date().toISOString(),source:"QR"},{id:"a2",member_id:"m2",checkin_date:t,checked_in_at:new Date().toISOString(),source:"Front desk"},{id:"a3",member_id:"m1",checkin_date:addDays(t,-1),checked_in_at:new Date().toISOString(),source:"Self"}],
- classes:[{id:"c1",name:"HIIT Blast",description:"High-energy intervals",weekday:new Date().getDay(),starts_at:"07:00",ends_at:"08:00",trainer_id:"s1",capacity:20,is_public:true,is_active:true},
- {id:"c2",name:"Yoga Flow",description:"Mobility and breathwork",weekday:(new Date().getDay()+1)%7,starts_at:"08:00",ends_at:"09:00",trainer_id:"s2",capacity:15,is_public:true,is_active:true},
- {id:"c3",name:"Strength Club",description:"Barbell technique",weekday:(new Date().getDay()+2)%7,starts_at:"18:00",ends_at:"19:30",trainer_id:"s1",capacity:12,is_public:true,is_active:true}],
- bookings:[{id:"b1",class_id:"c1",member_id:"m1",booking_date:t,status:"Booked"}],
- leads:[{id:"l1",name:"Vikram Joshi",phone:"94321 09876",interest:"Strength",message:"Want morning trial",status:"New",source:"Website",created_at:new Date().toISOString()},{id:"l2",name:"Meera Nair",phone:"93210 98765",interest:"Yoga",status:"Contacted",source:"Website",created_at:new Date().toISOString()}],
- notices:[{id:"n1",title:"Sunday hours",body:"Gym opens 8 AM on Sundays.",audience:"all",is_public:true,published:true,created_at:new Date().toISOString()},{id:"n2",title:"New HIIT batch",body:"Morning HIIT starts this week. Book from Classes.",audience:"member",is_public:false,published:true,created_at:new Date().toISOString()}],
- tasks:[{id:"t1",title:"Call expiring members",details:"Members expiring in 7 days",assigned_to:"s3",due_date:t,status:"Open"},{id:"t2",title:"Clean power zone",assigned_to:"s1",due_date:addDays(t,1),status:"Open"}],
- events:[{id:"e1",member_id:"m1",event_type:"Renewal",plan_name:"Pro Monthly",start_date:addDays(t,-20),expiry_date:addDays(t,10),amount:2500,created_at:new Date().toISOString()},{id:"e2",member_id:"m3",event_type:"Expired",plan_name:"Basic Monthly",expiry_date:addDays(t,-5),created_at:new Date().toISOString()}],
- notifications:[{id:"nt1",member_id:"m1",channel:"WhatsApp",notification_type:"Membership expiry",title:"Expiry reminder",message:"Your membership expires in 10 days.",phone:"98765 43210",status:"Queued",scheduled_for:t,created_at:new Date().toISOString()}],
- staffAttendance:[{id:"sa0",staff_id:"s2",attendance_date:addDays(t,-2),day_type:"Half day",checked_in_at:new Date().toISOString(),checked_out_at:new Date().toISOString(),source:"Owner marked"},{id:"sa1",staff_id:"s1",attendance_date:t,checked_in_at:new Date().toISOString(),source:"Manual"},{id:"sa2",staff_id:"s3",attendance_date:t,checked_in_at:new Date().toISOString(),checked_out_at:new Date().toISOString(),source:"Manual"},{id:"sa3",staff_id:"s1",attendance_date:addDays(t,-1),checked_in_at:new Date().toISOString(),checked_out_at:new Date().toISOString(),source:"Manual"}],
- salaryPayments:[{id:"sal1",staff_id:"s1",amount:35000,salary_month:t.slice(0,7),method:"Bank transfer",paid_on:t,status:"Paid",receipt_no:"7DF-SAL-DEMO1"},{id:"sal2",staff_id:"s2",amount:32000,salary_month:t.slice(0,7),method:"UPI",paid_on:t,status:"Paid",receipt_no:"7DF-SAL-DEMO2"}],
- settings:{gym_name:"7DaysFitness",phone:"",address:"",hours:"Open 7 days",show_management_menu:true}};
-}
-
 /* ---------- Entity form definitions ---------- */
 const memberOpts=()=>S.data.members.map(m=>({v:m.id,l:m.name+" · "+m.phone}));
 const staffOpts=()=>S.data.staff.concat(S.data.directory.filter(d=>!S.data.staff.find(s=>s.id===d.id))).map(s=>({v:s.id,l:s.name+(s.role?" · "+s.role:"")}));
@@ -106,14 +75,13 @@ const TITLES={overview:"Overview",checkin:"Attendance",members:"Members",payment
 function renderNav(){
  $("nav").innerHTML=`<div class="nav-label">${S.role.toUpperCase()} WORKSPACE</div>`+
   NAV[S.role].filter(([p])=>canPage(p)).map(([p,i,l])=>`<button class="nav-btn ${S.page===p?"active":""}" data-nav="${p}"><span class="nav-icon">${i}</span>${l}</button>`).join("");
- const name=S.profile?.full_name||myMember()?.name||S.user?.email||"Demo user";
+ const name=S.profile?.full_name||myMember()?.name||S.user?.email||"Gym user";
  $("gymName").textContent=S.data.settings.gym_name||"7DaysFitness";
  $("roleLabel").textContent=S.role.toUpperCase()+" · GYM MANAGEMENT";
  $("sideName").textContent=name;$("sideRole").textContent=S.role;
  $("profileName").textContent=name;$("avatar").textContent=name.trim()[0]?.toUpperCase()||"7";
  $("pageTitle").textContent=TITLES[S.page]||"Overview";
  $("breadcrumb").textContent=S.role.toUpperCase()+" / "+(TITLES[S.page]||"").toUpperCase();
- $("demoBanner").classList.toggle("hidden",!S.demo);
 }
 function head(title,sub,action=""){return `<div class="page-head"><div><h1>${title}</h1><p class="subtitle">${sub}</p></div>${action}</div>`}
 function stat(label,value,note,cls=""){return `<div class="stat ${cls}"><div class="stat-label">${label}</div><div class="stat-value">${value}</div><div class="stat-note">${note}</div></div>`}
@@ -635,12 +603,6 @@ function accountForm(kind,record=null){
    staff_role:v.staff_role||null,salary:v.salary?Number(v.salary):null,permissions};
   const btn=e.target.querySelector('[type=submit]');btn.disabled=true;btn.textContent="Creating securely…";
   try{
-   if(S.demo){ // demo: show flow without saving credentials anywhere
-    const col=isStaffKind?"staff":"members";
-    if(record)Object.assign(record,{name:v.name,phone:v.phone,username:payload.username,email:usernameToEmail(v.username),user_id:record.user_id||"demo-login",...(isStaffKind?{role:v.staff_role,salary:payload.salary,permissions}:{})});
-    else S.data[col].push({id:"demo-"+Date.now(),name:v.name,phone:v.phone,username:payload.username,email:usernameToEmail(v.username),user_id:"demo-login",status:"Active",join_date:today(),start_date:today(),...(isStaffKind?{role:v.staff_role,salary:payload.salary,permissions,is_trainer:v.staff_role==="Trainer"}:{member_code:"7DF-DEMO-"+Date.now().toString().slice(-4)})});
-    closeModal();render();return toast("Demo login ready: "+payload.username+" ✓");
-   }
    const {data,error}=await sb.functions.invoke("create-gym-user",{body:payload});
    if(error)throw new Error(error.message+" — deploy supabase/functions/create-gym-user once (README), or create Auth user manually with email "+usernameToEmail(v.username)+" and same username in record.");
    if(data?.error)throw new Error(data.error);
@@ -706,17 +668,12 @@ async function saveForm(e,type){
  const values=cleanValues(type,e.target),cfg=ENT[type],col=COLLECTION[type];
  if(type==="member"||type==="staff"){const ph=await photoFromForm(e.target);if(ph)values.photo_url=ph}
  try{
-  if(S.demo){
-   if(editing){const r=S.data[col].find(x=>x.id===editing.id);Object.assign(r,values)}
-   else S.data[col].push({id:"demo-"+Date.now(),created_at:new Date().toISOString(),...values});
-  }else{
    const q=editing?sb.from(cfg.table).update(values).eq("id",editing.id).select().single()
                   :sb.from(cfg.table).insert(values).select().single();
    const {data,error}=await q;if(error)throw error;
    if(editing){const i=S.data[col].findIndex(x=>x.id===editing.id);S.data[col][i]=data}
    else S.data[col].push(data);
    if(type==="staff")S.data.directory=S.data.staff;
-  }
   const savedId=editing?.id||S.data[col][S.data[col].length-1]?.id;
   if(type==="member"&&!editing)await insertRow("membership_events",{member_id:savedId,event_type:"Joined",plan_id:values.plan_id,plan_name:values.plan,start_date:values.start_date,expiry_date:values.expiry_date},"events").catch(()=>{});
   closeModal();render();toast(cfg.label+" saved ✓");
@@ -726,17 +683,14 @@ async function saveForm(e,type){
 async function deleteRecord(type,id,name){
  if(!confirm(`Delete ${name}? This cannot be undone.`))return;
  const col=COLLECTION[type];
- if(S.demo){S.data[col]=S.data[col].filter(x=>x.id!==id)}
- else{const {error}=await sb.from(ENT[type].table).delete().eq("id",id);if(error)return alert("Could not delete: "+error.message);
-  S.data[col]=S.data[col].filter(x=>x.id!==id)}
+ const {error}=await sb.from(ENT[type].table).delete().eq("id",id);if(error)return alert("Could not delete: "+error.message);
+  S.data[col]=S.data[col].filter(x=>x.id!==id);
  render();toast("Deleted");
 }
 async function insertRow(table,row,col){
- if(S.demo){const r={id:"demo-"+Date.now(),created_at:new Date().toISOString(),...row};S.data[col].push(r);return r}
  const {data,error}=await sb.from(table).insert(row).select().single();if(error)throw error;S.data[col].push(data);return data;
 }
 async function updateRow(table,id,patch,col){
- if(S.demo){Object.assign(S.data[col].find(x=>x.id===id),patch);return}
  const {data,error}=await sb.from(table).update(patch).eq("id",id).select().single();if(error)throw error;
  const i=S.data[col].findIndex(x=>x.id===id);if(i>=0)S.data[col][i]=data;
 }
@@ -797,10 +751,7 @@ document.addEventListener("click",async e=>{
    if(S.data.attendance.find(a=>a.member_id===m.id&&a.checkin_date===today()))return toast("Already checked in today ✓");
    await insertRow("attendance",{member_id:m.id,checkin_date:today(),source:"Self"},"attendance");render();return toast("Checked in ✓")}
   const bk=e.target.closest("[data-book]");if(bk){
-   if(S.demo){const c=S.data.classes.find(x=>x.id===bk.dataset.book);const n=S.data.bookings.filter(x=>x.class_id===c.id&&x.booking_date===bk.dataset.date&&x.status==="Booked").length;
-    if(c.capacity&&n>=c.capacity)return toast("Class is full");
-    await insertRow("bookings"==="bookings"?"class_bookings":"",{class_id:bk.dataset.book,member_id:myMember().id,booking_date:bk.dataset.date,status:"Booked"},"bookings")}
-   else{const {error}=await sb.rpc("book_class",{p_class_id:bk.dataset.book,p_date:bk.dataset.date});if(error)throw error;await loadAll(false)}
+   const {error}=await sb.rpc("book_class",{p_class_id:bk.dataset.book,p_date:bk.dataset.date});if(error)throw error;await loadAll(false);
    render();return toast("Class booked ✓")}
   const cb=e.target.closest("[data-cancel-booking]");if(cb){await updateRow("class_bookings",cb.dataset.cancelBooking,{status:"Cancelled"},"bookings");render();return toast("Booking cancelled")}
   const td=e.target.closest("[data-task-done]");if(td){await updateRow("tasks",td.dataset.taskDone,{status:"Done"},"tasks");render();return toast("Task done ✓")}
@@ -825,18 +776,18 @@ document.addEventListener("submit",async e=>{
   if(!m)return alert("No member found for code: "+code);
   try{await attendanceToggle(m.id,"QR");render()}catch(err){alert(err.message)}return}
  if(e.target.id==="settingsForm"){e.preventDefault();const v=Object.fromEntries(new FormData(e.target).entries());
-  try{if(S.demo)Object.assign(S.data.settings,v);
-   else{const {data,error}=await sb.from("settings").upsert({id:1,...v}).select().single();if(error)throw error;S.data.settings=data}
+  try{
+   const {data,error}=await sb.from("settings").upsert({id:1,...v}).select().single();if(error)throw error;S.data.settings=data;
    render();toast("Settings saved ✓ — website updated")}catch(err){alert(err.message)}}
  if(e.target.id==="managementMenuForm"){e.preventDefault();const show=new FormData(e.target).get("show_management_menu")==="on";
-  try{if(S.demo)S.data.settings.show_management_menu=show;
-   else{const {data,error}=await sb.from("settings").upsert({id:1,show_management_menu:show}).select().single();if(error)throw error;S.data.settings=data}
+  try{
+   const {data,error}=await sb.from("settings").upsert({id:1,show_management_menu:show}).select().single();if(error)throw error;S.data.settings=data;
    try{localStorage.setItem("7df_show_management_menu",show?"1":"0")}catch(_){}
    render();toast(show?"Website Menu button visible ✓":"Website Menu button hidden ✓")}catch(err){alert(err.message+" — run updated supabase/schema.sql first.")}}
  if(e.target.id==="profileForm"){e.preventDefault();const v=Object.fromEntries(new FormData(e.target).entries());
   const ph=await photoFromForm(e.target);if(ph)v.photo_url=ph;
-  try{if(S.demo)Object.assign(myMember(),v);
-   else{const {error}=await sb.rpc("update_my_member_profile_v2",{p_name:v.name,p_phone:v.phone,p_goal:v.goal,p_emergency_name:v.emergency_name,p_emergency_phone:v.emergency_phone,p_photo_url:v.photo_url||null,p_date_of_birth:v.date_of_birth||null,p_age:v.age?Number(v.age):null,p_gender:v.gender||null,p_address:v.address||null});if(error)throw error;await loadAll(false)}
+  try{
+   const {error}=await sb.rpc("update_my_member_profile_v2",{p_name:v.name,p_phone:v.phone,p_goal:v.goal,p_emergency_name:v.emergency_name,p_emergency_phone:v.emergency_phone,p_photo_url:v.photo_url||null,p_date_of_birth:v.date_of_birth||null,p_age:v.age?Number(v.age):null,p_gender:v.gender||null,p_address:v.address||null});if(error)throw error;await loadAll(false);
    render();toast("Profile saved ✓")}catch(err){alert(err.message)}}
 });
 
@@ -864,9 +815,7 @@ async function enterApp(){
  $("loginScreen").classList.add("hidden");$("appShell").classList.remove("hidden");render();
 }
 async function init(){
- const demo=new URLSearchParams(location.search).get("demo");
- if(demo&&NAV[demo])return startDemo(demo);
- if(!sb){$("loginScreen").classList.remove("hidden");$("loginError").textContent="Could not load the sign-in library. Check internet and refresh — demo below still works.";$("loginError").classList.remove("hidden");return}
+ if(!sb){$("loginScreen").classList.remove("hidden");$("loginError").textContent="Could not load the sign-in library. Check internet and refresh.";$("loginError").classList.remove("hidden");return}
  const {data:{session}}=await sb.auth.getSession();
  if(!session){$("loginScreen").classList.remove("hidden");return}
  S.user=session.user;
@@ -877,13 +826,6 @@ async function init(){
  }else{S.profile=profile;S.role=profile.role||"member"}
  await enterApp();await loadAll();
 }
-function startDemo(role){
- S.demo=true;S.role=role;S.user={id:"demo-"+role,email:role+"@demo.in"};
- S.profile={full_name:role==="owner"?"Gym Owner (Demo)":role==="staff"?"Aman Gupta (Demo)":"Kabir Singh (Demo)",role};
- S.data=demoData();const pg=new URLSearchParams(location.search).get("page");S.page=NAV[role].find(n=>n[0]===pg)?pg:"overview";enterApp();
-}
-document.querySelectorAll("[data-demo]").forEach(b=>b.onclick=()=>startDemo(b.dataset.demo));
-$("exitDemo").onclick=()=>{location.href=location.pathname};
 $("loginForm").addEventListener("submit",async e=>{
  e.preventDefault();$("loginBtn").disabled=true;$("loginBtn").textContent="Signing in…";
  const {username,password}=Object.fromEntries(new FormData(e.target).entries());
@@ -892,5 +834,5 @@ $("loginForm").addEventListener("submit",async e=>{
   $("loginBtn").disabled=false;$("loginBtn").textContent="Sign in";return}
  location.reload();
 });
-$("signOutBtn").onclick=async()=>{if(S.demo)return location.href=location.pathname;await sb.auth.signOut();location.reload()};
+$("signOutBtn").onclick=async()=>{await sb.auth.signOut();location.reload()};
 init();

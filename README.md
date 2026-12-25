@@ -45,8 +45,7 @@ Supabase. Static HTML/CSS/JS — deploy the repo as-is (e.g. Vercel / GitHub Pag
   the free-trial form saves a lead that appears in the app. Example content
   stays only until real plans/trainers are added and marked public.
 
-Demo mode on the login screen (Owner/Staff/Member) uses sample data in the
-browser only — nothing is written to the database.
+Real login only — no demo bypass in production.
 
 ## One-time setup
 

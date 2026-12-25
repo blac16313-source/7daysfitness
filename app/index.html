@@ -2,7 +2,7 @@
 <html lang="en"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>7DaysFitness — Gym Management</title>
-<link rel="stylesheet" href="app.css?v=20261226premium">
+<link rel="stylesheet" href="app.css?v=20261226cinematic">
 <link rel="manifest" href="../manifest.webmanifest"><meta name="theme-color" content="#171713"><link rel="apple-touch-icon" href="../icons/icon-192.png"></head><body>
 <div id="loginScreen" class="login-screen hidden">
   <form id="loginForm" class="login-box">
@@ -14,9 +14,6 @@
     <p id="loginError" class="error hidden"></p>
     <button class="btn primary big" type="submit" id="loginBtn">Sign in</button>
     <a class="btn ghost big" href="../index.html">← Back to website</a><button class="btn big" type="button" onclick="install7DaysFitness()">⬇ Download gym software</button>
-    <div class="demo-box"><strong>Just looking?</strong><span>Demo uses sample data in this browser only — nothing is saved to the gym database.</span>
-      <div class="row"><button type="button" class="btn small" data-demo="owner">Owner demo</button><button type="button" class="btn small" data-demo="staff">Staff demo</button><button type="button" class="btn small" data-demo="member">Member demo</button></div>
-    </div>
   </form>
 </div>
 <div class="app hidden" id="appShell">
@@ -31,7 +28,6 @@
       <div class="profile"><div class="avatar" id="avatar">7</div><span id="profileName">—</span>
       <button class="btn small" id="signOutBtn" type="button">Sign out</button></div>
     </header>
-    <div id="demoBanner" class="demo-banner hidden">DEMO MODE — sample data only, changes are not saved to the gym database. <button class="btn small" id="exitDemo">Exit demo</button></div>
     <div id="setupBanner" class="setup-banner hidden"></div>
     <div class="content" id="content"></div>
   </main>
@@ -43,5 +39,5 @@
 <div id="toast" class="toast hidden"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
-<script src="config.js"></script><script src="app.js?v=20261226premium"></script>
+<script src="config.js"></script><script src="app.js?v=20261226cinematic"></script>
 <script src="../pwa.js"></script></body></html>
