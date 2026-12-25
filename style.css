@@ -496,3 +496,87 @@ main { padding: 0 clamp(1.25rem, 6vw, 6rem); }
 
 .staff-link { color: var(--muted); font-size: 0.8rem; opacity: 0.7; }
 .staff-link:hover { opacity: 1; color: var(--text); }
+
+/* ---------- Hero graphic ---------- */
+.hero-visual {
+  position: absolute;
+  right: clamp(-80px, -2vw, 0px);
+  top: 50%;
+  transform: translateY(-50%);
+  width: min(560px, 70vw);
+  z-index: -1;
+  opacity: 0.9;
+  pointer-events: none;
+}
+.hero-visual svg { width: 100%; height: auto; animation: spin 40s linear infinite; }
+.hero-visual .dumbbell { transform-origin: 200px 200px; animation: wobble 6s ease-in-out infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes wobble { 0%,100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg); } }
+.hero-visual svg { filter: drop-shadow(0 0 40px rgba(249,115,22,0.35)); }
+@media (max-width: 900px) { .hero-visual { opacity: 0.25; right: -120px; } }
+
+/* ---------- Spotlight cards ---------- */
+.tile, .plan, .why-item { position: relative; isolation: isolate; }
+.tile::before, .plan::before, .why-item::before {
+  content: "";
+  position: absolute; inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 50%), rgba(249,115,22,0.18), transparent 60%);
+  opacity: 0;
+  transition: opacity 0.4s;
+  z-index: -1;
+  pointer-events: none;
+}
+.tile:hover::before, .plan:hover::before, .why-item:hover::before { opacity: 1; }
+
+/* ---------- Why us ---------- */
+.why {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1.25rem;
+}
+.why-item {
+  padding: 2.25rem 2rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--panel);
+  transition: transform 0.5s var(--ease), border-color 0.5s;
+}
+.why-item:hover { transform: translateY(-6px); border-color: rgba(249,115,22,0.4); }
+.why-num {
+  display: block;
+  font-family: "Playfair Display", Georgia, serif;
+  font-size: 2.6rem;
+  font-style: italic;
+  color: var(--accent);
+  margin-bottom: 1rem;
+}
+.why-item h3 { margin-bottom: 0.6rem; }
+
+/* ---------- Schedule ---------- */
+.schedule {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 1px;
+  background: var(--line);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.day {
+  background: var(--bg);
+  padding: 1.75rem 1.25rem;
+  display: flex; flex-direction: column; gap: 0.5rem;
+  transition: background 0.4s;
+}
+.day:hover { background: rgba(249,115,22,0.08); }
+.day strong { font-size: 1.1rem; color: var(--text); }
+.day span { font-size: 0.85rem; color: var(--muted); }
+
+/* ---------- Richer plan border ---------- */
+.plan-featured {
+  background:
+    linear-gradient(var(--bg-2), var(--bg-2)) padding-box,
+    linear-gradient(135deg, var(--accent), var(--accent-2), var(--blue)) border-box;
+  border: 1px solid transparent;
+}
