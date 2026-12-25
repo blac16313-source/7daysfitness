@@ -1,395 +1,123 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="7 Days Fitness Club: strength, cardio and expert coaching, open 7 days a week." />
-  <title>7 Days Fitness Club</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,800;1,700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css" />
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="description" content="7 Days Fitness Club: strength, cardio and expert coaching, open 7 days a week." />
+<title>7 Days Fitness Club | Train hard. Every day.</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="style.css" />
 </head>
 <body>
 
-  <!-- NAVIGATION -->
-  <header class="nav" id="nav">
-    <a class="logo" href="#top">
-      <span class="logo-mark">7</span>
-      <span>7 Days <em>Fitness</em></span>
-    </a>
-    <nav class="nav-links" id="navLinks">
-      <a href="#classes">Classes</a>
-      <a href="#plans">Plans</a>
-      <a href="#trainers">Trainers</a>
-      <a href="#visit">Visit</a>
-      <a class="nav-cta" href="#visit">Free trial</a>
-    </nav>
-    <button class="menu-btn" id="menuBtn" aria-label="Open menu"><span></span><span></span></button>
-  </header>
+<header class="nav" id="nav">
+  <a class="logo" href="index.html"><span class="logo-mark">7</span><span>7 DAYS<em>FITNESS</em></span></a>
+  <nav class="nav-links" id="navLinks">
+    <a href="classes.html" data-p="classes">Classes</a>
+    <a href="plans.html" data-p="plans">Plans</a>
+    <a href="trainers.html" data-p="trainers">Trainers</a>
+    <a href="visit.html" data-p="visit">Visit</a>
+    <a class="nav-cta" href="visit.html">Free trial</a>
+  </nav>
+  <button class="menu-btn" id="menuBtn" aria-label="Open menu"><span></span><span></span></button>
+</header>
 
-  <!-- HERO -->
-  <section class="hero" id="top">
-    <div class="hero-glow"></div>
-    <div class="hero-grid"></div>
-    <div class="hero-visual" aria-hidden="true">
-      <svg viewBox="0 0 400 400" fill="none">
-        <defs>
-          <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stop-color="#f97316"/><stop offset="1" stop-color="#fbbf24"/>
-          </linearGradient>
-        </defs>
-        <circle cx="200" cy="200" r="170" stroke="rgba(255,255,255,0.08)" stroke-width="1.5" stroke-dasharray="4 10"/>
-        <circle cx="200" cy="200" r="130" stroke="rgba(249,115,22,0.25)" stroke-width="1.5"/>
-        <g class="dumbbell">
-          <rect x="60" y="170" width="280" height="20" rx="10" fill="url(#g1)"/>
-          <rect x="40" y="130" width="34" height="100" rx="10" fill="url(#g1)"/>
-          <rect x="326" y="130" width="34" height="100" rx="10" fill="url(#g1)"/>
-          <rect x="22" y="150" width="20" height="60" rx="6" fill="#fbbf24" opacity="0.8"/>
-          <rect x="358" y="150" width="20" height="60" rx="6" fill="#fbbf24" opacity="0.8"/>
-        </g>
-      </svg>
-    </div>
-    <div class="hero-content">
-      <p class="eyebrow fade-up">Open 7 days a week</p>
-      <h1 class="fade-up delay-1">
-        Train hard.<br />
-        <span class="gradient-text">Every single day.</span>
-      </h1>
-      <p class="lead fade-up delay-2">
-        Strength, cardio and expert coaching under one roof. Built for people who
-        want results they can feel, from your very first visit.
-      </p>
-      <div class="hero-actions fade-up delay-3">
-        <a class="btn btn-primary magnetic" href="#visit">Book a free trial</a>
-        <a class="btn btn-ghost" href="#plans">Explore plans <span aria-hidden="true">→</span></a>
-      </div>
-    </div>
-
-    <div class="hero-card float">
-      <div class="hero-card-top">
-        <span class="dot"></span> Open today
-      </div>
-      <strong>Open 7 days</strong>
-      <small>Morning, evening and weekend sessions</small>
-    </div>
-
-    <a class="scroll-hint" href="#strip" aria-label="Scroll down">
-      <span></span>
-    </a>
-  </section>
-
-  <!-- MARQUEE -->
-  <div class="strip" id="strip">
-    <div class="strip-track">
-      <span>Strength</span><i></i><span>Cardio</span><i></i><span>Yoga</span><i></i><span>HIIT</span><i></i><span>Personal training</span><i></i><span>Recovery</span><i></i>
-      <span>Strength</span><i></i><span>Cardio</span><i></i><span>Yoga</span><i></i><span>HIIT</span><i></i><span>Personal training</span><i></i><span>Recovery</span><i></i>
+<section class="hero">
+  <div class="hero-bg"></div>
+  <div class="hero-text">
+    <p class="kicker fade-up">OPEN 7 DAYS A WEEK</p>
+    <h1 class="fade-up d1">TRAIN<br>HARD.<br><span class="lime">EVERY DAY.</span></h1>
+    <p class="lead fade-up d2">Strength, cardio and expert coaching under one roof. Your first visit is free.</p>
+    <div class="cta-row fade-up d3">
+      <a class="btn btn-lime" href="visit.html">Book free trial</a>
+      <a class="btn btn-line" href="plans.html">See plans →</a>
     </div>
   </div>
+  <div class="hero-photo" role="img" aria-label="Gym photo placeholder"><span>Add gym photo</span></div>
+  <div class="hero-badge float"><b>7</b><span>days open<br>every week</span></div>
+  <div class="ticker"><div class="ticker-track">
+    <span>STRENGTH</span><i></i><span>CARDIO</span><i></i><span>YOGA</span><i></i><span>HIIT</span><i></i><span>PERSONAL TRAINING</span><i></i><span>RECOVERY</span><i></i>
+    <span>STRENGTH</span><i></i><span>CARDIO</span><i></i><span>YOGA</span><i></i><span>HIIT</span><i></i><span>PERSONAL TRAINING</span><i></i><span>RECOVERY</span><i></i>
+  </div></div>
+</section>
 
-  <!-- STATS -->
-  <section class="stats">
-    <div class="stat reveal">
-      <strong><span data-count="7">7</span></strong>
-      <small>Days open every week</small>
+<section class="stats-band">
+  <div class="stat reveal"><b data-count="7">7</b><span>Days open</span></div>
+  <div class="stat reveal d1"><b data-count="3">3</b><span>Expert coaches</span></div>
+  <div class="stat reveal d2"><b data-count="1">1</b><span>Free trial visit</span></div>
+</section>
+
+<section class="sec">
+  <div class="sec-head reveal"><p class="kicker">WHAT WE OFFER</p><h2>Everything you need.</h2></div>
+  <div class="grid4">
+    <a class="card spot reveal" href="classes.html"><div class="card-img c1"><span>Strength</span></div><h3>Strength training</h3><p>Free weights, machines and a power zone.</p></a>
+    <a class="card spot reveal d1" href="classes.html"><div class="card-img c2"><span>Cardio</span></div><h3>Cardio zone</h3><p>Treadmills, bikes and rowers.</p></a>
+    <a class="card spot reveal d2" href="classes.html"><div class="card-img c3"><span>Group</span></div><h3>Group classes</h3><p>Yoga, HIIT and functional sessions.</p></a>
+    <a class="card spot reveal d3" href="trainers.html"><div class="card-img c4"><span>1-to-1</span></div><h3>Personal training</h3><p>A plan built around your goals.</p></a>
+  </div>
+</section>
+
+<section class="sec band">
+  <div class="split">
+    <div class="split-text reveal">
+      <p class="kicker">WHY 7 DAYS</p>
+      <h2>Miss a day?<br><span class="orange">Come back tomorrow.</span></h2>
+      <p>We're open every day so your routine never breaks. Coaches check your form, update your plan and push you when it counts.</p>
+      <a class="btn btn-lime" href="visit.html">Start free</a>
     </div>
-    <div class="stat reveal delay-1">
-      <strong><span data-count="3">3</span></strong>
-      <small>Expert trainers</small>
+    <div class="split-photo reveal d1" role="img" aria-label="Gym photo placeholder"><span>Add photo</span></div>
+  </div>
+</section>
+
+<section class="cta-big reveal">
+  <h2>YOUR FIRST SESSION<br>IS <span class="lime">ON US.</span></h2>
+  <a class="btn btn-lime" href="visit.html">Book free trial</a>
+</section>
+
+
+<footer class="footer">
+  <div class="footer-top">
+    <a class="logo" href="index.html"><span class="logo-mark">7</span><span>7 DAYS<em>FITNESS</em></span></a>
+    <div class="footer-links">
+      <a href="classes.html">Classes</a><a href="plans.html">Plans</a><a href="trainers.html">Trainers</a><a href="visit.html">Visit</a>
     </div>
-    <div class="stat reveal delay-2">
-      <strong><span data-count="1">1</span></strong>
-      <small>Free trial visit, no commitment</small>
-    </div>
-  </section>
+  </div>
+  <div class="footer-bottom">
+    <p>&copy; 2026 7 Days Fitness Club</p>
+    <a class="staff-link" href="app/">Staff login</a>
+  </div>
+</footer>
 
-  <main>
-    <!-- CLASSES -->
-    <section class="section" id="classes">
-      <div class="section-head reveal">
-        <p class="eyebrow">What we offer</p>
-        <h2>Everything you need to <span class="gradient-text">get stronger.</span></h2>
-      </div>
+<script>
+  const nav = document.getElementById("nav");
+  const onScroll = () => nav.classList.toggle("scrolled", window.scrollY > 30);
+  addEventListener("scroll", onScroll, { passive: true }); onScroll();
 
-      <div class="bento">
-        <article class="tile tile-large reveal">
-          <div class="tile-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6v12M18 6v12M3 9v6M21 9v6M6 12h12"/></svg>
-          </div>
-          <h3>Strength training</h3>
-          <p>Free weights, machines and a dedicated power zone. Programs for beginners and experienced lifters alike.</p>
-          <div class="tile-visual visual-strength" aria-hidden="true"></div>
-        </article>
+  const menuBtn = document.getElementById("menuBtn");
+  const navLinks = document.getElementById("navLinks");
+  menuBtn.addEventListener("click", () => { navLinks.classList.toggle("open"); menuBtn.classList.toggle("open"); });
+  navLinks.querySelectorAll("a").forEach(a => a.addEventListener("click", () => { navLinks.classList.remove("open"); menuBtn.classList.remove("open"); }));
 
-        <article class="tile reveal delay-1">
-          <div class="tile-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12h4l2-5 4 10 2-5h6"/></svg>
-          </div>
-          <h3>Cardio zone</h3>
-          <p>Treadmills, bikes and rowers to build endurance and burn fat.</p>
-        </article>
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: 0.12 });
+  document.querySelectorAll(".reveal").forEach(el => io.observe(el));
 
-        <article class="tile reveal delay-2">
-          <div class="tile-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="5" r="2"/><path d="M12 8v6M8 22l4-8 4 8M6 11h12"/></svg>
-          </div>
-          <h3>Group classes</h3>
-          <p>Guided yoga, HIIT and functional sessions that make training feel like a community.</p>
-        </article>
+  document.querySelectorAll("[data-count]").forEach(el => {
+    const c = new IntersectionObserver(es => es.forEach(e => {
+      if (!e.isIntersecting) return;
+      const target = +el.dataset.count, t0 = performance.now();
+      const step = now => { const t = Math.min((now - t0) / 1400, 1); el.textContent = Math.round(target * (1 - Math.pow(1 - t, 3))) + (el.dataset.suffix || ""); if (t < 1) requestAnimationFrame(step); };
+      requestAnimationFrame(step); c.unobserve(el);
+    }), { threshold: 0.5 });
+    c.observe(el);
+  });
 
-        <article class="tile tile-wide reveal">
-          <div class="tile-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.5-7 8-7s8 3 8 7"/></svg>
-          </div>
-          <h3>Personal training</h3>
-          <p>One-to-one coaching with a plan built around your goals, your schedule and your body.</p>
-        </article>
-      </div>
-    </section>
-
-    <!-- WHY US -->
-    <section class="section">
-      <div class="section-head reveal">
-        <p class="eyebrow">Why 7 Days</p>
-        <h2>Built around <span class="gradient-text">your week.</span></h2>
-      </div>
-      <div class="why">
-        <div class="why-item reveal">
-          <span class="why-num">01</span>
-          <h3>Open every day</h3>
-          <p>Miss a session? Come in tomorrow. We're open seven days so your routine never has to break.</p>
-        </div>
-        <div class="why-item reveal delay-1">
-          <span class="why-num">02</span>
-          <h3>Coaches who watch you train</h3>
-          <p>Form checks, plan updates and honest feedback, so every rep counts.</p>
-        </div>
-        <div class="why-item reveal delay-2">
-          <span class="why-num">03</span>
-          <h3>Start with a free visit</h3>
-          <p>Try the floor, meet the team and pick a plan only when you're ready.</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- SCHEDULE -->
-    <section class="section" id="schedule">
-      <div class="section-head reveal">
-        <p class="eyebrow">Weekly schedule</p>
-        <h2>Find your <span class="gradient-text">time slot.</span></h2>
-      </div>
-      <div class="schedule reveal">
-        <div class="day"><strong>Mon</strong><span>6:00 AM – 10:00 PM</span></div>
-        <div class="day"><strong>Tue</strong><span>6:00 AM – 10:00 PM</span></div>
-        <div class="day"><strong>Wed</strong><span>6:00 AM – 10:00 PM</span></div>
-        <div class="day"><strong>Thu</strong><span>6:00 AM – 10:00 PM</span></div>
-        <div class="day"><strong>Fri</strong><span>6:00 AM – 10:00 PM</span></div>
-        <div class="day"><strong>Sat</strong><span>7:00 AM – 9:00 PM</span></div>
-        <div class="day"><strong>Sun</strong><span>8:00 AM – 1:00 PM</span></div>
-      </div>
-      <p class="note reveal">Sample hours. Replace with the gym's real timings.</p>
-    </section>
-
-    <!-- PLANS -->
-    <section class="section" id="plans">
-      <div class="section-head reveal">
-        <p class="eyebrow">Membership</p>
-        <h2>Simple plans. <span class="gradient-text">No hidden fees.</span></h2>
-      </div>
-
-      <div class="plans">
-        <article class="plan reveal">
-          <h3>Basic</h3>
-          <p class="price">₹1,500<span>/month</span></p>
-          <ul>
-            <li>Gym floor access</li>
-            <li>Locker room</li>
-            <li>Open hours</li>
-          </ul>
-          <a class="btn btn-ghost btn-block" href="#visit">Choose Basic</a>
-        </article>
-
-        <article class="plan plan-featured reveal delay-1">
-          <span class="badge">Most popular</span>
-          <h3>Pro</h3>
-          <p class="price">₹2,500<span>/month</span></p>
-          <ul>
-            <li>Everything in Basic</li>
-            <li>Group classes</li>
-            <li>One trainer check-in a month</li>
-          </ul>
-          <a class="btn btn-primary btn-block magnetic" href="#visit">Choose Pro</a>
-        </article>
-
-        <article class="plan reveal delay-2">
-          <h3>Elite</h3>
-          <p class="price">₹4,000<span>/month</span></p>
-          <ul>
-            <li>Everything in Pro</li>
-            <li>Personal training sessions</li>
-            <li>Diet and progress plan</li>
-          </ul>
-          <a class="btn btn-ghost btn-block" href="#visit">Choose Elite</a>
-        </article>
-      </div>
-      <p class="note reveal">Prices shown are examples. Confirm them with the gym before publishing.</p>
-    </section>
-
-    <!-- TRAINERS -->
-    <section class="section" id="trainers">
-      <div class="section-head reveal">
-        <p class="eyebrow">Your coaches</p>
-        <h2>Real coaches. <span class="gradient-text">Real results.</span></h2>
-      </div>
-
-      <div class="trainers">
-        <article class="trainer reveal">
-          <div class="trainer-photo">
-            <span>R</span>
-          </div>
-          <h3>Rahul</h3>
-          <p>Strength and conditioning</p>
-        </article>
-        <article class="trainer reveal delay-1">
-          <div class="trainer-photo">
-            <span>P</span>
-          </div>
-          <h3>Priya</h3>
-          <p>Yoga and mobility</p>
-        </article>
-        <article class="trainer reveal delay-2">
-          <div class="trainer-photo">
-            <span>A</span>
-          </div>
-          <h3>Arjun</h3>
-          <p>Weight loss and nutrition</p>
-        </article>
-      </div>
-    </section>
-
-    <!-- VISIT + TRIAL -->
-    <section class="section visit" id="visit">
-      <div class="visit-info reveal">
-        <p class="eyebrow">Visit us</p>
-        <h2>Come in and <span class="gradient-text">see for yourself.</span></h2>
-
-        <div class="info-row">
-          <span class="info-icon">⌖</span>
-          <div><strong>Address</strong><p>Add the gym's full address here</p></div>
-        </div>
-        <div class="info-row">
-          <span class="info-icon">✆</span>
-          <div><strong>Phone</strong><p>Add the gym's phone number here</p></div>
-        </div>
-        <div class="info-row">
-          <span class="info-icon">◷</span>
-          <div><strong>Hours</strong><p>Open 7 days a week. Add daily hours here</p></div>
-        </div>
-      </div>
-
-      <form class="trial-form reveal delay-1" onsubmit="event.preventDefault(); this.reset(); alert('Thanks! We will contact you soon.');">
-        <h3>Book your free trial</h3>
-        <p>Tell us who you are and we'll get in touch.</p>
-        <label><span>Your name</span><input type="text" required /></label>
-        <label><span>Phone number</span><input type="tel" required /></label>
-        <button type="submit" class="btn btn-primary btn-block magnetic">Send request</button>
-      </form>
-    </section>
-
-    <!-- CTA -->
-    <section class="cta reveal">
-      <h2>Your first session is <span class="gradient-text">on us.</span></h2>
-      <a class="btn btn-primary magnetic" href="#visit">Book a free trial</a>
-    </section>
-  </main>
-
-  <footer class="footer">
-    <div class="footer-brand">
-      <a class="logo" href="#top">
-        <span class="logo-mark">7</span>
-        <span>7 Days <em>Fitness</em></span>
-      </a>
-      <p>Strength, cardio and coaching, every day of the week.</p>
-    </div>
-    <div class="footer-bottom">
-      <p>&copy; 2026 7 Days Fitness Club. All rights reserved.</p>
-      <p><a class="staff-link" href="/app/">Staff login</a></p>
-    </div>
-  </footer>
-
-  <script>
-    // Frosted nav once you scroll
-    const nav = document.getElementById("nav");
-    const onScroll = () => nav.classList.toggle("scrolled", window.scrollY > 40);
-    window.addEventListener("scroll", onScroll, { passive: true });
-    onScroll();
-
-    // Mobile menu
-    const menuBtn = document.getElementById("menuBtn");
-    const navLinks = document.getElementById("navLinks");
-    menuBtn.addEventListener("click", () => {
-      navLinks.classList.toggle("open");
-      menuBtn.classList.toggle("open");
-    });
-    navLinks.querySelectorAll("a").forEach(link =>
-      link.addEventListener("click", () => {
-        navLinks.classList.remove("open");
-        menuBtn.classList.remove("open");
-      })
-    );
-
-    // Reveal on scroll
-    const reveals = document.querySelectorAll(".reveal");
-    const io = new IntersectionObserver(entries => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add("in");
-          io.unobserve(entry.target);
-        }
-      });
-    }, { threshold: 0.15 });
-    reveals.forEach(el => io.observe(el));
-
-    // Count up numbers
-    const counters = document.querySelectorAll("[data-count]");
-    const countIO = new IntersectionObserver(entries => {
-      entries.forEach(entry => {
-        if (!entry.isIntersecting) return;
-        const el = entry.target;
-        const target = Number(el.dataset.count);
-        const start = performance.now();
-        const step = now => {
-          const t = Math.min((now - start) / 1200, 1);
-          el.textContent = Math.round(target * (1 - Math.pow(1 - t, 3)));
-          if (t < 1) requestAnimationFrame(step);
-        };
-        requestAnimationFrame(step);
-        countIO.unobserve(el);
-      });
-    }, { threshold: 0.5 });
-    counters.forEach(el => countIO.observe(el));
-
-    // Spotlight that follows the cursor on cards
-    document.querySelectorAll(".tile, .plan, .why-item").forEach(card => {
-      card.addEventListener("mousemove", e => {
-        const r = card.getBoundingClientRect();
-        card.style.setProperty("--mx", (e.clientX - r.left) + "px");
-        card.style.setProperty("--my", (e.clientY - r.top) + "px");
-      });
-    });
-
-    // Soft pull toward the cursor on main buttons (desktop only)
-    if (window.matchMedia("(pointer: fine)").matches) {
-      document.querySelectorAll(".magnetic").forEach(btn => {
-        btn.addEventListener("mousemove", e => {
-          const r = btn.getBoundingClientRect();
-          const x = (e.clientX - r.left - r.width / 2) * 0.15;
-          const y = (e.clientY - r.top - r.height / 2) * 0.25;
-          btn.style.transform = `translate(${x}px, ${y}px)`;
-        });
-        btn.addEventListener("mouseleave", () => (btn.style.transform = ""));
-      });
-    }
-  </script>
+  document.querySelectorAll(".spot").forEach(card => card.addEventListener("mousemove", e => {
+    const r = card.getBoundingClientRect();
+    card.style.setProperty("--mx", (e.clientX - r.left) + "px");
+    card.style.setProperty("--my", (e.clientY - r.top) + "px");
+  }));
+</script>
 </body>
 </html>

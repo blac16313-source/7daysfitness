@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="description" content="Strength, cardio, yoga and HIIT classes at 7 Days Fitness Club." />
+<title>Classes | 7 Days Fitness Club</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<header class="nav" id="nav">
+  <a class="logo" href="index.html"><span class="logo-mark">7</span><span>7 DAYS<em>FITNESS</em></span></a>
+  <nav class="nav-links" id="navLinks">
+    <a href="classes.html" data-p="classes" class="on">Classes</a>
+    <a href="plans.html" data-p="plans">Plans</a>
+    <a href="trainers.html" data-p="trainers">Trainers</a>
+    <a href="visit.html" data-p="visit">Visit</a>
+    <a class="nav-cta" href="visit.html">Free trial</a>
+  </nav>
+  <button class="menu-btn" id="menuBtn" aria-label="Open menu"><span></span><span></span></button>
+</header>
+
+<section class="page-hero">
+  <p class="kicker fade-up">CLASSES & TRAINING</p>
+  <h1 class="fade-up d1">Pick your <span class="lime">arena.</span></h1>
+  <p class="lead fade-up d2">From heavy lifts to slow flows. Something here fits every goal.</p>
+</section>
+
+<section class="sec">
+  <div class="feature reveal">
+    <div class="feature-photo f1" role="img" aria-label="Gym photo placeholder"><span>Add photo</span></div>
+    <div>
+      <p class="kicker orange">STRENGTH</p>
+      <h2>Build real power.</h2>
+      <p>Free weights, machines and a dedicated power zone. Programs for beginners and experienced lifters.</p>
+      <ul class="checks"><li>Free weights and machines</li><li>Progressive programs</li><li>Form checks from coaches</li></ul>
+    </div>
+  </div>
+
+  <div class="feature flip reveal">
+    <div class="feature-photo f2" role="img" aria-label="Gym photo placeholder"><span>Add photo</span></div>
+    <div>
+      <p class="kicker lime">CARDIO</p>
+      <h2>Burn and build endurance.</h2>
+      <p>Treadmills, bikes and rowers with screens to track every session.</p>
+      <ul class="checks"><li>Treadmills, bikes, rowers</li><li>Interval and steady sessions</li><li>Track progress over time</li></ul>
+    </div>
+  </div>
+
+  <div class="sec-head reveal"><p class="kicker">GROUP CLASSES</p><h2>Train together.</h2></div>
+  <div class="grid3">
+    <div class="card spot reveal"><div class="card-img c1"><span>HIIT</span></div><h3>HIIT</h3><p>High-energy intervals that push your limits.</p></div>
+    <div class="card spot reveal d1"><div class="card-img c3"><span>YOGA</span></div><h3>Yoga and mobility</h3><p>Stretch, breathe and recover well.</p></div>
+    <div class="card spot reveal d2"><div class="card-img c2"><span>FUNCTIONAL</span></div><h3>Functional training</h3><p>Everyday strength for real life.</p></div>
+  </div>
+  <p class="note reveal">Class times are shown at the front desk. Confirm current timings.</p>
+</section>
+
+<section class="cta-big reveal">
+  <h2>TRY A CLASS <span class="orange">THIS WEEK.</span></h2>
+  <a class="btn btn-lime" href="visit.html">Book free trial</a>
+</section>
+
+
+<footer class="footer">
+  <div class="footer-top">
+    <a class="logo" href="index.html"><span class="logo-mark">7</span><span>7 DAYS<em>FITNESS</em></span></a>
+    <div class="footer-links">
+      <a href="classes.html">Classes</a><a href="plans.html">Plans</a><a href="trainers.html">Trainers</a><a href="visit.html">Visit</a>
+    </div>
+  </div>
+  <div class="footer-bottom">
+    <p>&copy; 2026 7 Days Fitness Club</p>
+    <a class="staff-link" href="app/">Staff login</a>
+  </div>
+</footer>
+
+<script>
+  const nav = document.getElementById("nav");
+  const onScroll = () => nav.classList.toggle("scrolled", window.scrollY > 30);
+  addEventListener("scroll", onScroll, { passive: true }); onScroll();
+
+  const menuBtn = document.getElementById("menuBtn");
+  const navLinks = document.getElementById("navLinks");
+  menuBtn.addEventListener("click", () => { navLinks.classList.toggle("open"); menuBtn.classList.toggle("open"); });
+  navLinks.querySelectorAll("a").forEach(a => a.addEventListener("click", () => { navLinks.classList.remove("open"); menuBtn.classList.remove("open"); }));
+
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: 0.12 });
+  document.querySelectorAll(".reveal").forEach(el => io.observe(el));
+
+  document.querySelectorAll("[data-count]").forEach(el => {
+    const c = new IntersectionObserver(es => es.forEach(e => {
+      if (!e.isIntersecting) return;
+      const target = +el.dataset.count, t0 = performance.now();
+      const step = now => { const t = Math.min((now - t0) / 1400, 1); el.textContent = Math.round(target * (1 - Math.pow(1 - t, 3))) + (el.dataset.suffix || ""); if (t < 1) requestAnimationFrame(step); };
+      requestAnimationFrame(step); c.unobserve(el);
+    }), { threshold: 0.5 });
+    c.observe(el);
+  });
+
+  document.querySelectorAll(".spot").forEach(card => card.addEventListener("mousemove", e => {
+    const r = card.getBoundingClientRect();
+    card.style.setProperty("--mx", (e.clientX - r.left) + "px");
+    card.style.setProperty("--my", (e.clientY - r.top) + "px");
+  }));
+</script>
+</body>
+</html>
