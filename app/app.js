@@ -8,7 +8,7 @@ const daysLeft=d=>d?Math.ceil((new Date(d+"T00:00:00")-new Date(today()+"T00:00:
 const fmtD=d=>d?new Date(d+"T00:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"}):"—";
 const DAYS=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
 let S={user:null,profile:null,role:"member",demo:false,page:"overview",search:"",prefill:{},
- data:{members:[],staff:[],directory:[],plans:[],payments:[],attendance:[],classes:[],bookings:[],leads:[],notices:[],tasks:[],events:[],notifications:[],staffAttendance:[],salaryPayments:[],settings:{gym_name:"7DaysFitness"}}};
+ data:{members:[],staff:[],directory:[],plans:[],payments:[],attendance:[],classes:[],bookings:[],leads:[],notices:[],tasks:[],events:[],notifications:[],staffAttendance:[],salaryPayments:[],settings:{gym_name:"7DaysFitness",show_management_menu:true}}};
 const isOwner=()=>S.role==="owner", isStaff=()=>["owner","staff"].includes(S.role);
 const myMember=()=>S.data.members.find(m=>m.user_id===S.user?.id)||(S.demo&&S.role==="member"?S.data.members[0]:null);
 const memberName=id=>S.data.members.find(m=>m.id===id)?.name||"Member";
@@ -76,7 +76,7 @@ function demoData(){
  notifications:[{id:"nt1",member_id:"m1",channel:"WhatsApp",notification_type:"Membership expiry",title:"Expiry reminder",message:"Your membership expires in 10 days.",phone:"98765 43210",status:"Queued",scheduled_for:t,created_at:new Date().toISOString()}],
  staffAttendance:[{id:"sa0",staff_id:"s2",attendance_date:addDays(t,-2),day_type:"Half day",checked_in_at:new Date().toISOString(),checked_out_at:new Date().toISOString(),source:"Owner marked"},{id:"sa1",staff_id:"s1",attendance_date:t,checked_in_at:new Date().toISOString(),source:"Manual"},{id:"sa2",staff_id:"s3",attendance_date:t,checked_in_at:new Date().toISOString(),checked_out_at:new Date().toISOString(),source:"Manual"},{id:"sa3",staff_id:"s1",attendance_date:addDays(t,-1),checked_in_at:new Date().toISOString(),checked_out_at:new Date().toISOString(),source:"Manual"}],
  salaryPayments:[{id:"sal1",staff_id:"s1",amount:35000,salary_month:t.slice(0,7),method:"Bank transfer",paid_on:t,status:"Paid",receipt_no:"7DF-SAL-DEMO1"},{id:"sal2",staff_id:"s2",amount:32000,salary_month:t.slice(0,7),method:"UPI",paid_on:t,status:"Paid",receipt_no:"7DF-SAL-DEMO2"}],
- settings:{gym_name:"7DaysFitness",phone:"",address:"",hours:"Open 7 days"}};
+ settings:{gym_name:"7DaysFitness",phone:"",address:"",hours:"Open 7 days",show_management_menu:true}};
 }
 
 /* ---------- Entity form definitions ---------- */
@@ -469,6 +469,11 @@ function pageSettings(){
   ${f("instagram","Instagram handle / link",g.instagram)}${f("hours","Hours (e.g. Mon–Sun 6 AM–10 PM)",g.hours)}
   <label class="field wide"><span>Address</span><textarea name="address" rows="2">${esc(g.address||"")}</textarea></label>
   <div class="form-actions"><button class="btn primary" type="submit">Save settings</button></div></form></div>
+ <div class="card"><div class="card-head"><div><h2>Public website Menu button</h2><p>Show or hide the Menu button (with Gym Management login) on the public website. Direct software link <b>/app/</b> always works for you.</p></div></div>
+ <form id="managementMenuForm" class="form-grid">
+  <label class="check wide"><input type="checkbox" name="show_management_menu" ${g.show_management_menu===false?"":"checked"}> <span><b>Show Menu button on public website</b><br><small class="muted">Turn off to hide it. Turn on when owner/staff/member needs to log in from the website.</small></span></label>
+  <div class="form-actions"><button class="btn primary" type="submit">${g.show_management_menu===false?"Menu is hidden — save":"Menu is visible — save"}</button></div>
+ </form></div>
  <div class="card"><h2 style="font-size:16px">Accounts & roles</h2><p class="muted">
   <b>Owner login:</b> create your Auth user once, run schema, then make owner in SQL Editor:<br><code>update public.profiles set role='owner' where lower(email)=lower('owner@example.com');</code><br>
   <b>Staff/member logins:</b> use <b>Create login</b> in Trainer & Staff / Members. Username like <b>z@7daysfitness</b> + password you decide. This needs the secure <code>create-gym-user</code> Edge Function deployed once (README) — service-role key stays server-side, never in this app.<br>
@@ -823,6 +828,11 @@ document.addEventListener("submit",async e=>{
   try{if(S.demo)Object.assign(S.data.settings,v);
    else{const {data,error}=await sb.from("settings").upsert({id:1,...v}).select().single();if(error)throw error;S.data.settings=data}
    render();toast("Settings saved ✓ — website updated")}catch(err){alert(err.message)}}
+ if(e.target.id==="managementMenuForm"){e.preventDefault();const show=new FormData(e.target).get("show_management_menu")==="on";
+  try{if(S.demo)S.data.settings.show_management_menu=show;
+   else{const {data,error}=await sb.from("settings").upsert({id:1,show_management_menu:show}).select().single();if(error)throw error;S.data.settings=data}
+   try{localStorage.setItem("7df_show_management_menu",show?"1":"0")}catch(_){}
+   render();toast(show?"Website Menu button visible ✓":"Website Menu button hidden ✓")}catch(err){alert(err.message+" — run updated supabase/schema.sql first.")}}
  if(e.target.id==="profileForm"){e.preventDefault();const v=Object.fromEntries(new FormData(e.target).entries());
   const ph=await photoFromForm(e.target);if(ph)v.photo_url=ph;
   try{if(S.demo)Object.assign(myMember(),v);

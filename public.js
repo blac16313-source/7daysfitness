@@ -2,6 +2,10 @@
 // If the database is not set up yet, the static page content stays as-is.
 (function(){
  const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ const MENU_KEY="7df_show_management_menu";
+ const applyMenuVisibility=show=>{document.documentElement.classList.toggle("management-hidden",show===false);
+  try{localStorage.setItem(MENU_KEY,show===false?"0":"1")}catch(e){}};
+ try{applyMenuVisibility(localStorage.getItem(MENU_KEY)!=="0")}catch(e){}
  const DAYS=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
  async function init(){
   if(!window.supabase||!window.SUPABASE_URL)return;
@@ -25,6 +29,7 @@
    sb.from("public_trainers").select("*"),
    sb.from("public_notices").select("*").order("created_at",{ascending:false}).limit(3)]);
   const g=settings.data;
+  if(g&&typeof g.show_management_menu==="boolean")applyMenuVisibility(g.show_management_menu);
   if(g){document.querySelectorAll("[data-gym-name]").forEach(el=>el.textContent=g.gym_name||el.textContent);
    const set=(id,val)=>{const el=document.getElementById(id);if(el&&val)el.textContent=val};
    set("gymAddress",g.address);set("gymPhone",g.phone);set("gymHours",g.hours);

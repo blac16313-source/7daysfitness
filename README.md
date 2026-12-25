@@ -114,3 +114,8 @@ Coming later, schema-ready hooks already in SQL (`branches`, `diet_plans`,
   WhatsApp/SMS links + queue/log)
 - Biometric attendance devices (today: QR + manual attendance)
 - Multiple branches (today: single gym; `branch_id` hooks ready)
+
+
+## Public website Menu button
+
+Owner → Settings → **Public website Menu button** can show/hide the Menu button (with **Gym Management** login) on the public website. The choice is saved in `settings.show_management_menu` and exposed only as a boolean through `public_settings`; direct `/app/` access always remains available. Run the updated `supabase/schema.sql` (or `supabase/20261226_public_menu_visibility.sql`) once.

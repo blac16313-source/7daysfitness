@@ -45,6 +45,7 @@ alter table public.settings add column if not exists address text;
 alter table public.settings add column if not exists hours text;
 alter table public.settings add column if not exists whatsapp text;
 alter table public.settings add column if not exists instagram text;
+alter table public.settings add column if not exists show_management_menu boolean not null default true;
 
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
@@ -184,7 +185,7 @@ create or replace view public.public_trainers as
 create or replace view public.staff_directory as
   select id,name,role,specialty,is_trainer,status from public.staff;
 create or replace view public.public_settings as
-  select gym_name,phone,email,address,hours,whatsapp,instagram from public.settings where id=1;
+  select gym_name,phone,email,address,hours,whatsapp,instagram,show_management_menu from public.settings where id=1;
 create or replace view public.public_plans as
   select id,name,price,duration,description,features from public.plans where is_public and is_active;
 create or replace view public.public_classes as
@@ -658,3 +659,11 @@ create policy events_staff_read on public.membership_events for select to authen
 drop policy if exists events_staff_insert on public.membership_events;
 create policy events_staff_insert on public.membership_events for insert to authenticated
   with check(public.staff_can_any(array['members','payments']));
+
+-- Public website Menu button visibility (owner-controlled).
+alter table public.settings add column if not exists show_management_menu boolean not null default true;
+update public.settings set show_management_menu=true where show_management_menu is null;
+create or replace view public.public_settings as
+  select gym_name,phone,email,address,hours,whatsapp,instagram,show_management_menu
+  from public.settings where id=1;
+grant select on public.public_settings to anon, authenticated;
