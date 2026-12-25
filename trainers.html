@@ -15,14 +15,14 @@
 
 <header class="nav" id="nav">
   <a class="logo" href="index.html"><span class="logo-mark">7</span><span>7 DAYS<em>FITNESS</em></span></a>
-  <nav class="top-links" aria-label="Main"><a href="classes.html" class="">Classes</a><a href="plans.html" class="">Plans</a><a href="trainers.html" class="on">Trainers</a><a href="visit.html" class="">Visit</a><a class="top-trial" href="visit.html">Free Trial</a></nav>
-  <nav class="nav-links" id="navLinks">
+  <nav class="nav-links" id="navLinks" aria-label="Menu page"><span class="menu-page-kicker">7 DAYS FITNESS · MENU</span>
     <a href="classes.html" data-p="classes">Classes</a>
     <a href="plans.html" data-p="plans">Plans</a>
     <a href="trainers.html" data-p="trainers" class="on">Trainers</a>
     <a href="visit.html" data-p="visit">Visit</a>
     <a class="management-entry management-link" href="app/">Gym Management <span>Owner · Staff · Member login →</span></a><a class="nav-cta" href="visit.html">Free trial</a>
   </nav>
+  <a class="top-trial-only" href="visit.html">Free Trial</a>
   <button class="menu-btn" id="menuBtn" aria-label="Open menu" aria-expanded="false" aria-controls="navLinks"><span class="menu-label">Menu</span><span class="menu-lines"><i></i><i></i></span></button>
 </header>
 
@@ -32,7 +32,7 @@
   <p class="lead fade-up d2">Our trainers build plans around you, not a template.</p>
 </section>
 
-<section class="sec">
+<section class="sec has-silhouette"><svg class="silhouette sil-curl" viewBox="0 0 300 340" aria-hidden="true"><g class="sil-body"><circle cx="150" cy="48" r="25"/><path d="M150 74V176M150 176L112 292M150 176L192 292M150 96L104 140M150 96L198 140"/></g><g class="sil-arm-l"><path d="M104 140L86 104"/><path d="M62 104H110M70 88v32M102 88v32"/></g><g class="sil-arm-r"><path d="M198 140L216 104"/><path d="M192 104H240M200 88v32M232 88v32"/></g></svg>
   <div class="trainer-grid live-trainers" id="liveTrainers"></div>
     <div class="trainer-grid" id="exampleTrainers">
     <article class="trainer reveal">
@@ -102,6 +102,6 @@
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
 <script src="app/config.js"></script>
-<script src="public.js?v=20261226websiteeditor"></script>
+<script src="public.js?v=20261226menu-silhouettes"></script>
 </body>
 </html>
