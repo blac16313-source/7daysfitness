@@ -442,7 +442,7 @@ function pageWebsite(){
  ${ta("hero_subtext","Hero subtext",g.hero_subtext)}${f("hero_image_url","Hero image URL (or upload below)",g.hero_image_url,"url")}
  <label class="field wide"><span>Upload hero image</span><input name="hero_image_file" type="file" accept="image/*">${g.hero_image_url?`<img class="website-thumb" src="${esc(g.hero_image_url)}" alt="">`:""}</label>
  ${f("trial_heading","Trial heading",g.trial_heading)}${f("trial_button_text","Trial button text",g.trial_button_text)}${ta("trial_text","Trial text",g.trial_text)}
- <label class="check wide"><input type="checkbox" name="show_management_menu" ${g.show_management_menu===false?"":"checked"}> <span><b>Show Menu button on public website</b><br><small class="muted">Hide it anytime; direct /app/ login always works.</small></span></label>
+ <label class="check wide"><input type="checkbox" name="show_management_menu" ${g.show_management_menu===false?"":"checked"}> <span><b>Show Gym Management option in public menu</b><br><small class="muted">Hide the Gym Management link without hiding the main navigation; direct /app/ login remains available.</small></span></label>
  <div class="form-actions"><button class="btn primary" type="submit">Save website</button></div></form></div>
  <div class="card"><div class="card-head"><div><h2>Website plans</h2><p>Name, price, duration, features, Popular badge, order, show/hide.</p></div>${addBtn("plan","Add Plan")}</div>
  <div class="list">${plans.map(p=>item(esc(p.name),`${money(p.price)} · ${p.duration} days · ${esc(p.features||p.description||"")}`,editBtn("plan",p.id)+delBtn("plan",p.id,p.name),p.is_popular?`<span class="pill">POPULAR</span>`:p.is_public&&p.is_active?`<span class="pill">On website</span>`:`<span class="pill grey">Hidden</span>`)).join("")||empty("No plans yet.")}</div></div>
@@ -491,9 +491,9 @@ function pageSettings(){
   ${f("instagram","Instagram handle / link",g.instagram)}${f("hours","Hours (e.g. Mon–Sun 6 AM–10 PM)",g.hours)}
   <label class="field wide"><span>Address</span><textarea name="address" rows="2">${esc(g.address||"")}</textarea></label>
   <div class="form-actions"><button class="btn primary" type="submit">Save settings</button></div></form></div>
- <div class="card"><div class="card-head"><div><h2>Public website Menu button</h2><p>Show or hide the Menu button (with Gym Management login) on the public website. Direct software link <b>/app/</b> always works for you.</p></div></div>
+ <div class="card"><div class="card-head"><div><h2>Public website management access</h2><p>Show or hide the Gym Management option inside the public website menu. The main navigation stays available. Direct software link <b>/app/</b> also remains available.</p></div></div>
  <form id="managementMenuForm" class="form-grid">
-  <label class="check wide"><input type="checkbox" name="show_management_menu" ${g.show_management_menu===false?"":"checked"}> <span><b>Show Menu button on public website</b><br><small class="muted">Turn off to hide it. Turn on when owner/staff/member needs to log in from the website.</small></span></label>
+  <label class="check wide"><input type="checkbox" name="show_management_menu" ${g.show_management_menu===false?"":"checked"}> <span><b>Show Gym Management option in public menu</b><br><small class="muted">Turn off to hide the management entry. Turn on when staff or members need to sign in from the website.</small></span></label>
   <div class="form-actions"><button class="btn primary" type="submit">${g.show_management_menu===false?"Menu is hidden — save":"Menu is visible — save"}</button></div>
  </form></div>
  <div class="card"><h2 style="font-size:16px">Accounts & roles</h2><p class="muted">
