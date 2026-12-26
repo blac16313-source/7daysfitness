@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261226-premium2">
+<link rel="stylesheet" href="style.css?v=20261226-google1">
 <script>document.documentElement.classList.add("js");try{if(localStorage.getItem("7df_show_management_menu")==="0")document.documentElement.classList.add("management-hidden")}catch(e){}</script>
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 </head>
@@ -19,7 +19,7 @@
  <nav class="nav-links" id="navLinks" aria-label="Main menu">
   <span class="menu-page-kicker">7 DAYS FITNESS · EXPLORE</span>
   <a href="classes.html">Training</a><a href="plans.html">Membership</a><a href="trainers.html">Coaches</a><a href="visit.html">Visit us</a>
-  <a class="management-entry management-link" href="app/">Gym Management <span>Owner · Staff · Member sign in →</span></a>
+  <a class="management-entry management-link" href="#login" data-open-login>Sign in to gym portal <span>Google sign-in · Owner · Staff · Members →</span></a>
   <a class="nav-cta" href="visit.html">Book a visit</a>
  </nav>
  <button class="menu-btn" id="menuBtn" aria-label="Open menu" aria-expanded="false" aria-controls="navLinks"><span class="menu-label">Explore</span><span class="menu-lines"><i></i><i></i></span></button>
@@ -32,14 +32,25 @@
    <p class="kicker fade-up">A BETTER STANDARD OF EVERYDAY FITNESS</p>
    <h1 class="hero-title fade-up d1" id="heroHeadline"><span class="line-mask"><span>BUILT BY</span></span> <span class="line-mask"><span class="accent">DISCIPLINE.</span></span><br><span class="line-mask"><span>DEFINED BY YOU.</span></span></h1>
    <p class="lead fade-up d2" id="heroSubtext">A considered space to get stronger. Expert coaching, purposeful training and a community that keeps you moving — seven days a week.</p>
-   <div class="cta-row fade-up d3"><a class="btn btn-lime magnetic" href="visit.html">Book your first visit <span>↗</span></a><a class="btn btn-line" href="plans.html">Explore membership</a></div>
+   <div class="cta-row fade-up d3"><a class="btn btn-lime magnetic" href="visit.html">Book your first visit <span>↗</span></a><a class="btn btn-line" href="plans.html">Explore membership</a><a class="btn btn-line" href="#login" data-open-login>Gym login</a></div>
   </div>
   <div class="home-hero-meta fade-up d3"><strong>7 / 7</strong><span>Days a week.<br>Your routine, uninterrupted.</span></div>
  </div>
  <span class="home-hero-scroll">SCROLL TO EXPLORE</span>
 </section>
 
+
 <div class="home-trustbar"><span>Strength & conditioning</span><span>Personal coaching</span><span>Group training</span><span>Open every day</span></div>
+
+<section class="home-section club-details" id="club-details">
+ <div class="home-section-head reveal"><div><p class="kicker">THE CLUB AT A GLANCE</p><h2>Everything you need<br><em>to get started.</em></h2></div><p>Explore the club, find current membership options and speak with the team. Gym contact details and opening hours shown here are managed by 7 Days Fitness.</p></div>
+ <div class="club-info-grid">
+  <article class="club-info-card"><span>01 · LOCATION</span><h3 id="homeGymAddress">Visit the club</h3><p id="homeGymAddressNote">The gym address will appear here once added by the team.</p><a href="visit.html">Directions & visit ↗</a></article>
+  <article class="club-info-card"><span>02 · OPENING HOURS</span><h3 id="homeGymHours">Open seven days</h3><p id="homeGymHoursNote">Ask the team to confirm today's timings.</p><a href="visit.html">Plan your visit ↗</a></article>
+  <article class="club-info-card"><span>03 · CONTACT</span><h3 id="homeGymPhone">Talk to the team</h3><p id="homeGymPhoneNote">Phone and WhatsApp details will appear here once added.</p><a href="visit.html">Contact the club ↗</a></article>
+  <article class="club-info-card"><span>04 · MEMBERSHIP</span><h3>Find your plan</h3><p>Compare available memberships and ask the team which option suits your routine.</p><a href="plans.html">Explore membership ↗</a></article>
+ </div>
+</section>
 
 <section class="home-section">
  <div class="home-section-head reveal"><div><p class="kicker">TRAIN WITH INTENTION</p><h2>More than a gym.<br><em>Make it your practice.</em></h2></div><p>Every part of the club is designed to help you train consistently, move confidently and make progress that lasts.</p></div>
@@ -89,6 +100,18 @@
 </section>
 </main>
 
+<div class="auth-modal" id="loginModal" aria-hidden="true">
+ <div class="auth-modal-backdrop" data-close-login></div>
+ <section class="auth-modal-card" role="dialog" aria-modal="true" aria-labelledby="loginModalTitle">
+  <button class="auth-modal-close" type="button" aria-label="Close sign in" data-close-login>×</button>
+  <span class="auth-modal-kicker">7 DAYS FITNESS CLUB</span><div class="auth-modal-mark">7</div>
+  <h2 id="loginModalTitle">Welcome back.</h2>
+  <p>Sign in securely with your own Google account. Your access and dashboard will depend on the role assigned by the gym.</p>
+  <button class="google-signin-btn" id="homeGoogleLogin" type="button"><span class="google-g">G</span><span>Continue with Google</span></button>
+  <p class="auth-modal-status" id="homeLoginStatus" role="status">Use the Google account given to you by the gym.</p>
+  <small>First-time sign-in creates your secure login. The gym assigns your role separately.</small>
+ </section>
+</div>
 <footer class="home-footer">
  <div class="home-footer-top">
   <a class="logo" href="index.html"><span class="logo-mark">7</span><span>7 DAYS<em>FITNESS CLUB</em></span></a>
