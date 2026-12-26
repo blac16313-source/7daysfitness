@@ -1,5 +1,5 @@
-const CACHE='7daysfitness-app-v20261226light1';
-const SHELL=['app/','app/index.html','app/app.css?v=20261226light1','app/app.js?v=20261226google1','app/config.js','manifest.webmanifest','pwa.js','icons/icon.svg','icons/icon.svg'];
+const CACHE='7daysfitness-app-v20261226forest1';
+const SHELL=['app/','app/index.html','app/app.css?v=20261226forest1','app/app.js?v=20261226google1','app/config.js','manifest.webmanifest','pwa.js','icons/icon.svg','icons/icon.svg'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==CACHE).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;const u=new URL(e.request.url);
