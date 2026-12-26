@@ -227,3 +227,17 @@ h1{font-family:Inter,system-ui,sans-serif;font-size:clamp(27px,3vw,42px);font-we
 .qr-card{background:#292f2a}.toast{background:#c8ed65;color:#202722}.receipt{background:#f5f1e8;color:#202722;border:1px solid #d4cdbd}.receipt td{border-color:#ddd5c6}.setup-banner{background:#51402e;border-color:#806443;color:#f1c28f}
 @media(max-width:900px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stat:nth-child(2n){border-right:0}.stat{border-bottom:1px solid #485148}}
 @media(max-width:680px){.sidebar{background:#191f1b;border-top-color:#485148}.nav-btn.active{box-shadow:inset 0 -2px #c8ed65}.topbar{background:rgba(32,39,34,.97)}.stat{border-radius:0;padding:15px 10px}.card{border-radius:3px}.quick{border-radius:3px}.content{padding:16px}}
+
+
+/* ATMOSPHERIC OPERATIONS — calm fog, sharp signals */
+body{position:relative;isolation:isolate}
+body:before{content:"";position:fixed;z-index:-1;inset:-18%;pointer-events:none;background:radial-gradient(ellipse at 18% 18%,rgba(184,204,184,.10),transparent 32%),radial-gradient(ellipse at 82% 72%,rgba(200,237,101,.055),transparent 35%);filter:blur(45px);animation:ops-mist 28s ease-in-out infinite alternate}
+@keyframes ops-mist{to{transform:translate3d(3%,-2%,0) scale(1.1)}}
+.page-head{position:relative}.page-head:after{content:"";position:absolute;left:0;bottom:-1px;width:clamp(70px,12vw,180px);height:2px;background:linear-gradient(90deg,var(--lime),transparent);animation:signal-line 4s ease-in-out infinite alternate}
+@keyframes signal-line{to{width:clamp(130px,24vw,340px);opacity:.5}}
+.nav-btn{transition:background .25s,color .25s,transform .25s}.nav-btn:active{transform:translateX(3px)}
+.card,.stat,.quick,.item{transition:transform .35s cubic-bezier(.2,.8,.2,1),border-color .3s,background .3s}
+.quick:hover,.item:hover{transform:translateY(-3px);border-color:#84936d}
+.btn{transition:transform .2s,filter .2s,box-shadow .2s}.btn:active{transform:translateY(1px) scale(.985)}
+.stat-value{font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:reduce){body:before,.page-head:after{animation:none!important}}
