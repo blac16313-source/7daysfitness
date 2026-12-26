@@ -39,3 +39,9 @@ button,input,select,textarea{font:inherit}a{color:var(--lime)}.hidden{display:no
 @media(max-width:680px){.qr-box svg{width:190px;height:190px}.member-head{gap:11px}.perm-grid{grid-template-columns:1fr}}
 
 .website-thumb{width:120px;height:80px;object-fit:cover;border-radius:12px;margin-top:8px;display:block}
+
+/* Google authentication button */
+.google-signin-btn{width:100%;min-height:52px;display:flex;align-items:center;justify-content:center;gap:12px;padding:12px 16px;border:1px solid #d7d2ca;border-radius:12px;background:#fff;color:#24211d;font:600 14px Inter,system-ui,sans-serif;cursor:pointer;transition:transform .2s,box-shadow .2s}
+.google-signin-btn:hover{transform:translateY(-1px);box-shadow:0 8px 22px rgba(0,0,0,.09)}
+.google-signin-btn:disabled{opacity:.65;cursor:wait}
+.google-g{font-weight:800;font-size:19px;color:#4285f4}
