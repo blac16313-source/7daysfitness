@@ -5,6 +5,7 @@
 PRAGMA foreign_keys = ON;
 
 CREATE TABLE IF NOT EXISTS auth_users (
+
   id TEXT PRIMARY KEY,
   email TEXT NOT NULL UNIQUE,
   password_hash TEXT NOT NULL,
@@ -14,6 +15,7 @@ CREATE TABLE IF NOT EXISTS auth_users (
   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE TABLE IF NOT EXISTS auth_sessions (
+
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES auth_users(id) ON DELETE CASCADE,
   token_hash TEXT NOT NULL UNIQUE,
@@ -25,6 +27,7 @@ CREATE INDEX IF NOT EXISTS auth_sessions_user_idx ON auth_sessions(user_id);
 CREATE INDEX IF NOT EXISTS auth_sessions_expiry_idx ON auth_sessions(expires_at);
 
 CREATE TABLE IF NOT EXISTS members (
+
   id TEXT primary key DEFAULT (lower(hex(randomblob(16)))), name text not null, phone text not null,
   email text, plan text, join_date TEXT, expiry_date TEXT,
   status text not null default 'Active', created_at TEXT not null DEFAULT CURRENT_TIMESTAMP,
@@ -51,6 +54,7 @@ CREATE TABLE IF NOT EXISTS members (
 );
 
 CREATE TABLE IF NOT EXISTS staff (
+
   id TEXT primary key DEFAULT (lower(hex(randomblob(16)))), name text not null, phone text not null,
   email text, role text, salary REAL, created_at TEXT not null DEFAULT CURRENT_TIMESTAMP,
   user_id TEXT unique references auth_users(id) on delete set null,
@@ -73,6 +77,7 @@ CREATE TABLE IF NOT EXISTS staff (
 );
 
 CREATE TABLE IF NOT EXISTS plans (
+
   id TEXT primary key DEFAULT (lower(hex(randomblob(16)))), name text not null,
   price REAL not null default 0, duration integer not null default 30,
   created_at TEXT not null DEFAULT CURRENT_TIMESTAMP,
@@ -86,6 +91,7 @@ CREATE TABLE IF NOT EXISTS plans (
 );
 
 CREATE TABLE IF NOT EXISTS settings (
+
   id integer primary key default 1 check (id=1), gym_name text not null default '7DaysFitness',
   phone text,
   email text,
@@ -105,6 +111,7 @@ CREATE TABLE IF NOT EXISTS settings (
 );
 
 CREATE TABLE IF NOT EXISTS profiles (
+
   id TEXT primary key references auth_users(id) on delete cascade,
   email text, full_name text, phone text,
   role text not null default 'member' check(role in ('owner','staff','member')),
@@ -113,6 +120,7 @@ CREATE TABLE IF NOT EXISTS profiles (
 );
 
 CREATE TABLE IF NOT EXISTS payments (
+
   id TEXT primary key DEFAULT (lower(hex(randomblob(16)))),
   member_id TEXT not null references members(id) on delete cascade,
   amount REAL not null check(amount>=0), method text not null default 'Cash',
@@ -127,6 +135,7 @@ CREATE TABLE IF NOT EXISTS payments (
 );
 
 CREATE TABLE IF NOT EXISTS attendance (
+
   id TEXT primary key DEFAULT (lower(hex(randomblob(16)))),
   member_id TEXT not null references members(id) on delete cascade,
   checkin_date TEXT not null DEFAULT (date('now')),
@@ -137,6 +146,7 @@ CREATE TABLE IF NOT EXISTS attendance (
 );
 
 CREATE TABLE IF NOT EXISTS classes (
+
   id TEXT primary key DEFAULT (lower(hex(randomblob(16)))), name text not null, description text,
   weekday integer not null check(weekday between 0 and 6),
   starts_at TEXT not null, ends_at TEXT,
@@ -148,6 +158,7 @@ CREATE TABLE IF NOT EXISTS classes (
 );
 
 CREATE TABLE IF NOT EXISTS class_bookings (
+
   id TEXT primary key DEFAULT (lower(hex(randomblob(16)))),
   class_id TEXT not null references classes(id) on delete cascade,
   member_id TEXT not null references members(id) on delete cascade,
@@ -156,6 +167,7 @@ CREATE TABLE IF NOT EXISTS class_bookings (
 );
 
 CREATE TABLE IF NOT EXISTS leads (
+
   id TEXT primary key DEFAULT (lower(hex(randomblob(16)))), name text not null, phone text not null,
   email text, interest text, message text, preferred_date TEXT,
   status text not null default 'New', source text not null default 'Website',
@@ -163,6 +175,7 @@ CREATE TABLE IF NOT EXISTS leads (
 );
 
 CREATE TABLE IF NOT EXISTS notices (
+
   id TEXT primary key DEFAULT (lower(hex(randomblob(16)))), title text not null, body text not null,
   audience text not null default 'all' check(audience in ('all','owner','staff','member')),
   is_public INTEGER not null default false, published INTEGER not null default true,
@@ -170,6 +183,7 @@ CREATE TABLE IF NOT EXISTS notices (
 );
 
 CREATE TABLE IF NOT EXISTS tasks (
+
   id TEXT primary key DEFAULT (lower(hex(randomblob(16)))), title text not null, details text,
   assigned_to TEXT references staff(id) on delete set null,
   due_date TEXT, status text not null default 'Open',
@@ -178,6 +192,7 @@ CREATE TABLE IF NOT EXISTS tasks (
 );
 
 CREATE TABLE IF NOT EXISTS membership_events (
+
   id TEXT primary key DEFAULT (lower(hex(randomblob(16)))),
   member_id TEXT not null references members(id) on delete cascade,
   event_type text not null, plan_id TEXT references plans(id) on delete set null,
@@ -187,6 +202,7 @@ CREATE TABLE IF NOT EXISTS membership_events (
 );
 
 CREATE TABLE IF NOT EXISTS notifications (
+
   id TEXT primary key DEFAULT (lower(hex(randomblob(16)))),
   member_id TEXT references members(id) on delete cascade,
   channel text not null default 'WhatsApp' check(channel in ('WhatsApp','SMS','In-app')),
@@ -198,18 +214,20 @@ CREATE TABLE IF NOT EXISTS notifications (
 );
 
 CREATE TABLE IF NOT EXISTS staff_attendance (
+
   id TEXT primary key DEFAULT (lower(hex(randomblob(16)))),
   staff_id TEXT not null references staff(id) on delete cascade,
   attendance_date TEXT not null DEFAULT (date('now')),
   checked_in_at TEXT not null DEFAULT CURRENT_TIMESTAMP, checked_out_at TEXT,
   source text not null default 'Manual',
-  unique(staff_id,attendance_date),
   day_type text not null default 'Full day'
   check(day_type in ('Full day','Half day','Absent','Leave')),
-  note text
+  note text,
+  unique(staff_id,attendance_date)
 );
 
 CREATE TABLE IF NOT EXISTS salary_payments (
+
   id TEXT primary key DEFAULT (lower(hex(randomblob(16)))),
   staff_id TEXT not null references staff(id) on delete cascade,
   amount REAL not null check(amount>=0), salary_month text not null,
@@ -224,12 +242,14 @@ CREATE TABLE IF NOT EXISTS salary_payments (
 );
 
 CREATE TABLE IF NOT EXISTS branches (
+
   id TEXT primary key DEFAULT (lower(hex(randomblob(16)))), name text not null,
   address text, phone text, is_active INTEGER not null default true,
   created_at TEXT not null DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE IF NOT EXISTS diet_plans (
+
   id TEXT primary key DEFAULT (lower(hex(randomblob(16)))),
   member_id TEXT not null references members(id) on delete cascade,
   trainer_id TEXT references staff(id) on delete set null,
@@ -238,6 +258,7 @@ CREATE TABLE IF NOT EXISTS diet_plans (
 );
 
 CREATE TABLE IF NOT EXISTS workout_plans (
+
   id TEXT primary key DEFAULT (lower(hex(randomblob(16)))),
   member_id TEXT not null references members(id) on delete cascade,
   trainer_id TEXT references staff(id) on delete set null,
@@ -246,6 +267,7 @@ CREATE TABLE IF NOT EXISTS workout_plans (
 );
 
 CREATE TABLE IF NOT EXISTS body_measurements (
+
   id TEXT primary key DEFAULT (lower(hex(randomblob(16)))),
   member_id TEXT not null references members(id) on delete cascade,
   measured_on TEXT not null DEFAULT (date('now')),
@@ -255,6 +277,7 @@ CREATE TABLE IF NOT EXISTS body_measurements (
 );
 
 CREATE TABLE IF NOT EXISTS progress_photos (
+
   id TEXT primary key DEFAULT (lower(hex(randomblob(16)))),
   member_id TEXT not null references members(id) on delete cascade,
   photo_url text not null, photo_type text not null default 'Progress'
@@ -264,6 +287,7 @@ CREATE TABLE IF NOT EXISTS progress_photos (
 );
 
 CREATE TABLE IF NOT EXISTS biometric_devices (
+
   id TEXT primary key DEFAULT (lower(hex(randomblob(16)))), name text not null,
   device_type text, branch_id TEXT references branches(id) on delete set null,
   is_active INTEGER not null default false, created_at TEXT not null DEFAULT CURRENT_TIMESTAMP
