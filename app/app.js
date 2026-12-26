@@ -893,37 +893,27 @@ async function loadAll(show=true){
 async function enterApp(){
  $("loginScreen").classList.add("hidden");$("appShell").classList.remove("hidden");render();
 }
-const SHARED_GYM_LOGIN="7daysfitness22jan@gmail.com";
 async function init(){
  if(!sb){$("loginScreen").classList.remove("hidden");$("loginError").textContent="Could not load the sign-in library. Check internet and refresh.";$("loginError").classList.remove("hidden");return}
- const {data:{session}}=await sb.auth.getSession();
- if(!session){$("loginScreen").classList.remove("hidden");return}
- if((session.user.email||"").toLowerCase()!==SHARED_GYM_LOGIN){
-  await sb.auth.signOut();
-  $("loginScreen").classList.remove("hidden");
-  $("loginError").textContent="Please use the shared 7 Days Fitness management login.";
-  $("loginError").classList.remove("hidden");
-  return;
- }
+ const {data:{session},error}=await sb.auth.getSession();
+ if(error){$("loginScreen").classList.remove("hidden");$("loginError").textContent=error.message;$("loginError").classList.remove("hidden");return}
+ if(!session){$("loginScreen").classList.remove("hidden");$("appShell").classList.add("hidden");return}
  S.user=session.user;
- const {data:profile,error}=await sb.from("profiles").select("*").eq("id",S.user.id).maybeSingle();
- if(error||!profile){S.role="gate";S.profile={email:S.user.email};$("setupBanner").classList.add("hidden");
+ const {data:profile,error:profileError}=await sb.from("profiles").select("*").eq("id",S.user.id).maybeSingle();
+ if(profileError||!profile){
+  S.role="gate";S.profile={email:S.user.email,full_name:S.user.user_metadata?.full_name||S.user.email};
  }else{S.profile=profile;S.role=profile.role||"member"}
  await enterApp();await loadAll();
 }
-$("loginForm").addEventListener("submit",async e=>{
- e.preventDefault();
- const btn=$("loginBtn"),email=$("loginEmail").value.trim().toLowerCase(),password=$("loginPassword").value;
+$("googleLoginBtn").addEventListener("click",async()=>{
+ const btn=$("googleLoginBtn");btn.disabled=true;btn.textContent="Connecting to Google…";
  $("loginError").classList.add("hidden");
- if(email!==SHARED_GYM_LOGIN){$("loginError").textContent="Use the shared gym login provided by the owner.";$("loginError").classList.remove("hidden");return}
- btn.disabled=true;btn.textContent="Signing in…";
- const {error}=await sb.auth.signInWithPassword({email:SHARED_GYM_LOGIN,password});
- if(error){
-  $("loginError").textContent=error.message==="Invalid login credentials"?"Login not set up yet or password is incorrect. The shared gym account must be created once in Supabase Auth.":"Could not sign in: "+error.message;
-  $("loginError").classList.remove("hidden");btn.disabled=false;btn.textContent="Open management";
-  return;
- }
- await init();
+ const redirectTo=window.location.origin+window.location.pathname;
+ const {error}=await sb.auth.signInWithOAuth({provider:"google",options:{redirectTo}});
+ if(error){$("loginError").textContent="Google sign-in failed: "+error.message;$("loginError").classList.remove("hidden");btn.disabled=false;btn.textContent="Continue with Google"}
+});
+$("signOutBtn").onclick=async()=>{await sb.auth.signOut();location.reload()};
+
  btn.disabled=false;btn.textContent="Open management";
 });
 $("signOutBtn").onclick=async()=>{await sb.auth.signOut();location.reload()};
