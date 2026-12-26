@@ -2,19 +2,18 @@
 <html lang="en"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>7DaysFitness — Gym Management</title>
-<link rel="stylesheet" href="app.css?v=20261226websiteeditor">
+<link rel="stylesheet" href="app.css?v=20261226google1">
 <link rel="manifest" href="../manifest.webmanifest"><meta name="theme-color" content="#171713"><link rel="apple-touch-icon" href="../icons/icon-192.png"></head><body>
 <div id="loginScreen" class="login-screen hidden">
-  <form id="loginForm" class="login-box">
+  <div class="login-box">
     <div class="brand"><div class="brand-icon">7</div><div><strong id="loginGymName">7DaysFitness</strong><small>OWNER · STAFF · MEMBER</small></div></div>
-    <h2>Gym software login</h2>
-    <p class="muted">Shared first-entry login for everyone at 7 Days Fitness. The first successful sign-in creates the shared access account; no personal profile or role is created yet. Install once and stay signed in on this device.</p>
-    <label class="field"><span>Username or email</span><input name="username" type="text" required autocomplete="username" placeholder="z@7daysfitness" autocapitalize="none" spellcheck="false"></label>
-    <label class="field"><span>Password</span><input name="password" type="password" required autocomplete="current-password"></label>
+    <h2>Welcome to the club.</h2>
+    <p class="muted">Sign in with your own Google account. Your gym role controls which management tools you can access. Your session is remembered on this device.</p>
     <p id="loginError" class="error hidden"></p>
-    <button class="btn primary big" type="submit" id="loginBtn">Sign in</button>
-    <a class="btn ghost big" href="../index.html">← Back to website</a><button class="btn big" type="button" onclick="install7DaysFitness()">⬇ Download gym software</button>
-  </form>
+    <button class="google-signin-btn" id="googleLoginBtn" type="button"><span class="google-g">G</span><span>Continue with Google</span></button>
+    <a class="btn ghost big" href="../index.html">← Back to gym website</a>
+    <button class="btn big" type="button" onclick="install7DaysFitness()">⬇ Download gym software</button>
+  </div>
 </div>
 <div class="app hidden" id="appShell">
   <aside class="sidebar">
@@ -39,5 +38,5 @@
 <div id="toast" class="toast hidden"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
-<script src="config.js"></script><script src="app.js?v=20261226sharedgate1"></script>
+<script src="config.js"></script><script src="app.js?v=20261226google1"></script>
 <script src="../pwa.js"></script></body></html>
