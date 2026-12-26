@@ -241,3 +241,12 @@ body:before{content:"";position:fixed;z-index:-1;inset:-18%;pointer-events:none;
 .btn{transition:transform .2s,filter .2s,box-shadow .2s}.btn:active{transform:translateY(1px) scale(.985)}
 .stat-value{font-variant-numeric:tabular-nums}
 @media(prefers-reduced-motion:reduce){body:before,.page-head:after{animation:none!important}}
+
+
+/* Each workspace section enters as its own surface, not a static spreadsheet swap. */
+.content.page-enter{animation:workspace-enter .42s cubic-bezier(.2,.75,.25,1) both}
+@keyframes workspace-enter{from{opacity:0;transform:translateY(9px);filter:blur(2px)}to{opacity:1;transform:translateY(0);filter:blur(0)}}
+.content[data-page="checkin"] .page-head:after,.content[data-page="attendance"] .page-head:after{background:linear-gradient(90deg,#c8ed65,rgba(200,237,101,.08),transparent)}
+.content[data-page="payments"] .page-head:after,.content[data-page="reports"] .page-head:after{background:linear-gradient(90deg,#c58a63,rgba(197,138,99,.08),transparent)}
+.nav-btn[aria-current="page"]{outline:1px solid rgba(200,237,101,.22);outline-offset:1px}
+@media(prefers-reduced-motion:reduce){.content.page-enter{animation:none!important}}
