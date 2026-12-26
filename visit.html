@@ -8,21 +8,21 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Cormorant+Garamond:ital,wght@1,600&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="style.css?v=20261226-atmosphere2" />
+<link rel="stylesheet" href="style.css?v=20261226-atmosphere3" />
 <script>document.documentElement.classList.add("js");</script>
 <meta name="theme-color" content="#171713"><script>try{if(localStorage.getItem("7df_show_management_menu")==="0")document.documentElement.classList.add("management-hidden")}catch(e){}</script><link rel="apple-touch-icon" href="icons/icon-192.png"></head>
 <body>
 
 <header class="nav" id="nav">
-  <a class="logo" href="index.html"><span class="logo-mark">7</span><span>7 DAYS<em>FITNESS</em></span></a>
+  <a class="logo" href="/index.html"><span class="logo-mark">7</span><span>7 DAYS<em>FITNESS</em></span></a>
   <nav class="nav-links" id="navLinks" aria-label="Menu page"><span class="menu-page-kicker">7 DAYS FITNESS · MENU</span>
-    <a href="classes.html" data-p="classes">Classes</a>
-    <a href="plans.html" data-p="plans">Plans</a>
-    <a href="trainers.html" data-p="trainers">Trainers</a>
-    <a href="visit.html" data-p="visit" class="on">Visit</a>
-    <a class="management-entry management-link" href="app/">Gym Management <span>Owner · Staff · Member login →</span></a><a class="nav-cta" href="visit.html">Free trial</a>
+    <a href="/classes.html" data-p="classes">Classes</a>
+    <a href="/plans.html" data-p="plans">Plans</a>
+    <a href="/trainers.html" data-p="trainers">Trainers</a>
+    <a href="/visit.html" data-p="visit" class="on">Visit</a>
+    <a class="management-entry management-link" href="app/">Gym Management <span>Owner · Staff · Member login →</span></a><a class="nav-cta" href="/visit.html">Free trial</a>
   </nav>
-  <a class="top-trial-only" href="visit.html">Free Trial</a>
+  <a class="top-trial-only" href="/visit.html">Free Trial</a>
   <button class="menu-btn" id="menuBtn" aria-label="Open menu" aria-expanded="false" aria-controls="navLinks"><span class="menu-label">Menu</span><span class="menu-lines"><i></i><i></i></span></button>
 </header>
 
@@ -32,44 +32,17 @@
   <p class="lead fade-up d2" data-trial-text>Book a free trial and walk the floor with a coach.</p>
 </section>
 
-<section class="sec visit">
-  <div class="visit-info reveal">
-    <div class="info"><b>Address</b><p id="gymAddress">Add the gym's full address in app Settings</p></div>
-    <div class="info"><b>Phone</b><p id="gymPhone">Add the gym's phone in app Settings</p></div>
-    <div class="info"><b>Hours</b><p id="gymHours">Open 7 days a week.</p></div>
-    <div class="hours">
-      <div><span>Mon – Fri</span><b>6:00 AM – 10:00 PM</b></div>
-      <div><span>Saturday</span><b>7:00 AM – 9:00 PM</b></div>
-      <div><span>Sunday</span><b>8:00 AM – 1:00 PM</b></div>
-    </div>
-    <p class="note">Sample hours. Replace with the gym's real timings.</p>
-  </div>
+<main class="experience experience-visit">
+<section class="experience-intro"><div class="exp-index">FIRST CONTACT / 04</div><div><p class="kicker">THE DOOR IS OPEN</p><h2>Come feel<br>the <i>place.</i></h2><p>Walk the floor, meet the team and get a feel for the space. No pressure to decide anything on the spot.</p></div><div class="orbit-mark visit-orbit" aria-hidden="true"><span>BHOPAL</span><b>↘</b><small>YOUR NEXT STEP</small></div></section>
+<section class="visit-experience"><div class="visit-info"><p class="kicker">THE CLUB / DETAILS</p><div class="visit-detail"><span>01 / ADDRESS</span><p id="gymAddress">Add the gym's full address in app Settings</p></div><div class="visit-detail"><span>02 / PHONE</span><p id="gymPhone">Add the gym's phone in app Settings</p></div><div class="visit-detail"><span>03 / HOURS</span><p id="gymHours">Open 7 days a week.</p></div><div class="visit-detail"><span>04 / FIND YOUR WAY</span><div class="map-frame"><iframe id="gymMap" title="Gym location on Google Maps" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="about:blank"></iframe><div class="map-placeholder" id="mapPlaceholder">The club's map will appear here when its address is added in Settings.</div></div></div></div>
+<form class="trial" id="trialForm"><p class="kicker">START A CONVERSATION / 01</p><h3>Book your<br><i>free trial.</i></h3><p class="trial-intro">Tell us a little about yourself. The team will get in touch to arrange your visit.</p><label><span>Your name</span><input name="name" type="text" autocomplete="name" placeholder="How should we call you?" required /></label><label><span>Phone number</span><input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="Your contact number" required /></label><label><span>Email (optional)</span><input name="email" type="email" autocomplete="email" placeholder="you@example.com" /></label><label><span>Interested in</span><select name="interest"><option>Strength</option><option>Cardio</option><option>Group classes</option><option>Personal training</option><option>Not sure yet</option></select></label><label><span>Preferred trial date</span><input name="preferred_date" type="date" /></label><label><span>Anything we should know? (optional)</span><input name="message" type="text" placeholder="Goals, preferred time, questions…" /></label><p id="trialMsg" class="note hidden"></p><button class="btn btn-lime btn-block" type="submit">Send trial request ↗</button><small class="form-privacy">Your details are shared with the 7 Days Fitness team to arrange your visit.</small></form></section>
+</main>
 
-  <form class="trial reveal d1" id="trialForm">
-    <h3>BOOK YOUR FREE TRIAL</h3>
-    <label><span>Your name</span><input name="name" type="text" required /></label>
-    <label><span>Phone number</span><input name="phone" type="tel" required /></label>
-    <label><span>Interested in</span>
-      <select name="interest"><option>Strength</option><option>Cardio</option><option>Group classes</option><option>Personal training</option></select>
-    </label>
-    <label><span>Preferred trial date</span><input name="preferred_date" type="date" /></label>
-    <label><span>Message (optional)</span><input name="message" type="text" placeholder="Morning batch, weight loss goal…" /></label>
-    <p id="trialMsg" class="note hidden"></p>
-    <button class="btn btn-lime btn-block" type="submit">Send request</button>
-  </form>
-</section>
-
-
-<section class="sec map-sec reveal">
-  <p class="kicker">Find us</p>
-  <h2>Come see the floor.</h2>
-  <div class="map-frame"><iframe id="gymMap" title="Gym location on Google Maps" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="about:blank"></iframe><div class="map-placeholder" id="mapPlaceholder">Add the gym's address in app Settings to show it on the map.</div></div>
-</section>
 <footer class="footer">
   <div class="footer-top">
-    <a class="logo" href="index.html"><span class="logo-mark">7</span><span>7 DAYS<em>FITNESS</em></span></a>
+    <a class="logo" href="/index.html"><span class="logo-mark">7</span><span>7 DAYS<em>FITNESS</em></span></a>
     <div class="footer-links">
-      <a href="classes.html">Classes</a><a href="plans.html">Plans</a><a href="trainers.html">Trainers</a><a href="visit.html">Visit</a>
+      <a href="/classes.html">Classes</a><a href="/plans.html">Plans</a><a href="/trainers.html">Trainers</a><a href="/visit.html">Visit</a>
     </div>
   </div>
   <div class="footer-bottom">
