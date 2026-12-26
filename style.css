@@ -660,3 +660,26 @@ body{background:#eee8dc;color:#29251e}
 .club-info-card a{margin-top:auto;color:#5c3a20;font-size:.68rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
 @media(max-width:900px){.club-info-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:640px){.auth-modal-card{padding:2.1rem 1.25rem 1.5rem}.auth-modal-card h2{font-size:2.5rem}.club-info-grid{grid-template-columns:1fr}.club-info-card{min-height:170px}}
+
+
+/* 7 Days Fitness — living design language: rooted, organic, quietly expressive */
+:root{--bg:#f2f0e5;--bg-2:#e7eadc;--surface:#f8f7ef;--surface-2:#e9eddf;--line:rgba(65,83,55,.18);--line-strong:rgba(65,83,55,.34);--text:#263629;--muted:#687665;--gold:#617b55;--gold-2:#81966c;--gold-ink:#fbf8ee;--forest:#344c38;--moss:#9eaa83;--paper:#f4f1e6}
+html,body{background:var(--bg);color:var(--text)}h1,h2,h3{color:var(--text);letter-spacing:-.025em}.kicker{color:#637b58;letter-spacing:.2em}
+.btn-lime,.btn-primary{background:#536e4d;color:#f8f6ec;box-shadow:0 12px 28px -18px rgba(43,65,43,.65)}.btn-lime:hover,.btn-primary:hover{background:#405c42}
+.btn-line,.btn-ghost{border-color:rgba(61,82,57,.38);color:#344a37}.nav.scrolled{background:rgba(244,242,231,.92)}.logo-mark{border-color:#718768;color:#536e4d}
+.menu-btn{background:rgba(245,246,236,.82);border-color:rgba(61,82,57,.3);color:#344a37}.nav-links{background:linear-gradient(160deg,#f8f7ef,#e9eddf 80%);border-left-color:rgba(61,82,57,.22);box-shadow:-24px 0 70px rgba(37,52,38,.18)}
+.management-link{background:rgba(97,123,85,.08);color:#536e4d!important}
+.home-hero{background:#314735;color:#f7f4e9}.home-hero:before{background-image:linear-gradient(90deg,rgba(28,47,34,.82) 0%,rgba(33,54,38,.62) 48%,rgba(35,52,36,.18) 100%),linear-gradient(0deg,rgba(27,43,31,.44),transparent 48%),url("https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=2200&q=88");background-position:center 52%}
+.home-hero:after{background:radial-gradient(ellipse at 76% 26%,rgba(211,220,181,.13),transparent 42%)}.home-hero .kicker{color:#d6dfbd}.home-hero h1{font-size:clamp(3.4rem,8.3vw,7.5rem);letter-spacing:-.045em}.home-hero h1 .accent{color:#d7dfb9}.home-hero .lead{color:#e7eadb}
+.home-hero .btn-lime{background:#e1e5c9;color:#314735;box-shadow:none}.home-hero .btn-line{color:#f8f5e9;border-color:rgba(248,245,233,.6)}.home-hero .btn-line:hover{background:#f8f5e9;color:#314735}
+.home-hero-meta{border-left-color:rgba(231,237,211,.45)}.home-hero-meta strong{color:#d9e0bd}.home-trustbar{background:#e5e9d9;color:#52684b;border-color:rgba(66,89,58,.16)}
+.home-section{padding-top:clamp(5rem,9vw,8.5rem);padding-bottom:clamp(5rem,9vw,8.5rem)}.home-section-head h2 em,.home-story-copy h2 em{color:#718866}
+.home-service-grid{gap:1.2rem}.home-service{border:1px solid rgba(66,89,58,.2);border-radius:46% 46% 18px 18px/18% 18% 18px 18px;background:#e7eadc;overflow:hidden;transition:transform .5s cubic-bezier(.2,.8,.2,1),background .3s}
+.home-service:nth-child(2){border-radius:18px 18px 46% 46%/18px 18px 18% 18%}.home-service:nth-child(3){border-radius:18px 46% 18px 46%}.home-service:hover{transform:translateY(-7px);background:#eef0e4}
+.home-service-copy{padding:2rem}.home-service-copy h3{color:#314735}.home-service-copy p{color:#687665}.home-service-copy small,.home-service-copy .arrow{color:#617b55}
+.home-section.dark{background:#344b39}.home-section.dark h2 em{color:#c8d5ad}.home-story-photo{border-radius:46% 46% 12px 12px/18% 18% 12px 12px;overflow:hidden}.home-story-photo:after{inset:13px;border-radius:inherit;border-color:rgba(242,245,226,.52)}
+.home-story-points div{border-color:rgba(226,235,211,.28)}.home-quote{background:#e6eadb;color:#344b39}.home-quote blockquote{font-family:var(--serif);font-style:italic}
+.home-plan-card,.home-coach-card,.club-info-card{border-color:rgba(65,83,55,.17);border-radius:22px;background:#f8f7ef;box-shadow:0 14px 35px rgba(48,67,45,.045)}
+.home-plan-card.featured{background:#e5eadb;border-color:#a9b79a}.home-final-cta{background:#dfe6d5;color:#344b39}.home-final-cta h2{color:#344b39}
+.home-footer{background:#2d4433;color:#edf0df}.home-footer .logo{color:#f4f1e6}.home-footer-links a{color:#d2ddc6}.home-footer-bottom{border-color:rgba(230,238,218,.24);color:#c0cdb5}
+@media(max-width:760px){.home-hero{min-height:88svh;padding-top:8rem;padding-bottom:5.5rem}.home-hero:before{background-image:linear-gradient(90deg,rgba(28,47,34,.78),rgba(33,54,38,.45)),linear-gradient(0deg,rgba(27,43,31,.5),transparent 60%),url("https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=1200&q=85")}.home-service{border-radius:24px!important}}
