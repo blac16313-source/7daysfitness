@@ -49,9 +49,14 @@ alter table public.settings add column if not exists show_management_menu boolea
 
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
-  email text, full_name text, phone text,
+  email text, full_name text, phone text, photo_url text,
+  profile_completed boolean not null default false,
+  profile_updated_at timestamptz,
   role text not null default 'member' check(role in ('owner','staff','member')),
   created_at timestamptz not null default now());
+alter table public.profiles add column if not exists photo_url text;
+alter table public.profiles add column if not exists profile_completed boolean not null default false;
+alter table public.profiles add column if not exists profile_updated_at timestamptz;
 create table if not exists public.payments (
   id uuid primary key default gen_random_uuid(),
   member_id uuid not null references public.members(id) on delete cascade,
@@ -115,29 +120,31 @@ create or replace function public.my_staff_id() returns uuid
 language sql stable security definer set search_path=public as $$
   select id from public.staff where user_id=auth.uid() limit 1 $$;
 
--- New auth user -> profile; link by matching staff/member email.
+-- New Google sign-in -> basic profile. All non-owner accounts start as members.
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path=public as $$
-declare r text := 'member';
+declare nm text; r text := 'member';
 begin
-  if exists(select 1 from public.staff where lower(email)=lower(new.email)) then r:='staff';
-  elsif exists(select 1 from public.members where lower(email)=lower(new.email)) then r:='member'; end if;
-  insert into public.profiles(id,email,role) values(new.id,new.email,r)
-    on conflict(id) do update set email=excluded.email;
-  update public.staff set user_id=new.id where lower(email)=lower(new.email) and user_id is null;
-  update public.members set user_id=new.id where lower(email)=lower(new.email) and user_id is null;
+  nm := coalesce(nullif(trim(new.raw_user_meta_data->>'full_name'),''),nullif(trim(new.raw_user_meta_data->>'name'),''),split_part(coalesce(new.email,''),'@',1));
+  if lower(coalesce(new.email,'')) in ('blac16313@gmail.com','7daysfitnessclub22@gmail.com') then r:='owner'; end if;
+  insert into public.profiles(id,email,full_name,role,profile_completed)
+    values(new.id,new.email,nm,r,(r='owner'))
+    on conflict(id) do update set email=excluded.email,
+      full_name=coalesce(public.profiles.full_name,excluded.full_name),
+      role=case when lower(coalesce(new.email,'')) in ('blac16313@gmail.com','7daysfitnessclub22@gmail.com') then 'owner' else public.profiles.role end;
   return new;
 end $$;
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created after insert on auth.users
   for each row execute function public.handle_new_user();
-insert into public.profiles(id,email,role)
-select u.id,u.email,case when exists(select 1 from public.staff s where lower(s.email)=lower(u.email)) then 'staff' else 'member' end
+
+insert into public.profiles(id,email,full_name,role,profile_completed)
+select u.id,u.email,coalesce(nullif(u.raw_user_meta_data->>'full_name',''),nullif(u.raw_user_meta_data->>'name',''),split_part(coalesce(u.email,''),'@',1)),
+  case when lower(u.email) in ('blac16313@gmail.com','7daysfitnessclub22@gmail.com') then 'owner' else 'member' end,
+  lower(u.email) in ('blac16313@gmail.com','7daysfitnessclub22@gmail.com')
 from auth.users u on conflict(id) do nothing;
-update public.staff s set user_id=u.id from auth.users u
-  where lower(s.email)=lower(u.email) and s.user_id is null;
-update public.members m set user_id=u.id from auth.users u
-  where lower(m.email)=lower(u.email) and m.user_id is null;
+update public.profiles set role='owner',profile_completed=true
+where lower(email) in ('blac16313@gmail.com','7daysfitnessclub22@gmail.com');
 
 -- Nobody except an owner can change a profile role.
 create or replace function public.protect_profile_role() returns trigger
@@ -150,6 +157,26 @@ end $$;
 drop trigger if exists protect_profile_role on public.profiles;
 create trigger protect_profile_role before update on public.profiles
   for each row execute function public.protect_profile_role();
+
+-- Owner-only appointment: update the account role and create/link its staff record atomically.
+create or replace function public.owner_appoint_staff(p_user_id uuid)
+returns void language plpgsql security definer set search_path=public as $
+declare p public.profiles%rowtype;
+begin
+  if not public.is_owner() then raise exception 'Only an Owner can appoint Staff'; end if;
+  select * into p from public.profiles where id=p_user_id for update;
+  if not found then raise exception 'Profile not found'; end if;
+  if p.role='owner' then raise exception 'Owner accounts cannot be changed to Staff here'; end if;
+  if not p.profile_completed then raise exception 'This person must complete their profile first'; end if;
+  if nullif(trim(p.phone),'') is null then raise exception 'A phone number is required before appointing Staff'; end if;
+  update public.profiles set role='staff' where id=p_user_id;
+  insert into public.staff(name,phone,email,user_id,role,photo_url,status,permissions)
+    values(p.full_name,p.phone,p.email,p_user_id,'Staff',p.photo_url,'Active','{"members":true}'::jsonb)
+    on conflict(user_id) do update set name=excluded.name,phone=excluded.phone,email=excluded.email,
+      photo_url=coalesce(excluded.photo_url,public.staff.photo_url),status='Active';
+end $;
+revoke all on function public.owner_appoint_staff(uuid) from public,anon;
+grant execute on function public.owner_appoint_staff(uuid) to authenticated;
 
 -- Member self-service (column-safe) + capacity-checked booking.
 create or replace function public.update_my_member_profile(p_name text,p_phone text,p_goal text,p_emergency_name text,p_emergency_phone text)
