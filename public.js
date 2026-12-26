@@ -9,7 +9,24 @@
  const DAYS=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
  async function init(){
   if(!window.supabase||!window.SUPABASE_URL)return;
-  const sb=window.supabase.createClient(window.SUPABASE_URL,window.SUPABASE_ANON_KEY);
+  const sb=window.supabase.createClient(window.SUPABASE_URL,window.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+  // Public login popup -> Google OAuth; sessions persist across the public site and /app/.
+  const loginModal=document.getElementById("loginModal"),homeGoogle=document.getElementById("homeGoogleLogin"),loginStatus=document.getElementById("homeLoginStatus");
+  const openLogin=()=>{if(!loginModal)return;loginModal.classList.add("open");loginModal.setAttribute("aria-hidden","false");document.body.style.overflow="hidden";};
+  const closeLogin=()=>{if(!loginModal)return;loginModal.classList.remove("open");loginModal.setAttribute("aria-hidden","true");document.body.style.overflow="";};
+  document.querySelectorAll("[data-open-login]").forEach(el=>el.addEventListener("click",e=>{e.preventDefault();openLogin();}));
+  document.querySelectorAll("[data-close-login]").forEach(el=>el.addEventListener("click",closeLogin));
+  document.addEventListener("keydown",e=>{if(e.key==="Escape")closeLogin()});
+  let existingSession=null;
+  const sessionResult=await sb.auth.getSession();existingSession=sessionResult.data?.session||null;
+  if(existingSession&&homeGoogle){homeGoogle.querySelectorAll("span")[1].textContent="Continue to management";if(loginStatus)loginStatus.textContent="Signed in as "+(existingSession.user.email||"your Google account")+". Your session will be remembered on this device.";}
+  if(homeGoogle)homeGoogle.addEventListener("click",async()=>{
+   if(existingSession){location.href="/app/";return}
+   homeGoogle.disabled=true;homeGoogle.querySelectorAll("span")[1].textContent="Connecting to Google…";
+   if(loginStatus)loginStatus.textContent="Opening secure Google sign-in…";
+   const {error}=await sb.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin+"/app/"}});
+   if(error){if(loginStatus)loginStatus.textContent=error.message;homeGoogle.disabled=false;homeGoogle.querySelectorAll("span")[1].textContent="Try Google sign-in again";}
+  });
   // Free-trial form -> leads table (owner/staff see it in the app)
   const form=document.getElementById("trialForm");
   if(form)form.addEventListener("submit",async e=>{
@@ -35,7 +52,7 @@
   if(g&&typeof g.show_management_menu==="boolean")applyMenuVisibility(g.show_management_menu);
   if(g){document.querySelectorAll("[data-gym-name]").forEach(el=>el.textContent=g.gym_name||el.textContent);
    const set=(id,val)=>{const el=document.getElementById(id);if(el&&val)el.textContent=val};
-   set("gymAddress",g.address);if(g.address){const m=document.getElementById("gymMap");if(m){m.src="https://www.google.com/maps?q="+encodeURIComponent(g.address)+"&output=embed";document.getElementById("mapPlaceholder")?.classList.add("hidden");}}set("gymPhone",g.phone);set("gymHours",g.hours);
+   set("gymAddress",g.address);set("homeGymAddress",g.address||"Visit the club");set("homeGymAddressNote",g.address?"Find the club and plan your route.":"The gym address will appear here once added by the team.");set("homeGymHours",g.hours||"Open seven days");set("homeGymHoursNote",g.hours?"Current opening hours":"Ask the team to confirm the timings.");set("homeGymPhone",g.phone||"Talk to the team");set("homeGymPhoneNote",g.phone?"Call the club for membership and visit enquiries.":"Phone and WhatsApp details will appear here once added.");if(g.address){const m=document.getElementById("gymMap");if(m){m.src="https://www.google.com/maps?q="+encodeURIComponent(g.address)+"&output=embed";document.getElementById("mapPlaceholder")?.classList.add("hidden");}}set("gymPhone",g.phone);set("gymHours",g.hours);
    const hh=document.getElementById("heroHeadline");
    if(hh&&g.hero_headline)hh.innerHTML=String(g.hero_headline).split(/\n+/).filter(Boolean).map((l,i)=>`<span class="line-mask"><span class="${i===1?"outline-word":i===2?"lime":""}">${esc(l)}</span></span>`).join("");
    set("heroSubtext",g.hero_subtext);
