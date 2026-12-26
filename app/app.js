@@ -392,7 +392,10 @@ function pageProfileSetup(){
  `<div class="card" style="max-width:680px"><form id="profileSetupForm" class="form-grid">
   <label class="field wide"><span>Full name</span><input name="full_name" required maxlength="90" autocomplete="name" value="${esc(suggested)}" placeholder="Your full name"></label>
   <label class="field"><span>Phone number</span><input name="phone" type="tel" required maxlength="20" autocomplete="tel" value="${esc(p.phone||"")}" placeholder="Mobile number"></label>
+  <label class="field"><span>Date of birth</span><input name="date_of_birth" type="date" value="${esc(p.date_of_birth||"")}"></label>
+  <label class="field"><span>Gender</span><select name="gender"><option value="">Prefer not to say</option><option ${p.gender==="Male"?"selected":""}>Male</option><option ${p.gender==="Female"?"selected":""}>Female</option><option ${p.gender==="Other"?"selected":""}>Other</option></select></label>
   <label class="field"><span>Google account</span><input value="${esc(S.user?.email||"")}" disabled></label>
+  <label class="field wide"><span>Address</span><textarea name="address" rows="2" maxlength="300" placeholder="Your area / city">${esc(p.address||"")}</textarea></label>
   <label class="field wide"><span>Profile photo</span><input name="photo_file" type="file" accept="image/*"><small class="muted">Optional · a clear face photo helps the owner recognise you.</small></label>
   ${p.photo_url?`<div class="wide row">${memberAvatar({name:p.full_name||"You",photo_url:p.photo_url},64)}<small class="muted">Current profile photo</small></div>`:""}
   <div class="form-actions"><button class="btn primary" type="submit">Save my profile</button></div>
@@ -532,7 +535,7 @@ function pagePeople(){
   const photo=p.photo_url?`<img class="member-photo" style="width:48px;height:48px" src="${esc(p.photo_url)}" alt="">`:`<span class="member-photo fallback" style="width:48px;height:48px">${esc((p.full_name||p.email||"?")[0])}</span>`;
   const state=!p.profile_completed?"Profile incomplete":p.role==="owner"?"Owner":p.role==="staff"?"Staff":"Member";
   const action=p.role==="owner"?`<span class="pill">Protected Owner</span>`:p.role==="staff"?`<span class="pill">Staff appointed</span>`:p.profile_completed?`<button class="btn small primary" data-appoint-staff="${p.id}">Appoint as Staff</button>`:`<span class="pill warn">Awaiting profile</span>`;
-  return `<div class="item">${photo}<div class="item-main"><strong>${esc(p.full_name||"Name not added")} ${statusPill(state)}</strong><small>${esc(p.email||"")} · ${esc(p.phone||"No phone added")}<br>Joined ${fmtD((p.created_at||"").slice(0,10))}</small></div><div class="item-actions">${action}</div></div>`;
+  return `<div class="item">${photo}<div class="item-main"><strong>${esc(p.full_name||"Name not added")} ${statusPill(state)}</strong><small>${esc(p.email||"")} · ${esc(p.phone||"No phone added")}${p.date_of_birth?" · DOB "+fmtD(p.date_of_birth):""}${p.gender?" · "+esc(p.gender):""}<br>${esc(p.address||"Address not added")} · Joined ${fmtD((p.created_at||"").slice(0,10))}</small></div><div class="item-actions">${action}</div></div>`;
  }).join("")||empty("No registered profiles yet.")}</div></div>`;
 }
 const PAGES={overview:pageOverview,people:pagePeople,checkin:pageCheckin,members:pageMembers,staff:pageStaff,memberships:pagePlans,payments:pagePayments,classes:pageClasses,leads:pageLeads,notices:pageNotices,tasks:pageTasks,reports:pageReports,website:pageWebsite,settings:pageSettings,attendance:pageAttendance,notifications:pageNotifications,staffprofile:pageStaffProfile,profile:pageProfile};
@@ -906,7 +909,7 @@ document.addEventListener("submit",async e=>{
   btn.disabled=true;btn.textContent="Saving profile…";
   try{
    const photo=await photoFromForm(e.target);
-   const payload={full_name:String(v.full_name||"").trim(),phone:String(v.phone||"").trim(),profile_completed:true,profile_updated_at:new Date().toISOString()};
+   const payload={full_name:String(v.full_name||"").trim(),phone:String(v.phone||"").trim(),date_of_birth:v.date_of_birth||null,gender:v.gender||null,address:String(v.address||"").trim()||null,profile_completed:true,profile_updated_at:new Date().toISOString()};
    if(photo)payload.photo_url=photo;
    const {data,error}=await sb.from("profiles").update(payload).eq("id",S.user.id).select().single();
    if(error)throw error;
@@ -928,7 +931,7 @@ async function loadAll(show=true){
  const q=(t,order="created_at")=>sb.from(t).select("*").order(order,{ascending:true});
  const jobs={plans:q("plans"),classes:q("classes"),notices:q("notices"),settings:sb.from("settings").select("*").eq("id",1).maybeSingle(),
   directory:sb.from("staff_directory").select("*")};
- if(isOwner())jobs.people=sb.from("profiles").select("id,email,full_name,phone,photo_url,role,profile_completed,created_at").order("created_at",{ascending:false});
+ if(isOwner())jobs.people=sb.from("profiles").select("*").order("created_at",{ascending:false});
  if(isStaff())Object.assign(jobs,{members:q("members"),payments:q("payments","paid_on"),attendance:q("attendance","checkin_date"),
   bookings:q("class_bookings","booking_date"),leads:q("leads"),tasks:q("tasks"),events:q("membership_events"),notifications:q("notifications")});
  if(isStaff())Object.assign(jobs,{staffAttendance:q("staff_attendance","attendance_date"),salaryPayments:q("salary_payments","paid_on")});
