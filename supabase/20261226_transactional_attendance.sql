@@ -6,7 +6,7 @@ create or replace function public.attendance_toggle(
   p_checkin_date date default current_date,
   p_allow_override boolean default false
 ) returns jsonb
-language plpgsql security definer set search_path=public
+language plpgsql set search_path=public
 as $$
 declare
   v_role text;
@@ -60,3 +60,10 @@ end;
 $$;
 revoke all on function public.attendance_toggle(uuid,text,date,boolean) from public, anon;
 grant execute on function public.attendance_toggle(uuid,text,date,boolean) to authenticated;
+
+-- Members may close their own same-day attendance session; RLS keeps this scoped.
+drop policy if exists attendance_member_own_update on public.attendance;
+create policy attendance_member_own_update on public.attendance
+  for update to authenticated
+  using(member_id=public.my_member_id())
+  with check(member_id=public.my_member_id());
