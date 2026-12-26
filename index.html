@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261226-atmosphere3">
+<link rel="stylesheet" href="style.css?v=20261226-lightmatrix1">
 <script>document.documentElement.classList.add("js");try{if(localStorage.getItem("7df_show_management_menu")==="0")document.documentElement.classList.add("management-hidden")}catch(e){}</script>
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 </head>
@@ -19,7 +19,7 @@
  <nav class="nav-links" id="navLinks" aria-label="Main menu">
   <span class="menu-page-kicker">7 DAYS FITNESS · EXPLORE</span>
   <a href="classes.html">Training</a><a href="plans.html">Membership</a><a href="trainers.html">Coaches</a><a href="visit.html">Visit us</a>
-  <a class="management-entry management-link" href="#login" data-open-login>Sign in to gym portal <span>Google sign-in · Owner · Staff · Members →</span></a>
+  <a class="management-entry management-link" href="/app/">Open gym management <span>Shared gym login · Owner / Staff / Members →</span></a>
   <a class="nav-cta" href="visit.html">Book a visit</a>
  </nav>
  <button class="menu-btn" id="menuBtn" aria-label="Open menu" aria-expanded="false" aria-controls="navLinks"><span class="menu-label">Explore</span><span class="menu-lines"><i></i><i></i></span></button>
@@ -32,7 +32,7 @@
    <p class="kicker fade-up">BUILT BY ROUTINE. SHAPED BY YOU.</p>
    <h1 class="hero-title fade-up d1" id="heroHeadline"><span class="line-mask"><span>BUILT BY</span></span> <span class="line-mask"><span class="accent">ROUTINE.</span></span><br><span class="line-mask"><span>SHAPED BY YOU.</span></span></h1>
    <p class="lead fade-up d2" id="heroSubtext">A system gives you structure. Your body gives it life. Train with intent, find your rhythm and build strength that belongs to you.</p>
-   <div class="cta-row fade-up d3"><a class="btn btn-lime magnetic" href="visit.html">Book your first visit <span>↗</span></a><a class="btn btn-line" href="plans.html">Explore membership</a><a class="btn btn-line" href="#login" data-open-login>Gym login</a></div>
+   <div class="cta-row fade-up d3"><a class="btn btn-lime magnetic" href="visit.html">Book your first visit <span>↗</span></a><a class="btn btn-line" href="plans.html">Explore membership</a><a class="btn btn-line" href="/app/">Gym management login</a></div>
   </div>
   <div class="home-hero-meta fade-up d3"><strong>7 / 7</strong><span>Days to grow.<br>Space to become stronger.</span></div>
  </div>
@@ -55,9 +55,9 @@
 <section class="home-section">
  <div class="home-section-head reveal"><div><p class="kicker">TRAIN WITH INTENTION</p><h2>More than a gym.<br><em>Make it your practice.</em></h2></div><p>Every part of the club is designed to help you train consistently, move confidently and make progress that lasts.</p></div>
  <div class="home-service-grid">
-  <a class="home-service" href="classes.html"><div class="home-service-copy"><small>01 · BUILD STRENGTH</small><h3>Strength floor</h3><p>Quality equipment, room to focus and a plan that grows with you.</p><span class="arrow">Explore training ↗</span></div></a>
-  <a class="home-service" href="classes.html"><div class="home-service-copy"><small>02 · FIND YOUR PACE</small><h3>Conditioning</h3><p>Build stamina, energy and confidence.</p><span class="arrow">Explore training ↗</span></div></a>
-  <a class="home-service" href="trainers.html"><div class="home-service-copy"><small>03 · TRAIN TOGETHER</small><h3>Expert coaching</h3><p>Real guidance, thoughtful programming.</p><span class="arrow">Meet the coaches ↗</span></div></a>
+  <a class="home-service" href="classes.html#strength"><div class="home-service-copy"><small>01 · BUILD STRENGTH</small><h3>Strength floor</h3><p>Quality equipment, room to focus and a plan that grows with you.</p><span class="arrow">Explore training ↗</span></div></a>
+  <a class="home-service" href="classes.html#conditioning"><div class="home-service-copy"><small>02 · FIND YOUR PACE</small><h3>Conditioning</h3><p>Build stamina, energy and confidence.</p><span class="arrow">Explore training ↗</span></div></a>
+  <a class="home-service" href="trainers.html#coaches"><div class="home-service-copy"><small>03 · TRAIN TOGETHER</small><h3>Expert coaching</h3><p>Real guidance, thoughtful programming.</p><span class="arrow">Meet the coaches ↗</span></div></a>
  </div>
 </section>
 
@@ -106,9 +106,9 @@
   <button class="auth-modal-close" type="button" aria-label="Close sign in" data-close-login>×</button>
   <span class="auth-modal-kicker">7 DAYS FITNESS CLUB</span><div class="auth-modal-mark">7</div>
   <h2 id="loginModalTitle">Welcome back.</h2>
-  <p>Sign in securely with your own Google account. Your access and dashboard will depend on the role assigned by the gym.</p>
-  <button class="google-signin-btn" id="homeGoogleLogin" type="button"><span class="google-g">G</span><span>Continue with Google</span></button>
-  <p class="auth-modal-status" id="homeLoginStatus" role="status">Use the Google account given to you by the gym.</p>
+  <p>Open the gym management software using the shared login provided by the owner.</p>
+  <a class="btn btn-primary" href="/app/">Open management login ↗</a>
+  <p class="auth-modal-status" id="homeLoginStatus" role="status">The management login is separate from personal Google accounts.</p>
   <small>First-time sign-in creates your secure login. The gym assigns your role separately.</small>
  </section>
 </div>
