@@ -66,7 +66,7 @@ CREATE TABLE IF NOT EXISTS staff (
   emergency_name text,
   emergency_phone text,
   salary_day integer check(salary_day is null or salary_day between 1 and 31),
-  permissions TEXT not null default '{"members":true,"payments":true,"attendance":true,"classes":true,"leads":true,"notices":true,"notifications":true,"reports":false}'::TEXT,
+  permissions TEXT not null default '{"members":true,"payments":true,"attendance":true,"classes":true,"leads":true,"notices":true,"notifications":true,"reports":false}',
   branch_id TEXT references branches(id) on delete set null,
   username text,
   website_sort integer
