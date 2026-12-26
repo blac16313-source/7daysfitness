@@ -1,0 +1,8 @@
+name = "7daysfitness"
+pages_build_output_dir = "."
+compatibility_date = "2026-12-26"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "7daysfitness-db"
+database_id = "05bd30e6-cca2-44b8-9815-cae0de7c56a3"
