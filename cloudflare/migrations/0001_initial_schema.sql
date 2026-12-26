@@ -310,3 +310,25 @@ create index if not exists salary_payments_month_idx on salary_payments(salary_m
 create unique index if not exists profiles_username_lower_idx on profiles(lower(username)) where username is not null;
 create unique index if not exists members_username_lower_idx on members(lower(username)) where username is not null;
 create unique index if not exists staff_username_lower_idx on staff(lower(username)) where username is not null;
+
+
+-- Public-safe views retained from the Supabase schema.
+CREATE VIEW IF NOT EXISTS staff_directory AS
+  SELECT id,name,role,specialty,is_trainer,status FROM staff;
+CREATE VIEW IF NOT EXISTS public_trainers AS
+  SELECT id,name,specialty,bio,role,photo_url,website_sort FROM staff
+  WHERE is_trainer=1 AND is_public=1 AND status='Active';
+CREATE VIEW IF NOT EXISTS public_settings AS
+  SELECT gym_name,phone,email,address,hours,whatsapp,instagram,show_management_menu,
+    hero_headline,hero_subtext,hero_image_url,trial_heading,trial_text,trial_button_text
+  FROM settings WHERE id=1;
+CREATE VIEW IF NOT EXISTS public_plans AS
+  SELECT id,name,price,duration,description,features,plan_type,is_popular,sort_order
+  FROM plans WHERE is_public=1 AND is_active=1;
+CREATE VIEW IF NOT EXISTS public_classes AS
+  SELECT c.id,c.name,c.description,c.weekday,c.starts_at,c.ends_at,c.capacity,
+    s.name AS trainer_name,c.image_url
+  FROM classes c LEFT JOIN staff s ON s.id=c.trainer_id
+  WHERE c.is_public=1 AND c.is_active=1;
+CREATE VIEW IF NOT EXISTS public_notices AS
+  SELECT id,title,body,created_at FROM notices WHERE published=1 AND is_public=1;
