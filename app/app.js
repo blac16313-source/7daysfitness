@@ -898,8 +898,9 @@ $("loginForm").addEventListener("submit",async e=>{
  e.preventDefault();$("loginBtn").disabled=true;$("loginBtn").textContent="Signing in…";
  const {username,password}=Object.fromEntries(new FormData(e.target).entries());
  const email=usernameToEmail(username);
+ if(email!=="7daysfitnessx@gmail.com"){$("loginError").textContent="Use the shared 7 Days Fitness login provided by the gym.";$("loginError").classList.remove("hidden");$("loginBtn").disabled=false;$("loginBtn").textContent="Sign in";return}
  let result=await sb.auth.signInWithPassword({email,password});
- if(result.error&&/invalid login credentials|email not confirmed|user not found/i.test(result.error.message)){
+ if(result.error&&/invalid login credentials|user not found/i.test(result.error.message)){
   const created=await sb.auth.signUp({email,password,options:{emailRedirectTo:location.origin+"/app/"}});
   if(created.error){$("loginError").textContent=created.error.message;$("loginError").classList.remove("hidden");$("loginBtn").disabled=false;$("loginBtn").textContent="Sign in";return}
   if(!created.data.session){$("loginError").textContent="First-time access created. Check the Gmail inbox for "+email+" and confirm the email, then return here and sign in with the same shared credentials.";$("loginError").classList.remove("hidden");$("loginBtn").disabled=false;$("loginBtn").textContent="Sign in";return}
