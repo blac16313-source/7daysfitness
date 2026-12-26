@@ -957,8 +957,10 @@ async function init(){
  S.user=session.user;
  const {data:profile,error:profileError}=await sb.from("profiles").select("*").eq("id",S.user.id).maybeSingle();
  if(profileError||!profile){
-  S.role="gate";S.profile={email:S.user.email,full_name:S.user.user_metadata?.full_name||S.user.email};
- }else{S.profile=profile;S.role=profile.role||"member"}
+  $("loginScreen").classList.remove("hidden");$("loginError").textContent=profileError?.message||"Your account profile was not created. Please contact the gym owner."; $("loginError").classList.remove("hidden");return;
+ }
+ S.profile=profile;S.role=profile.role||"member";
+ S.mustCompleteProfile=!profile.profile_completed&&S.role!=="owner";
  await enterApp();await loadAll();
 }
 $("googleLoginBtn").addEventListener("click",async()=>{
