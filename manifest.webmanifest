@@ -1,19 +1,19 @@
 {
- "background_color": "#0e130e",
- "description": "7DaysFitness gym management software for owner, staff and members.",
- "display": "standalone",
- "id": "./app/",
- "scope": "./app/",
- "start_url": "./app/",
- "name": "7DaysFitness Management",
- "short_name": "7DF Gym",
- "theme_color": "#0e130e",
- "icons": [
-  {
-   "src": "icons/icon.svg",
-   "sizes": "any",
-   "type": "image/svg+xml",
-   "purpose": "any maskable"
-  }
- ]
+  "background_color": "#f5f3ed",
+  "description": "7DaysFitness gym management software for owner, staff and members.",
+  "display": "standalone",
+  "id": "./app/",
+  "scope": "./app/",
+  "start_url": "./app/",
+  "name": "7DaysFitness Management",
+  "short_name": "7DF Gym",
+  "theme_color": "#f5f3ed",
+  "icons": [
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
 }
