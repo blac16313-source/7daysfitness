@@ -7,18 +7,14 @@
 <div id="loginScreen" class="login-screen hidden">
   <div class="login-box">
     <div class="brand"><div class="brand-icon">7</div><div><strong id="loginGymName">7DaysFitness</strong><small>OWNER · STAFF · MEMBER</small></div></div>
-    <h2>Management access.</h2>
-    <p class="muted">Use the shared 7 Days Fitness login. Your session will be remembered on this device.</p>
-    <form id="loginForm" class="login-form">
-      <label class="field"><span>Gym login</span><input id="loginEmail" name="email" type="text" value="7daysfitness22jan@gmail.com" autocomplete="username" required></label>
-      <label class="field"><span>Password</span><input id="loginPassword" name="password" type="password" placeholder="Enter gym password" autocomplete="current-password" required></label>
-      <p id="loginError" class="error hidden"></p>
-      <button class="btn primary big" id="loginBtn" type="submit">Open management</button>
-    </form>
+    <h2>Welcome to your gym.</h2>
+    <p class="muted">Sign in with your own Google account. Your dashboard and access are based on your gym role.</p>
+    <p id="loginError" class="error hidden"></p>
+    <button class="btn primary big" id="googleLoginBtn" type="button">Continue with Google</button>
     <a class="btn ghost big" href="../index.html">← Back to gym website</a>
     <button class="btn big" type="button" onclick="install7DaysFitness()">⬇ Download gym software</button>
   </div>
-</div>
+</div></div>
 <div class="app hidden" id="appShell">
   <aside class="sidebar">
     <div class="brand"><div class="brand-icon">7</div><div><strong id="gymName">7DaysFitness</strong><small id="roleLabel">GYM MANAGEMENT</small></div></div>
@@ -42,5 +38,5 @@
 <div id="toast" class="toast hidden"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
-<script src="config.js"></script><script src="app.js?v=20261226sharedlogin1"></script>
+<script src="config.js"></script><script src="app.js?v=20261226googleoauth1"></script>
 <script src="../pwa.js"></script></body></html>
