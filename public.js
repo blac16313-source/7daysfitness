@@ -50,12 +50,12 @@
      strip.classList.remove("hidden")}}
   const livePlans=document.getElementById("livePlans");
   if(livePlans&&plansData?.length){livePlans.innerHTML=plansData.map((p,i)=>{const hot=p.is_popular===true||(p.is_popular===undefined&&i===1);return `
-   <article class="plan ${hot?"hot":""}">${hot?'<span class="ribbon">POPULAR</span>':""}
-   <h3>${esc(p.name.toUpperCase())}</h3><p class="price">₹${Number(p.price).toLocaleString("en-IN")}<small>/${p.duration} days</small></p>
-   ${p.description?`<p>${esc(p.description)}</p>`:""}<ul>${String(p.features||"").split(",").filter(Boolean).map(f=>`<li>${esc(f.trim())}</li>`).join("")}</ul>
-   <a class="btn ${hot?"btn-lime":"btn-line"} btn-block" href="visit.html">Choose ${esc(p.name)}</a></article>`}).join("");
-   document.getElementById("examplePlans")?.classList.add("hidden");
-   document.getElementById("plansNote")?.classList.add("hidden");}
+    <article class="home-plan-card ${hot?"featured":""}">${hot?'<span class="ribbon">MEMBER FAVOURITE</span>':""}
+    <h3>${esc(p.name)}</h3><p class="price">₹${Number(p.price).toLocaleString("en-IN")}<small> / ${p.duration} days</small></p>
+    ${p.description?`<p>${esc(p.description)}</p>`:""}<ul>${String(p.features||"").split(",").filter(Boolean).map(f=>`<li>${esc(f.trim())}</li>`).join("")}</ul>
+    <a class="btn ${hot?"btn-lime":"btn-line"}" href="visit.html">Ask about this plan ↗</a></article>`}).join("");
+    document.getElementById("examplePlans")?.classList.add("hidden");
+    document.getElementById("plansNote")?.classList.add("hidden");}
   const liveClasses=document.getElementById("liveClasses");
   if(liveClasses&&classes.data?.length){liveClasses.innerHTML=
    `<div class="sec-head"><p class="kicker">LIVE SCHEDULE</p><h2>This week at the gym.</h2></div><div class="grid3">`+
@@ -63,14 +63,13 @@
     <h3>${esc(c.name)}</h3><p>${String(c.starts_at).slice(0,5)}${c.ends_at?"–"+String(c.ends_at).slice(0,5):""}${c.trainer_name?" · "+esc(c.trainer_name):""}</p>
     ${c.description?`<p>${esc(c.description)}</p>`:""}</div>`).join("")+"</div>";
    liveClasses.classList.remove("hidden");}
-  if(trainersData?.length){const html=trainersData.map((t,i)=>`
-   <article class="trainer tilt reveal in"><div class="trainer-img t${(i%3)+1}" ${t.photo_url?`style="background-image:linear-gradient(180deg,transparent 45%,rgba(0,0,0,.65)),url('${esc(t.photo_url)}');background-size:cover;background-position:center"`:""}><span>${esc(t.specialty||t.role||"Coach")}</span></div>
-   <div class="trainer-info"><h3>${esc(t.name)}</h3><p class="kicker lime">${esc((t.specialty||t.role||"Coach").toUpperCase())}</p>
-   ${t.bio?`<p>${esc(t.bio)}</p>`:""}</div></article>`).join("");
-   document.querySelectorAll(".live-trainers").forEach(el=>el.innerHTML=html);
-   document.getElementById("exampleTrainers")?.classList.add("hidden");
-   document.getElementById("homeExampleTrainers")?.classList.add("hidden");
-   document.getElementById("trainersNote")?.classList.add("hidden");}
+  if(trainersData?.length){const html=trainersData.map(t=>`
+    <article class="home-coach-card reveal in"><div class="home-coach-photo" ${t.photo_url?`style="background-image:linear-gradient(180deg,transparent 45%,rgba(25,20,15,.45)),url('${esc(t.photo_url)}');background-size:cover;background-position:center`:""}></div>
+    <div class="home-coach-info"><small>${esc(t.specialty||t.role||"Coach")}</small><h3>${esc(t.name)}</h3>${t.bio?`<p>${esc(t.bio)}</p>`:""}</div></article>`).join("");
+    document.querySelectorAll(".live-trainers").forEach(el=>el.innerHTML=html);
+    document.getElementById("exampleTrainers")?.classList.add("hidden");
+    document.getElementById("homeExampleTrainers")?.classList.add("hidden");
+    document.getElementById("trainersNote")?.classList.add("hidden");}
   const liveNotices=document.getElementById("liveNotices");
   if(liveNotices&&notices.data?.length){liveNotices.innerHTML=
    `<div class="sec-head"><p class="kicker">GYM NOTICES</p><h2>Latest updates.</h2></div><div class="grid3">`+
