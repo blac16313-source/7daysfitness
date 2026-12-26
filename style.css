@@ -715,3 +715,24 @@ h1,h2,h3{font-family:var(--sans);font-weight:650;letter-spacing:-.065em}
  .club-info-grid{grid-template-columns:1fr 1fr}.club-info-card{border-bottom:1px solid var(--line);min-height:190px;padding:1.1rem}.club-info-card:nth-child(even){transform:none}
  .home-service-grid{grid-template-columns:1fr;gap:1rem}.home-service,.home-service:nth-child(2),.home-service:nth-child(3){margin:0;min-height:250px}
 }
+
+
+/* ATMOSPHERE / SIGNAL — Matrix precision, natural calm. */
+:root{--signal:#c8ed65;--mist:#dce4dc;--ink:#17211d}
+body{isolation:isolate}
+body:before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none;opacity:.42;background:radial-gradient(ellipse at 18% 24%,rgba(196,213,197,.42),transparent 34%),radial-gradient(ellipse at 82% 66%,rgba(146,170,154,.24),transparent 38%);filter:blur(38px);animation:mist-drift 24s ease-in-out infinite alternate}
+body:after{content:"";position:fixed;inset:0;z-index:20;pointer-events:none;opacity:.13;background:repeating-linear-gradient(0deg,transparent 0 3px,rgba(31,48,40,.12) 4px);mix-blend-mode:multiply}
+@keyframes mist-drift{0%{transform:translate3d(-2%,1%,0) scale(1)}100%{transform:translate3d(3%,-2%,0) scale(1.12)}}
+.nav{backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.nav:after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:linear-gradient(90deg,transparent,var(--signal),transparent);opacity:.48}
+.page-hero{position:relative;overflow:hidden;isolation:isolate}
+.page-hero:before{content:"";position:absolute;z-index:-1;width:min(70vw,720px);aspect-ratio:1;right:-12%;top:-55%;border-radius:50%;background:radial-gradient(circle,rgba(186,207,189,.52),rgba(186,207,189,0) 68%);filter:blur(12px);animation:mist-drift 19s ease-in-out infinite alternate}
+.page-hero h1{position:relative;text-shadow:0 0 34px rgba(200,237,101,.12)}
+.page-hero h1 span{position:relative}
+.page-hero h1:hover{animation:signal-flicker .55s steps(2,end)}
+@keyframes signal-flicker{0%,100%{transform:translateX(0);text-shadow:0 0 0 transparent}20%{transform:translateX(2px);text-shadow:-3px 0 rgba(200,237,101,.5),3px 0 rgba(112,150,130,.35)}45%{transform:translateX(-1px)}70%{text-shadow:2px 0 rgba(200,237,101,.45)}}
+.card,.home-service,.home-plan-card,.home-coach-card,.info{transition:transform .55s cubic-bezier(.2,.8,.2,1),border-color .4s,box-shadow .4s}
+.card:hover,.home-service:hover,.home-plan-card:hover,.home-coach-card:hover{transform:translateY(-7px);box-shadow:0 22px 55px rgba(23,33,29,.12)}
+a:focus-visible,button:focus-visible{outline:2px solid var(--signal);outline-offset:4px}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
+@media(max-width:760px){body:before{opacity:.28;filter:blur(24px)}.page-hero:before{right:-45%;top:-28%;width:100vw}}
