@@ -250,3 +250,5 @@ body:before{content:"";position:fixed;z-index:-1;inset:-18%;pointer-events:none;
 .content[data-page="payments"] .page-head:after,.content[data-page="reports"] .page-head:after{background:linear-gradient(90deg,#c58a63,rgba(197,138,99,.08),transparent)}
 .nav-btn[aria-current="page"]{outline:1px solid rgba(200,237,101,.22);outline-offset:1px}
 @media(prefers-reduced-motion:reduce){.content.page-enter{animation:none!important}}
+
+.login-form{display:flex;flex-direction:column;gap:13px}.login-form .field span{color:#66705c}.login-form input{min-height:48px}.login-form .error{margin:0}
