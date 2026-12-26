@@ -57,6 +57,9 @@ create table if not exists public.profiles (
 alter table public.profiles add column if not exists photo_url text;
 alter table public.profiles add column if not exists profile_completed boolean not null default false;
 alter table public.profiles add column if not exists profile_updated_at timestamptz;
+alter table public.profiles add column if not exists date_of_birth date;
+alter table public.profiles add column if not exists gender text;
+alter table public.profiles add column if not exists address text;
 create table if not exists public.payments (
   id uuid primary key default gen_random_uuid(),
   member_id uuid not null references public.members(id) on delete cascade,
@@ -178,8 +181,8 @@ begin
     update public.staff set name=p.full_name,phone=p.phone,email=p.email,user_id=p_user_id,
       photo_url=coalesce(p.photo_url,photo_url),status='Active' where id=sid;
   else
-    insert into public.staff(name,phone,email,user_id,role,photo_url,status,permissions)
-      values(p.full_name,p.phone,p.email,p_user_id,'Staff',p.photo_url,'Active','{"members":true}'::jsonb);
+    insert into public.staff(name,phone,email,user_id,role,photo_url,date_of_birth,address,status,permissions)
+      values(p.full_name,p.phone,p.email,p_user_id,'Staff',p.photo_url,p.date_of_birth,p.address,'Active','{"members":true}'::jsonb);
   end if;
 end $;
 revoke all on function public.owner_appoint_staff(uuid) from public,anon;
