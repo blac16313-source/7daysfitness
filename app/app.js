@@ -68,8 +68,8 @@ const ENT={
 /* ---------- Navigation by role ---------- */
 const NAV={
  gate:[["overview","◫","Management access"]],
- owner:[["overview","◫","Dashboard"],["people","♙","People & Access"],["members","♙","Members"],["memberships","▤","Plans"],["checkin","✓","Attendance"],["payments","₹","Payments"],["notifications","🔔","Expiry Reminders"],["reports","📊","Reports & Analytics"],["staff","♟","Trainer & Staff"],["classes","◷","Classes"],["leads","✉","Leads / Trials"],["notices","📣","Notices"],["tasks","☑","Tasks"],["website","✎","Website Editor"],["settings","⚙","Settings"]],
- staff:[["overview","◫","Dashboard"],["members","♙","Members"],["memberships","▤","Plans"],["checkin","✓","Attendance"],["payments","₹","Payments"],["notifications","🔔","Expiry Reminders"],["reports","📊","Reports"],["staffprofile","♟","My Trainer/Staff Profile"],["classes","◷","Classes"],["leads","✉","Leads / Trials"],["notices","📣","Notices"],["tasks","☑","My tasks"],["website","✎","Website Editor"]],
+ owner:[["people","♙","People & Access"],["overview","◫","Dashboard"],["members","♙","Members"],["memberships","▤","Plans"],["checkin","✓","Attendance"],["payments","₹","Payments"],["notifications","🔔","Expiry Reminders"],["reports","📊","Reports & Analytics"],["staff","♟","Trainer & Staff"],["classes","◷","Classes"],["leads","✉","Leads / Trials"],["notices","📣","Notices"],["tasks","☑","Tasks"],["website","✎","Website Editor"],["settings","⚙","Settings"]],
+ staff:[["members","♙","Members"],["overview","◫","Dashboard"],["memberships","▤","Plans"],["checkin","✓","Attendance"],["payments","₹","Payments"],["notifications","🔔","Expiry Reminders"],["reports","📊","Reports"],["staffprofile","♟","My Trainer/Staff Profile"],["classes","◷","Classes"],["leads","✉","Leads / Trials"],["notices","📣","Notices"],["tasks","☑","My tasks"],["website","✎","Website Editor"]],
  member:[["overview","◫","My gym"],["classes","◷","Classes"],["payments","₹","My payments"],["attendance","✓","My attendance / QR"],["notices","📣","Notices"],["notifications","🔔","My notifications"],["profile","♙","My profile"]]
 };
 const TITLES={overview:"Overview",checkin:"Attendance",members:"Members",payments:"Payments",classes:"Classes",staff:"Staff & Trainers",memberships:"Membership Plans",leads:"Leads / Free Trials",notices:"Notices",tasks:"Tasks",reports:"Reports & Analytics",settings:"Settings",attendance:"Attendance",notifications:"Expiry Reminders",staffprofile:"My Staff Profile",profile:"My Profile",website:"Website Editor",people:"People & Access"};
@@ -963,6 +963,7 @@ async function init(){
   $("loginScreen").classList.remove("hidden");$("loginError").textContent=profileError?.message||"Your account profile was not created. Please contact the gym owner."; $("loginError").classList.remove("hidden");return;
  }
  S.profile=profile;S.role=profile.role||"member";
+ S.page=isOwner()?"people":S.role==="staff"?"members":"overview";
  S.mustCompleteProfile=!profile.profile_completed&&S.role!=="owner";
  await enterApp();await loadAll();
 }
