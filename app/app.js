@@ -894,20 +894,12 @@ async function init(){
  }else{S.profile=profile;S.role=profile.role||"member"}
  await enterApp();await loadAll();
 }
-$("loginForm").addEventListener("submit",async e=>{
- e.preventDefault();$("loginBtn").disabled=true;$("loginBtn").textContent="Signing in…";
- const {username,password}=Object.fromEntries(new FormData(e.target).entries());
- const email=usernameToEmail(username);
- if(email!=="7daysfitnessx@gmail.com"){$("loginError").textContent="Use the shared 7 Days Fitness login provided by the gym.";$("loginError").classList.remove("hidden");$("loginBtn").disabled=false;$("loginBtn").textContent="Sign in";return}
- let result=await sb.auth.signInWithPassword({email,password});
- if(result.error&&/invalid login credentials|user not found/i.test(result.error.message)){
-  const created=await sb.auth.signUp({email,password});
-  if(created.error){$("loginError").textContent=created.error.message;$("loginError").classList.remove("hidden");$("loginBtn").disabled=false;$("loginBtn").textContent="Sign in";return}
-  if(!created.data.session){$("loginError").textContent="First-time access created. Check the Gmail inbox for "+email+" and confirm the email, then return here and sign in with the same shared credentials.";$("loginError").classList.remove("hidden");$("loginBtn").disabled=false;$("loginBtn").textContent="Sign in";return}
-  result={error:null};
- }
- if(result.error){$("loginError").textContent=result.error.message;$("loginError").classList.remove("hidden");$("loginBtn").disabled=false;$("loginBtn").textContent="Sign in";return}
- location.reload();
+$("googleLoginBtn").addEventListener("click",async()=>{
+ const btn=$("googleLoginBtn"),label=btn.querySelectorAll("span")[1];
+ btn.disabled=true;label.textContent="Connecting to Google…";
+ $("loginError").classList.add("hidden");
+ const {error}=await sb.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin+"/app/"}});
+ if(error){$("loginError").textContent=error.message;$("loginError").classList.remove("hidden");btn.disabled=false;label.textContent="Try Google sign-in again";}
 });
 $("signOutBtn").onclick=async()=>{await sb.auth.signOut();location.reload()};
 init();
