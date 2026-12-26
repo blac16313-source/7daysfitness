@@ -19,7 +19,7 @@
  <nav class="nav-links" id="navLinks" aria-label="Main menu">
   <span class="menu-page-kicker">7 DAYS FITNESS · EXPLORE</span>
   <a href="classes.html">Training</a><a href="plans.html">Membership</a><a href="trainers.html">Coaches</a><a href="visit.html">Visit us</a>
-  <a class="management-entry management-link" href="/app/">Open gym management <span>Shared gym login · Owner / Staff / Members →</span></a>
+  <a class="management-entry" href="#login" data-open-login>Member sign in <span>Continue with Google →</span></a><a class="management-link" href="/app/">Gym management <span>Shared gym login · Owner / Staff →</span></a>
   <a class="nav-cta" href="visit.html">Book a visit</a>
  </nav>
  <button class="menu-btn" id="menuBtn" aria-label="Open menu" aria-expanded="false" aria-controls="navLinks"><span class="menu-label">Explore</span><span class="menu-lines"><i></i><i></i></span></button>
@@ -106,10 +106,10 @@
   <button class="auth-modal-close" type="button" aria-label="Close sign in" data-close-login>×</button>
   <span class="auth-modal-kicker">7 DAYS FITNESS CLUB</span><div class="auth-modal-mark">7</div>
   <h2 id="loginModalTitle">Welcome back.</h2>
-  <p>Open the gym management software using the shared login provided by the owner.</p>
-  <a class="btn btn-primary" href="/app/">Open management login ↗</a>
-  <p class="auth-modal-status" id="homeLoginStatus" role="status">The management login is separate from personal Google accounts.</p>
-  <small>First-time sign-in creates your secure login. The gym assigns your role separately.</small>
+  <p>Sign in to the public 7 Days Fitness experience with your Google account.</p>
+  <button class="btn btn-primary" id="homeGoogleLogin" type="button"><span class="google-g">G</span><span>Continue with Google</span></button>
+  <p class="auth-modal-status" id="homeLoginStatus" role="status">Your Google sign-in is separate from the gym management login.</p>
+  <small>Gym owners and staff should use the separate Gym management login.</small>
  </section>
 </div>
 <footer class="home-footer">
