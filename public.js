@@ -19,12 +19,12 @@
   document.addEventListener("keydown",e=>{if(e.key==="Escape")closeLogin()});
   let existingSession=null;
   const sessionResult=await sb.auth.getSession();existingSession=sessionResult.data?.session||null;
-  if(existingSession&&homeGoogle){homeGoogle.querySelectorAll("span")[1].textContent="Continue to management";if(loginStatus)loginStatus.textContent="Signed in as "+(existingSession.user.email||"your Google account")+". Your session will be remembered on this device.";}
+  if(existingSession&&homeGoogle){homeGoogle.querySelectorAll("span")[1].textContent="Signed in";if(loginStatus)loginStatus.textContent="Signed in as "+(existingSession.user.email||"your Google account")+". Your session will be remembered on this device.";}
   if(homeGoogle)homeGoogle.addEventListener("click",async()=>{
-   if(existingSession){location.href="/app/";return}
+   if(existingSession){if(loginStatus)loginStatus.textContent="You are signed in as "+(existingSession.user.email||"your Google account")+". Your session is remembered on this device.";homeGoogle.querySelectorAll("span")[1].textContent="Signed in";return}
    homeGoogle.disabled=true;homeGoogle.querySelectorAll("span")[1].textContent="Connecting to Google…";
    if(loginStatus)loginStatus.textContent="Opening secure Google sign-in…";
-   const {error}=await sb.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin+"/app/"}});
+   const {error}=await sb.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin+"/"}});
    if(error){if(loginStatus)loginStatus.textContent=error.message;homeGoogle.disabled=false;homeGoogle.querySelectorAll("span")[1].textContent="Try Google sign-in again";}
   });
   // Free-trial form -> leads table (owner/staff see it in the app)
