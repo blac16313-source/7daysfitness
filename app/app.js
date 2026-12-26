@@ -525,7 +525,7 @@ function pagePeople(){
  const pending=people.filter(p=>!p.profile_completed).length;
  const staff=people.filter(p=>p.role==="staff").length;
  return head("People & Access","Everyone who has signed in with Google. Appoint completed profiles as Staff.",
-  `<div class="row">${searchBox("Search name or Gmail…")}<button class="btn" data-export="people">⬇ CSV</button></div>`)+
+  `<div class="row">${searchBox("Search name or Gmail…")}</div>`)+
  `<div class="stats">${stat("Registered people",people.length,"Google accounts","lime")}${stat("Profiles to complete",pending,"Waiting for details","orange")}${stat("Appointed staff",staff,"Team accounts")}</div>
  <div class="card"><div class="card-head"><div><h2>Registered people</h2><p>New Google sign-ins appear here after registration. Only an Owner can appoint Staff.</p></div></div>
  <div class="list">${people.filter(p=>match(p.full_name,p.email,p.phone,p.role)).map(p=>{
