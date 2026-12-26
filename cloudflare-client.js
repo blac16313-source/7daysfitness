@@ -18,7 +18,7 @@
    try{
     let path="/db/"+encodeURIComponent(table),opt={};
     if(action==="select"){const p=new URLSearchParams();if(order){p.set("order",order);p.set("ascending",String(ascending));}Object.keys(filters).forEach(k=>p.set("eq_"+k,String(filters[k])));path+="?"+p.toString();}
-    else{opt.method=action==="update"?"PATCH":action==="delete"?"DELETE":"POST";opt.body={action:action,values:values||{},filters:filters,upsert:action==="upsert"};}
+    else if(action==="delete"){opt.method="DELETE";const p=new URLSearchParams();Object.keys(filters).forEach(k=>p.set("eq_"+k,String(filters[k])));path+="?"+p.toString();}else{opt.method=action==="update"?"PATCH":"POST";opt.body={action:action,values:values||{},filters:filters,upsert:action==="upsert"};}
     const r=await request(path,opt);let data=r.data??null;if(one&&Array.isArray(data))data=data[0]??null;if(one&&!data&&!maybe)throw new Error("Expected one record, but none was returned.");return {data:data,error:null};
    }catch(e){return {data:null,error:{message:e.message||String(e)}};}
   }
