@@ -75,7 +75,7 @@ const NAV={
 const TITLES={overview:"Overview",checkin:"Attendance",members:"Members",payments:"Payments",classes:"Classes",staff:"Staff & Trainers",memberships:"Membership Plans",leads:"Leads / Free Trials",notices:"Notices",tasks:"Tasks",reports:"Reports & Analytics",settings:"Settings",attendance:"Attendance",notifications:"Expiry Reminders",staffprofile:"My Staff Profile",profile:"My Profile",website:"Website Editor"};
 function renderNav(){
  $("nav").innerHTML=`<div class="nav-label">${S.role.toUpperCase()} WORKSPACE</div>`+
-  NAV[S.role].filter(([p])=>canPage(p)).map(([p,i,l])=>`<button class="nav-btn ${S.page===p?"active":""}" data-nav="${p}"><span class="nav-icon">${i}</span>${l}</button>`).join("");
+  NAV[S.role].filter(([p])=>canPage(p)).map(([p,i,l])=>`<button class="nav-btn ${S.page===p?"active":""}" data-nav="${p}" aria-current="${S.page===p?"page":"false"}"><span class="nav-icon">${i}</span>${l}</button>`).join("");
  const name=S.profile?.full_name||myMember()?.name||S.user?.email||"Gym user";
  $("gymName").textContent=S.data.settings.gym_name||"7DaysFitness";
  $("roleLabel").textContent=S.role.toUpperCase()+" · GYM MANAGEMENT";
