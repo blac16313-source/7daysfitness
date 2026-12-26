@@ -207,6 +207,20 @@ begin
 end $;
 revoke all on function public.owner_appoint_staff(uuid) from public,anon;
 grant execute on function public.owner_appoint_staff(uuid) to authenticated;
+ 
+-- Revoke Staff access without deleting payroll/attendance history.
+create or replace function public.owner_revoke_staff(p_user_id uuid)
+returns void language plpgsql security definer set search_path=public as $
+begin
+  if not public.is_owner() then raise exception 'Only an Owner can remove Staff access'; end if;
+  if not exists(select 1 from public.profiles where id=p_user_id and role='staff') then
+    raise exception 'This account is not currently Staff';
+  end if;
+  update public.profiles set role='member' where id=p_user_id;
+  update public.staff set status='Inactive',permissions='{}'::jsonb where user_id=p_user_id;
+end $;
+revoke all on function public.owner_revoke_staff(uuid) from public,anon;
+grant execute on function public.owner_revoke_staff(uuid) to authenticated;
 
 -- Member self-service (column-safe) + capacity-checked booking.
 create or replace function public.update_my_member_profile(p_name text,p_phone text,p_goal text,p_emergency_name text,p_emergency_phone text)
