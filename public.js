@@ -76,7 +76,7 @@
   const liveClasses=document.getElementById("liveClasses");
   if(liveClasses&&classes.data?.length){liveClasses.innerHTML=
    `<div class="sec-head"><p class="kicker">LIVE SCHEDULE</p><h2>This week at the gym.</h2></div><div class="grid3">`+
-   classes.data.map(c=>`<div class="card spot"><div class="card-img c3" ${c.image_url?`style="background-image:linear-gradient(180deg,transparent,rgba(0,0,0,.55)),url(\'${esc(c.image_url)}\');background-size:cover;background-position:center"`:""}><span>${esc(DAYS[c.weekday])}</span></div>
+   classes.data.map((c,i)=>`<div class="card spot"><div class="card-img c${(i%4)+1}${c.image_url?" has-photo":""}" ${c.image_url?`style="background-image:linear-gradient(180deg,transparent,rgba(0,0,0,.55)),url(\'${esc(c.image_url)}\');background-size:cover;background-position:center"`:""}><span>${esc(DAYS[c.weekday])}</span></div>
     <h3>${esc(c.name)}</h3><p>${String(c.starts_at).slice(0,5)}${c.ends_at?"–"+String(c.ends_at).slice(0,5):""}${c.trainer_name?" · "+esc(c.trainer_name):""}</p>
     ${c.description?`<p>${esc(c.description)}</p>`:""}</div>`).join("")+"</div>";
    liveClasses.classList.remove("hidden");}
