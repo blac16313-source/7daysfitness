@@ -8,21 +8,21 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Cormorant+Garamond:ital,wght@1,600&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="style.css?v=20261226-atmosphere2" />
+<link rel="stylesheet" href="style.css?v=20261226-atmosphere3" />
 <script>document.documentElement.classList.add("js");</script>
 <meta name="theme-color" content="#171713"><script>try{if(localStorage.getItem("7df_show_management_menu")==="0")document.documentElement.classList.add("management-hidden")}catch(e){}</script><link rel="apple-touch-icon" href="icons/icon-192.png"></head>
 <body>
 
 <header class="nav" id="nav">
-  <a class="logo" href="index.html"><span class="logo-mark">7</span><span>7 DAYS<em>FITNESS</em></span></a>
+  <a class="logo" href="/index.html"><span class="logo-mark">7</span><span>7 DAYS<em>FITNESS</em></span></a>
   <nav class="nav-links" id="navLinks" aria-label="Menu page"><span class="menu-page-kicker">7 DAYS FITNESS · MENU</span>
-    <a href="classes.html" data-p="classes">Classes</a>
-    <a href="plans.html" data-p="plans" class="on">Plans</a>
-    <a href="trainers.html" data-p="trainers">Trainers</a>
-    <a href="visit.html" data-p="visit">Visit</a>
-    <a class="management-entry management-link" href="app/">Gym Management <span>Owner · Staff · Member login →</span></a><a class="nav-cta" href="visit.html">Free trial</a>
+    <a href="/classes.html" data-p="classes">Classes</a>
+    <a href="/plans.html" data-p="plans" class="on">Plans</a>
+    <a href="/trainers.html" data-p="trainers">Trainers</a>
+    <a href="/visit.html" data-p="visit">Visit</a>
+    <a class="management-entry management-link" href="app/">Gym Management <span>Owner · Staff · Member login →</span></a><a class="nav-cta" href="/visit.html">Free trial</a>
   </nav>
-  <a class="top-trial-only" href="visit.html">Free Trial</a>
+  <a class="top-trial-only" href="/visit.html">Free Trial</a>
   <button class="menu-btn" id="menuBtn" aria-label="Open menu" aria-expanded="false" aria-controls="navLinks"><span class="menu-label">Menu</span><span class="menu-lines"><i></i><i></i></span></button>
 </header>
 
@@ -32,43 +32,17 @@
   <p class="lead fade-up d2">No hidden fees. Pick a plan, start the same day.</p>
 </section>
 
-<section class="sec has-silhouette"><svg class="silhouette sil-bench" viewBox="0 0 360 240" aria-hidden="true"><g class="sil-body"><circle cx="82" cy="112" r="22"/><path d="M104 118H232M150 124L138 190M205 124L238 182M132 116L150 58M205 116L190 58"/></g><path d="M62 140H286M92 140L76 202M252 140L272 202" class="sil-benchline"/><g class="sil-bar"><path d="M58 48H306"/><circle cx="82" cy="48" r="30"/><circle cx="282" cy="48" r="30"/></g></svg>
-  <div class="plans" id="livePlans"></div>
-    <div class="plans" id="examplePlans">
-    <article class="plan reveal">
-      <h3>BASIC</h3>
-      <p class="price">₹1,500<small>/month</small></p>
-      <ul><li>Gym floor access</li><li>Locker room</li><li>Open hours</li></ul>
-      <a class="btn btn-line btn-block" href="visit.html">Choose Basic</a>
-    </article>
-    <article class="plan hot reveal d1">
-      <span class="ribbon">MOST POPULAR</span>
-      <h3>PRO</h3>
-      <p class="price">₹2,500<small>/month</small></p>
-      <ul><li>Everything in Basic</li><li>Group classes</li><li>Trainer check-in monthly</li></ul>
-      <a class="btn btn-lime btn-block" href="visit.html">Choose Pro</a>
-    </article>
-    <article class="plan reveal d2">
-      <h3>ELITE</h3>
-      <p class="price">₹4,000<small>/month</small></p>
-      <ul><li>Everything in Pro</li><li>Personal training sessions</li><li>Diet and progress plan</li></ul>
-      <a class="btn btn-line btn-block" href="visit.html">Choose Elite</a>
-    </article>
-  </div>
-  <p class="note reveal" id="plansNote">Example prices. Confirm with the gym before publishing.</p>
-</section>
-
-<section class="cta-big reveal">
-  <h2>NOT SURE? <span class="lime">COME TRY IT.</span></h2>
-  <a class="btn btn-lime" href="visit.html">Free trial visit</a>
-</section>
-
+<main class="experience experience-plans">
+<section class="experience-intro"><div class="exp-index">MEMBERSHIP / 02</div><div><p class="kicker">NO ONE-SIZE-FITS-ALL</p><h2>Choose a <i>rhythm.</i></h2><p>Your routine should fit your life, not the other way around. Explore the options and talk to the team about the right starting point.</p></div><div class="orbit-mark plan-orbit" aria-hidden="true"><span>COMMIT</span><b>∞</b><small>AT YOUR OWN PACE</small></div></section>
+<section class="plan-stage"><div class="plan-stage-head"><span>01 / MEMBERSHIP OPTIONS</span><span>LIVE PRICING FROM THE CLUB</span></div><div class="plans" id="livePlans"></div><div class="plans" id="examplePlans"><article class="plan"><span class="plan-serial">ENTRY / 01</span><h3>Basic</h3><p class="price">₹1,500<small> / month</small></p><p>A clear starting point for building consistency.</p><ul><li>Gym floor access</li><li>Strength and cardio zones</li><li>Locker access</li></ul><a class="btn btn-line btn-block" href="/visit.html?plan=basic">Ask about Basic ↗</a></article><article class="plan hot"><span class="plan-serial">MOST CHOSEN / 02</span><h3>Pro</h3><p class="price">₹2,500<small> / month</small></p><p>More structure, more ways to keep moving.</p><ul><li>Everything in Basic</li><li>Group classes</li><li>Monthly trainer check-in</li></ul><a class="btn btn-lime btn-block" href="/visit.html?plan=pro">Ask about Pro ↗</a></article><article class="plan"><span class="plan-serial">FULL SUPPORT / 03</span><h3>Elite</h3><p class="price">₹4,000<small> / month</small></p><p>Personal guidance for a more focused journey.</p><ul><li>Everything in Pro</li><li>Personal training sessions</li><li>Diet and progress plan</li></ul><a class="btn btn-line btn-block" href="/visit.html?plan=elite">Ask about Elite ↗</a></article></div><p class="note" id="plansNote">Example prices only. Confirm current rates and inclusions with the club.</p></section>
+<section class="plan-note"><span>02 / A BETTER FIT</span><h2>Not sure yet?<br><i>That's normal.</i></h2><p>Come in, see the space and talk through your goals before choosing.</p><a class="btn btn-lime" href="/visit.html">Visit the club ↗</a></section>
+</main>
 
 <footer class="footer">
   <div class="footer-top">
-    <a class="logo" href="index.html"><span class="logo-mark">7</span><span>7 DAYS<em>FITNESS</em></span></a>
+    <a class="logo" href="/index.html"><span class="logo-mark">7</span><span>7 DAYS<em>FITNESS</em></span></a>
     <div class="footer-links">
-      <a href="classes.html">Classes</a><a href="plans.html">Plans</a><a href="trainers.html">Trainers</a><a href="visit.html">Visit</a>
+      <a href="/classes.html">Classes</a><a href="/plans.html">Plans</a><a href="/trainers.html">Trainers</a><a href="/visit.html">Visit</a>
     </div>
   </div>
   <div class="footer-bottom">
