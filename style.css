@@ -80,7 +80,7 @@ h3 { font-size: 1.6rem; margin-bottom: .5rem; }
   .menu-btn { order: 3; }
 }
 /* Menu drawer on every screen size */
-{
+@media (min-width: 0) {
   .nav-links { position: fixed; top: 0; right: 0; bottom: 0; width: min(420px, 92vw); height: 100dvh; overflow-y: auto; flex-direction: column; align-items: stretch; justify-content: center; gap: .4rem; padding: 6.5rem 2.2rem 2.5rem; background: linear-gradient(170deg, #faf5ea, var(--bg) 70%); border-left: 1px solid var(--line-strong); box-shadow: -30px 0 80px rgba(0,0,0,.5); transform: translateX(104%); transition: transform .5s var(--ease); z-index: 85; font-size: .8rem; }
   .nav-links.open { transform: none; }
   .nav-links > a:not(.nav-cta) { font-family: var(--serif); font-size: 2.3rem; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--text); padding: .45rem 0; border-bottom: 1px solid var(--line); }
