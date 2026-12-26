@@ -170,10 +170,17 @@ begin
   if not p.profile_completed then raise exception 'This person must complete their profile first'; end if;
   if nullif(trim(p.phone),'') is null then raise exception 'A phone number is required before appointing Staff'; end if;
   update public.profiles set role='staff' where id=p_user_id;
-  insert into public.staff(name,phone,email,user_id,role,photo_url,status,permissions)
-    values(p.full_name,p.phone,p.email,p_user_id,'Staff',p.photo_url,'Active','{"members":true}'::jsonb)
-    on conflict(user_id) do update set name=excluded.name,phone=excluded.phone,email=excluded.email,
-      photo_url=coalesce(excluded.photo_url,public.staff.photo_url),status='Active';
+  select id into sid from public.staff
+   where user_id=p_user_id or (lower(email)=lower(p.email) and user_id is null)
+   order by case when user_id=p_user_id then 0 else 1 end, created_at
+   limit 1 for update;
+  if sid is not null then
+    update public.staff set name=p.full_name,phone=p.phone,email=p.email,user_id=p_user_id,
+      photo_url=coalesce(p.photo_url,photo_url),status='Active' where id=sid;
+  else
+    insert into public.staff(name,phone,email,user_id,role,photo_url,status,permissions)
+      values(p.full_name,p.phone,p.email,p_user_id,'Staff',p.photo_url,'Active','{"members":true}'::jsonb);
+  end if;
 end $;
 revoke all on function public.owner_appoint_staff(uuid) from public,anon;
 grant execute on function public.owner_appoint_staff(uuid) to authenticated;
