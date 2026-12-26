@@ -510,7 +510,10 @@ function pageSettings(){
 const PAGES={overview:pageOverview,checkin:pageCheckin,members:pageMembers,staff:pageStaff,memberships:pagePlans,payments:pagePayments,classes:pageClasses,leads:pageLeads,notices:pageNotices,tasks:pageTasks,reports:pageReports,website:pageWebsite,settings:pageSettings,attendance:pageAttendance,notifications:pageNotifications,staffprofile:pageStaffProfile,profile:pageProfile};
 function render(){
  if(!NAV[S.role].find(n=>n[0]===S.page)||!canPage(S.page))S.page="overview";
- renderNav();$("content").innerHTML=(PAGES[S.page]||pageOverview)();
+ renderNav();
+ const content=$("content");content.dataset.page=S.page;content.classList.remove("page-enter");
+ content.innerHTML=(PAGES[S.page]||pageOverview)();
+ void content.offsetWidth;content.classList.add("page-enter");
  const s=$("search");if(s){s.addEventListener("input",()=>{S.search=s.value;const pos=s.selectionStart;render();const n=$("search");n.focus();n.setSelectionRange(pos,pos)})}
 }
 
