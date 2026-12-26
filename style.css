@@ -294,3 +294,19 @@ h3 { font-size: 1.6rem; margin-bottom: .5rem; }
 .map-frame iframe { width: 100%; height: 100%; border: 0; filter: sepia(.25) saturate(.9); }
 .map-placeholder { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 2rem; color: var(--muted); font-size: .95rem; }
 @media (max-width: 640px) { .map-frame { height: 320px; } }
+
+/* Photo slots: they fill in once images are added to /images with these names.
+   Until then the colored panels stay, so nothing breaks. */
+.hero-photo, .split-photo, .feature-photo, .card-img, .trainer-img { isolation: isolate; }
+.hero-photo::before, .split-photo::before, .feature-photo::before, .card-img::before, .trainer-img::before { content: ""; position: absolute; inset: 0; z-index: 0; background-size: cover; background-position: center; background-repeat: no-repeat; }
+.hero-photo::before { background-image: url("images/hero.jpg"); }
+.split-photo::before { background-image: url("images/split.jpg"); }
+.feature-photo::before { background-image: url("images/feature.jpg"); }
+.c1::before { background-image: url("images/class-1.jpg"); }
+.c2::before { background-image: url("images/class-2.jpg"); }
+.c3::before { background-image: url("images/class-3.jpg"); }
+.c4::before { background-image: url("images/class-4.jpg"); }
+.t1::before { background-image: url("images/trainer-1.jpg"); }
+.t2::before { background-image: url("images/trainer-2.jpg"); }
+.t3::before { background-image: url("images/trainer-3.jpg"); }
+.hero-photo > *, .split-photo > *, .feature-photo > *, .card-img > *, .trainer-img > * { position: relative; z-index: 1; }
