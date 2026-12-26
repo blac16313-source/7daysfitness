@@ -823,3 +823,8 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--signal);outline-off
 .experience-coaches .home-coach-info{padding:18px 0}.experience-coaches .home-coach-info small{color:#9a684b;letter-spacing:.14em}
 .experience-coaches .home-coach-info h3{font-size:clamp(26px,3vw,40px);letter-spacing:-.06em}
 @media(max-width:760px){.experience-plans .plan:nth-child(2):hover,.experience-plans .home-plan-card.featured:hover{transform:translateY(-5px)}}
+
+
+/* Dynamic class photos: let each record's own uploaded image win over the fallback set. */
+.card-img[style*="background-image"]::before{background-image:none!important}
+.card-img.has-photo::before{background-image:none!important}
