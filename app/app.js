@@ -534,7 +534,7 @@ function pagePeople(){
  <div class="list">${people.filter(p=>match(p.full_name,p.email,p.phone,p.role)).map(p=>{
   const photo=p.photo_url?`<img class="member-photo" style="width:48px;height:48px" src="${esc(p.photo_url)}" alt="">`:`<span class="member-photo fallback" style="width:48px;height:48px">${esc((p.full_name||p.email||"?")[0])}</span>`;
   const state=!p.profile_completed?"Profile incomplete":p.role==="owner"?"Owner":p.role==="staff"?"Staff":"Member";
-  const action=p.role==="owner"?`<span class="pill">Protected Owner</span>`:p.role==="staff"?`<span class="pill">Staff appointed</span>`:p.profile_completed?`<button class="btn small primary" data-appoint-staff="${p.id}">Appoint as Staff</button>`:`<span class="pill warn">Awaiting profile</span>`;
+  const action=p.role==="owner"?`<span class="pill">Protected Owner</span>`:p.role==="staff"?`<button class="btn small danger" data-revoke-staff="${p.id}">Remove Staff access</button>`:p.profile_completed?`<button class="btn small primary" data-appoint-staff="${p.id}">Appoint as Staff</button>`:`<span class="pill warn">Awaiting profile</span>`;
   return `<div class="item">${photo}<div class="item-main"><strong>${esc(p.full_name||"Name not added")} ${statusPill(state)}</strong><small>${esc(p.email||"")} · ${esc(p.phone||"No phone added")}${p.date_of_birth?" · DOB "+fmtD(p.date_of_birth):""}${p.gender?" · "+esc(p.gender):""}<br>${esc(p.address||"Address not added")} · Joined ${fmtD((p.created_at||"").slice(0,10))}</small></div><div class="item-actions">${action}</div></div>`;
  }).join("")||empty("No registered profiles yet.")}</div></div>`;
 }
@@ -814,6 +814,14 @@ function exportCSV(kind){
 }
 document.addEventListener("click",async e=>{
  const nav=e.target.closest("[data-nav]");if(nav){S.page=nav.dataset.nav;S.search="";render();window.scrollTo(0,0);return}
+ const revoke=e.target.closest("[data-revoke-staff]");if(revoke){
+  if(!confirm("Remove this person's Staff access? Their staff history will be retained, but their Staff permissions will be disabled."))return;
+  revoke.disabled=true;revoke.textContent="Removing…";
+  try{const {error}=await sb.rpc("owner_revoke_staff",{p_user_id:revoke.dataset.revokeStaff});if(error)throw error;
+   await loadAll(false);render();toast("Staff access removed ✓");
+  }catch(err){alert(err.message);revoke.disabled=false;revoke.textContent="Remove Staff access"}
+  return;
+ }
  const appoint=e.target.closest("[data-appoint-staff]");if(appoint){
   if(!confirm("Appoint this person as Staff? They will receive Staff access to the gym software."))return;
   appoint.disabled=true;appoint.textContent="Appointing…";
