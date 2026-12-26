@@ -605,12 +605,18 @@ function downloadFile(name,content,type="text/html"){const a=document.createElem
 async function attendanceToggle(memberId,source="Manual"){
  const m=S.data.members.find(x=>x.id===memberId);if(!m)throw new Error("Member not found");
  const existing=S.data.attendance.find(a=>a.member_id===memberId&&a.checkin_date===today());
- if(existing&&!existing.checked_out_at){await updateRow("attendance",existing.id,{checked_out_at:new Date().toISOString()},"attendance");toast(m.name+" checked out ✓");return}
- if(existing){toast(m.name+" already completed attendance today");return}
- if(isExpired(m)&&!confirm(m.name+"'s membership is expired. Still check in?"))return;
- if(m.status==="Frozen"&&!confirm(m.name+"'s membership is frozen. Still check in?"))return;
- await insertRow("attendance",{member_id:memberId,checkin_date:today(),source},"attendance");
- toast(m.name+" checked in ✓ ("+source+")");
+ if(existing?.checked_out_at){toast(m.name+" already completed attendance today");return}
+ const needsOverride=m.status!=="Active"||isExpired(m);
+ const allowOverride=needsOverride&&source!=="Self";
+ if(needsOverride){
+  const reason=m.status==="Frozen"?"membership is frozen":isExpired(m)?"membership is expired":"membership is inactive";
+  if(source==="Self"||!confirm(m.name+"'s "+reason+". Record attendance anyway?"))return;
+ }
+ const {data,error}=await sb.rpc("attendance_toggle",{p_member_id:memberId,p_source:source,p_checkin_date:today(),p_allow_override:allowOverride});
+ if(error)throw error;
+ const i=S.data.attendance.findIndex(a=>a.id===data.id);
+ if(i>=0)S.data.attendance[i]=data;else S.data.attendance.push(data);
+ toast(m.name+(data.action==="checked_out"?" checked out ✓":" checked in ✓ ("+source+")"));
 }
 function findByCode(code){
  code=String(code||"").trim();const raw=code.replace(/^7DF:/i,"");
@@ -807,7 +813,7 @@ document.addEventListener("click",async e=>{
   const co=e.target.closest("[data-checkout]");if(co){await updateRow("attendance",co.dataset.checkout,{checked_out_at:new Date().toISOString()},"attendance");render();return toast("Checked out ✓")}
   if(e.target.closest("[data-self-checkin]")){const m=myMember();if(!m)return toast("No member record linked yet");
    if(S.data.attendance.find(a=>a.member_id===m.id&&a.checkin_date===today()))return toast("Already checked in today ✓");
-   await insertRow("attendance",{member_id:m.id,checkin_date:today(),source:"Self"},"attendance");render();return toast("Checked in ✓")}
+   await attendanceToggle(m.id,"Self");render();return}
   const bk=e.target.closest("[data-book]");if(bk){
    const {error}=await sb.rpc("book_class",{p_class_id:bk.dataset.book,p_date:bk.dataset.date});if(error)throw error;await loadAll(false);
    render();return toast("Class booked ✓")}
