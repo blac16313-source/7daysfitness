@@ -914,7 +914,4 @@ $("googleLoginBtn").addEventListener("click",async()=>{
 });
 $("signOutBtn").onclick=async()=>{await sb.auth.signOut();location.reload()};
 
- btn.disabled=false;btn.textContent="Open management";
-});
-$("signOutBtn").onclick=async()=>{await sb.auth.signOut();location.reload()};
 init();
