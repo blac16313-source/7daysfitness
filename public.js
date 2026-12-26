@@ -35,7 +35,7 @@
   if(g&&typeof g.show_management_menu==="boolean")applyMenuVisibility(g.show_management_menu);
   if(g){document.querySelectorAll("[data-gym-name]").forEach(el=>el.textContent=g.gym_name||el.textContent);
    const set=(id,val)=>{const el=document.getElementById(id);if(el&&val)el.textContent=val};
-   set("gymAddress",g.address);set("gymPhone",g.phone);set("gymHours",g.hours);
+   set("gymAddress",g.address);if(g.address){const m=document.getElementById("gymMap");if(m){m.src="https://www.google.com/maps?q="+encodeURIComponent(g.address)+"&output=embed";document.getElementById("mapPlaceholder")?.classList.add("hidden");}}set("gymPhone",g.phone);set("gymHours",g.hours);
    const hh=document.getElementById("heroHeadline");
    if(hh&&g.hero_headline)hh.innerHTML=String(g.hero_headline).split(/\n+/).filter(Boolean).map((l,i)=>`<span class="line-mask"><span class="${i===1?"outline-word":i===2?"lime":""}">${esc(l)}</span></span>`).join("");
    set("heroSubtext",g.hero_subtext);

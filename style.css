@@ -79,7 +79,8 @@ h3 { font-size: 1.6rem; margin-bottom: .5rem; }
 @media (min-width: 900px) {
   .menu-btn { order: 3; }
 }
-@media (max-width: 899px) {
+/* Menu drawer on every screen size */
+{
   .nav-links { position: fixed; top: 0; right: 0; bottom: 0; width: min(420px, 92vw); height: 100dvh; overflow-y: auto; flex-direction: column; align-items: stretch; justify-content: center; gap: .4rem; padding: 6.5rem 2.2rem 2.5rem; background: linear-gradient(170deg, #faf5ea, var(--bg) 70%); border-left: 1px solid var(--line-strong); box-shadow: -30px 0 80px rgba(0,0,0,.5); transform: translateX(104%); transition: transform .5s var(--ease); z-index: 85; font-size: .8rem; }
   .nav-links.open { transform: none; }
   .nav-links > a:not(.nav-cta) { font-family: var(--serif); font-size: 2.3rem; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--text); padding: .45rem 0; border-bottom: 1px solid var(--line); }
@@ -92,13 +93,6 @@ h3 { font-size: 1.6rem; margin-bottom: .5rem; }
 
 /* Management entry is hidden by the owner's switch */
 .management-hidden .management-entry { display: none !important; }
-.management-hidden #menuBtn { display: none !important; }
-@media (max-width: 899px) {
-  .management-hidden .nav-links { position: static; transform: none; width: auto; height: auto; padding: 0; background: none; border: 0; box-shadow: none; flex-direction: row; flex-wrap: wrap; justify-content: flex-end; gap: 1.1rem; font-size: .66rem; }
-  .management-hidden .nav-links > a:not(.nav-cta) { font-family: var(--sans); font-size: .66rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); padding: 0; border: 0; }
-  .management-hidden .nav-cta { margin: 0; padding: .5rem .9rem; font-size: .66rem; }
-  .management-hidden .menu-page-kicker { display: none; }
-}
 
 /* Hero */
 .hero { position: relative; min-height: 100vh; min-height: 100svh; display: grid; grid-template-columns: 1.02fr .98fr; align-items: center; gap: clamp(2rem, 5vw, 5rem); padding: 8.5rem var(--gutter) 6rem; overflow: hidden; isolation: isolate; }
@@ -275,3 +269,28 @@ h3 { font-size: 1.6rem; margin-bottom: .5rem; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .js .reveal, .fade-up { opacity: 1; transform: none; }
 }
+
+/* Creative motion: menu items slide in, hero panel glows, cards lift */
+.nav-links.open > a:not(.nav-cta) { animation: slideIn .6s var(--ease) both; }
+.nav-links.open > a:nth-child(2) { animation-delay: .08s; }
+.nav-links.open > a:nth-child(3) { animation-delay: .16s; }
+.nav-links.open > a:nth-child(4) { animation-delay: .24s; }
+.nav-links.open > a:nth-child(5) { animation-delay: .32s; }
+@keyframes slideIn { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+.hero-photo { animation: glow 6s ease-in-out infinite; }
+@keyframes glow { 0%,100% { box-shadow: 0 50px 90px -40px rgba(90,58,32,.35); } 50% { box-shadow: 0 60px 110px -40px rgba(90,58,32,.6); } }
+.hero-photo-text { animation: rise 1.2s var(--ease) .4s both; }
+.card-img { transition: transform .8s var(--ease); }
+.card:hover .card-img { transform: scale(1.06); }
+.trainer-img { transition: transform .8s var(--ease); }
+.trainer:hover .trainer-img { transform: scale(1.03); }
+.plan.hot { animation: breathe 5s ease-in-out infinite; }
+@keyframes breathe { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+
+/* Google map */
+.map-sec { max-width: var(--max); margin: 0 auto; padding: 6rem var(--gutter) 1rem; }
+.map-sec h2 { margin-bottom: 2rem; }
+.map-frame { position: relative; height: 460px; border-radius: 4px; overflow: hidden; border: 1px solid var(--line-strong); background: linear-gradient(170deg, var(--surface), var(--surface-2)); }
+.map-frame iframe { width: 100%; height: 100%; border: 0; filter: sepia(.25) saturate(.9); }
+.map-placeholder { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 2rem; color: var(--muted); font-size: .95rem; }
+@media (max-width: 640px) { .map-frame { height: 320px; } }
