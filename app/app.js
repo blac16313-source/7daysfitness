@@ -67,6 +67,7 @@ const ENT={
 
 /* ---------- Navigation by role ---------- */
 const NAV={
+ gate:[["overview","◫","Management access"]],
  owner:[["overview","◫","Dashboard"],["members","♙","Members"],["memberships","▤","Plans"],["checkin","✓","Attendance"],["payments","₹","Payments"],["notifications","🔔","Expiry Reminders"],["reports","📊","Reports & Analytics"],["staff","♟","Trainer & Staff"],["classes","◷","Classes"],["leads","✉","Leads / Trials"],["notices","📣","Notices"],["tasks","☑","Tasks"],["website","✎","Website Editor"],["settings","⚙","Settings"]],
  staff:[["overview","◫","Dashboard"],["members","♙","Members"],["memberships","▤","Plans"],["checkin","✓","Attendance"],["payments","₹","Payments"],["notifications","🔔","Expiry Reminders"],["reports","📊","Reports"],["staffprofile","♟","My Trainer/Staff Profile"],["classes","◷","Classes"],["leads","✉","Leads / Trials"],["notices","📣","Notices"],["tasks","☑","My tasks"],["website","✎","Website Editor"]],
  member:[["overview","◫","My gym"],["classes","◷","Classes"],["payments","₹","My payments"],["attendance","✓","My attendance / QR"],["notices","📣","Notices"],["notifications","🔔","My notifications"],["profile","♙","My profile"]]
@@ -94,6 +95,7 @@ function searchBox(ph){return `<input class="search" id="search" placeholder="${
 const match=(...vals)=>!S.search||vals.join(" ").toLowerCase().includes(S.search.toLowerCase());
 
 function pageOverview(){
+ if(S.role==="gate")return head("Welcome to 7 Days Fitness","Shared management access is active.")+`<div class="hero-card"><span class="pill">ENTRY ACCESS</span><h2>You’re inside the management portal.</h2><p>This is the shared entry stage. No owner, staff or member profile has been created, and no individual role has been assigned yet. The gym will set up individual profiles and permissions in a later step.</p><p class="muted">For now, everyone entering with the shared login sees this same access screen.</p></div>`;
  const d=S.data,t=today();
  if(S.role==="member"){const m=myMember();
   if(!m)return head("My gym","Your member record is not linked yet.")+`<div class="card">${empty("Ask the gym to add your email to your member record, then sign in again. Your plan, payments and attendance will appear here.")}</div>`;
@@ -859,6 +861,7 @@ document.addEventListener("submit",async e=>{
 
 /* ---------- Loading / auth ---------- */
 async function loadAll(show=true){
+ if(S.role==="gate"){if(show)render();return}
  const q=(t,order="created_at")=>sb.from(t).select("*").order(order,{ascending:true});
  const jobs={plans:q("plans"),classes:q("classes"),notices:q("notices"),settings:sb.from("settings").select("*").eq("id",1).maybeSingle(),
   directory:sb.from("staff_directory").select("*")};
@@ -887,18 +890,22 @@ async function init(){
  if(!session){$("loginScreen").classList.remove("hidden");return}
  S.user=session.user;
  const {data:profile,error}=await sb.from("profiles").select("*").eq("id",S.user.id).maybeSingle();
- if(error||!profile){S.role="member";S.profile={email:S.user.email};
-  $("setupBanner").innerHTML="<b>One-time setup needed:</b> run <code>supabase/schema.sql</code> in Supabase SQL Editor, set the owner role (see README), then sign in again.";
-  $("setupBanner").classList.remove("hidden");
+ if(error||!profile){S.role="gate";S.profile={email:S.user.email};$("setupBanner").classList.add("hidden");
  }else{S.profile=profile;S.role=profile.role||"member"}
  await enterApp();await loadAll();
 }
 $("loginForm").addEventListener("submit",async e=>{
  e.preventDefault();$("loginBtn").disabled=true;$("loginBtn").textContent="Signing in…";
  const {username,password}=Object.fromEntries(new FormData(e.target).entries());
- const {error}=await sb.auth.signInWithPassword({email:usernameToEmail(username),password});
- if(error){$("loginError").textContent=error.message;$("loginError").classList.remove("hidden");
-  $("loginBtn").disabled=false;$("loginBtn").textContent="Sign in";return}
+ const email=usernameToEmail(username);
+ let result=await sb.auth.signInWithPassword({email,password});
+ if(result.error&&/invalid login credentials|email not confirmed|user not found/i.test(result.error.message)){
+  const created=await sb.auth.signUp({email,password,options:{emailRedirectTo:location.origin+"/app/"}});
+  if(created.error){$("loginError").textContent=created.error.message;$("loginError").classList.remove("hidden");$("loginBtn").disabled=false;$("loginBtn").textContent="Sign in";return}
+  if(!created.data.session){$("loginError").textContent="First-time access created. Check the Gmail inbox for "+email+" and confirm the email, then return here and sign in with the same shared credentials.";$("loginError").classList.remove("hidden");$("loginBtn").disabled=false;$("loginBtn").textContent="Sign in";return}
+  result={error:null};
+ }
+ if(result.error){$("loginError").textContent=result.error.message;$("loginError").classList.remove("hidden");$("loginBtn").disabled=false;$("loginBtn").textContent="Sign in";return}
  location.reload();
 });
 $("signOutBtn").onclick=async()=>{await sb.auth.signOut();location.reload()};
