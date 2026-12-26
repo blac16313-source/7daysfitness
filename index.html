@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261226-premium1">
+<link rel="stylesheet" href="style.css?v=20261226-premium2">
 <script>document.documentElement.classList.add("js");try{if(localStorage.getItem("7df_show_management_menu")==="0")document.documentElement.classList.add("management-hidden")}catch(e){}</script>
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 </head>
@@ -62,23 +62,23 @@
 <section class="home-section home-plans-wrap">
  <div class="home-section-head reveal"><div><p class="kicker">MEMBERSHIP</p><h2>Find your rhythm.</h2></div><p>Choose a membership that fits your routine. Our team can help you find the right place to begin.</p></div>
  <div class="home-plan-grid" id="livePlans"></div>
- <div class="home-plan-grid" id="examplePlans">
+ <div class="home-plan-grid hidden" id="examplePlans">
   <article class="home-plan-card"><h3>Essential</h3><p class="price">₹1,500<small> / 30 days</small></p><ul><li>Gym floor access</li><li>Strength and cardio zones</li><li>Locker access</li></ul><a class="btn btn-line" href="visit.html">Ask about this plan ↗</a></article>
   <article class="home-plan-card featured"><span class="ribbon">MEMBER FAVOURITE</span><h3>Performance</h3><p class="price">₹2,500<small> / 30 days</small></p><ul><li>Gym and group classes</li><li>Coached sessions</li><li>Progress check-ins</li></ul><a class="btn btn-lime" href="visit.html">Ask about this plan ↗</a></article>
   <article class="home-plan-card"><h3>Annual</h3><p class="price">₹20,000<small> / 365 days</small></p><ul><li>Year-round access</li><li>Gym and classes</li><li>Best long-term value</li></ul><a class="btn btn-line" href="visit.html">Ask about this plan ↗</a></article>
  </div>
- <p class="home-dynamic-note" id="plansNote">Illustrative membership options. Confirm current pricing with the club.</p>
+ <div class="home-dynamic-note home-empty-state" id="plansNote"><span>MEMBERSHIP, WITHOUT THE GUESSWORK</span><p>Ask the team for current plans, timings and membership options.</p><a href="visit.html">Speak to the club <b>↗</b></a></div>
 </section>
 
 <section class="home-section">
  <div class="home-section-head reveal"><div><p class="kicker">PEOPLE WHO MOVE YOU FORWARD</p><h2>Good coaching<br><em>changes everything.</em></h2></div><p>Meet the people who help turn your effort into a plan, and your plan into progress.</p></div>
  <div class="home-coach-grid live-trainers" id="homeLiveTrainers"></div>
- <div class="home-coach-grid" id="homeExampleTrainers">
+ <div class="home-coach-grid hidden" id="homeExampleTrainers">
   <article class="home-coach-card"><div class="home-coach-photo"></div><div class="home-coach-info"><small>Strength · Muscle</small><h3>Strength coach</h3><p>Technique, progressive training and steady improvement.</p></div></article>
   <article class="home-coach-card"><div class="home-coach-photo"></div><div class="home-coach-info"><small>Conditioning · Endurance</small><h3>Conditioning coach</h3><p>Build a stronger engine and lasting energy.</p></div></article>
   <article class="home-coach-card"><div class="home-coach-photo"></div><div class="home-coach-info"><small>Mobility · Recovery</small><h3>Movement coach</h3><p>Move well, recover well and keep progressing.</p></div></article>
  </div>
- <p class="home-dynamic-note" id="trainersNote">Coach profiles will update when published by the gym.</p>
+ <div class="home-dynamic-note home-empty-state" id="trainersNote"><span>MEET YOUR COACHES</span><p>Visit the club and meet the people who will help shape your training.</p><a href="visit.html">Plan a visit <b>↗</b></a></div>
 </section>
 
 <section class="home-final-cta">
@@ -109,5 +109,5 @@ setTimeout(()=>document.querySelectorAll(".reveal").forEach(el=>el.classList.add
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
 <script src="app/config.js"></script>
-<script src="public.js?v=20261226-premium1"></script>
+<script src="public.js?v=20261226-premium2"></script>
 </body></html>
