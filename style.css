@@ -807,3 +807,19 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--signal);outline-off
 .experience-visit .trial input:focus,.experience-visit .trial select:focus{outline:1px solid #c8ed65;border-color:#c8ed65}
 .form-privacy{display:block;color:#aeb8ab;font-size:10px;line-height:1.6;margin-top:14px}
 @media(max-width:760px){.experience{padding-left:18px;padding-right:18px}.experience-intro{grid-template-columns:1fr auto;gap:16px;padding:38px 0 55px}.experience-intro .exp-index{grid-column:1/-1}.experience-intro>div:nth-child(2){grid-column:1}.experience-intro h2{font-size:clamp(48px,13vw,76px)}.orbit-mark{width:105px;grid-column:2;grid-row:2}.orbit-mark small{font-size:6px}.discipline{grid-template-columns:30px 70px 1fr;gap:10px;min-height:0;padding:28px 0}.discipline:nth-child(2){padding-left:0}.discipline:nth-child(3){padding-left:0}.discipline-glyph{font-size:35px;min-height:80px}.glyph-wave{font-size:65px}.glyph-flow{font-size:42px}.discipline-tag{display:none}.discipline h3{font-size:30px}.discipline p:not(.kicker){font-size:13px}.discipline ul{gap:6px 12px;font-size:10px}.live-schedule .grid3{grid-template-columns:1fr}.experience-plans .plans{grid-template-columns:1fr;gap:10px}.experience-plans .plan,.experience-plans .home-plan-card{min-height:0}.experience-plans .plan:nth-child(2),.experience-plans .home-plan-card.featured{transform:none}.experience-coaches .trainer-grid{grid-template-columns:1fr 1fr;gap:22px 12px}.coach-monogram{height:220px;font-size:120px}.experience-coaches .trainer-grid>*:first-child{grid-column:1/-1}.experience-coaches .trainer-grid>*:first-child .coach-monogram{height:280px}.visit-experience{grid-template-columns:1fr;padding-top:30px}.visit-detail .map-frame,.visit-detail iframe{min-height:210px;height:210px}.coach-quote{margin-left:-18px;margin-right:-18px;padding:35px 20px}.plan-stage-head,.coach-stage-head{font-size:8px}}
+
+
+/* Interaction details: the page responds to the visitor, not just the scroll. */
+.experience h2:hover{animation:experience-glitch .42s steps(2,end)}
+@keyframes experience-glitch{0%,100%{transform:translateX(0);text-shadow:none}25%{transform:translateX(2px);text-shadow:-3px 0 rgba(168,109,77,.42),3px 0 rgba(112,150,130,.35)}55%{transform:translateX(-1px);text-shadow:2px 0 rgba(200,237,101,.5)}}
+.discipline{overflow:hidden}.discipline:after{content:"";position:absolute;left:-110%;right:110%;top:0;height:1px;background:linear-gradient(90deg,transparent,#9a684b,#c8ed65,transparent);transition:left .8s ease,right .8s ease}
+.discipline:hover:after{left:0;right:0}.discipline:hover .discipline-glyph{transform:rotate(-5deg) scale(1.08);color:#526e58;transition:transform .5s,color .5s}
+.orbit-mark{transition:transform .8s cubic-bezier(.2,.8,.2,1)}.experience-intro:hover .orbit-mark{transform:rotate(5deg) scale(1.045)}
+.experience-plans .plan,.experience-plans .home-plan-card{transition:transform .55s cubic-bezier(.2,.8,.2,1),background .35s,box-shadow .35s}
+.experience-plans .plan:hover,.experience-plans .home-plan-card:hover{transform:translateY(-9px);box-shadow:0 24px 55px rgba(32,39,34,.14)}
+.experience-plans .plan:nth-child(2):hover,.experience-plans .home-plan-card.featured:hover{transform:translateY(-22px)}
+.experience-coaches .home-coach-card{background:transparent;border:0;border-radius:0;box-shadow:none;overflow:hidden}
+.experience-coaches .home-coach-photo{height:clamp(220px,34vw,460px);background-color:#c7d3c8;background-image:radial-gradient(ellipse at 50% 35%,rgba(255,255,255,.75),transparent 44%),linear-gradient(145deg,#b8c8ba,#e1dfd2);filter:none}
+.experience-coaches .home-coach-info{padding:18px 0}.experience-coaches .home-coach-info small{color:#9a684b;letter-spacing:.14em}
+.experience-coaches .home-coach-info h3{font-size:clamp(26px,3vw,40px);letter-spacing:-.06em}
+@media(max-width:760px){.experience-plans .plan:nth-child(2):hover,.experience-plans .home-plan-card.featured:hover{transform:translateY(-5px)}}
