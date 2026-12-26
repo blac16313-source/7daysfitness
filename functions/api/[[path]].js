@@ -69,7 +69,7 @@ async function db(req,env,u,t){
   const r=await env.DB.prepare(q).bind(...args).all();return json({data:parseRows(r.results),error:null});
  }
  if(publicView)return json({error:"This view is read-only."},405);
- const b=method==="DELETE"?{}:await req.json().catch(()=>({}));
+ const b=method==="DELETE"?{filters:Object.fromEntries(Array.from(url.searchParams.entries()).filter(([k])=>k.startsWith("eq_")).map(([k,v])=>[k.slice(3),v]))}:await req.json().catch(()=>({}));
  const a=method==="POST"?(b.upsert?"upsert":"insert"):method==="PATCH"?"update":method==="DELETE"?"delete":"";
  if(!a)return json({error:"Method not allowed."},405);if(!await writeAllowed(env,u,t,a))return json({error:"You do not have permission to change this data."},403);
  const c=await cols(env,t),v=b.values||{},keys=Object.keys(v),f=b.filters||{},fk=Object.keys(f);
