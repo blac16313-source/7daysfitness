@@ -135,11 +135,31 @@ begin
     on conflict(id) do update set email=excluded.email,
       full_name=coalesce(public.profiles.full_name,excluded.full_name),
       role=case when lower(coalesce(new.email,'')) in ('blac16313@gmail.com','7daysfitnessclub22@gmail.com') then 'owner' else public.profiles.role end;
+
+  -- Link one existing, unclaimed membership by verified Google email.
+  if new.email is not null then
+    update public.members m set user_id=new.id
+    where m.id=(select m2.id from public.members m2
+      where lower(m2.email)=lower(new.email) and m2.user_id is null
+      order by m2.created_at,m2.id limit 1)
+    and not exists(select 1 from public.members linked where linked.user_id=new.id);
+  end if;
   return new;
 end $$;
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created after insert on auth.users
   for each row execute function public.handle_new_user();
+
+-- Link existing Google users to one matching, unclaimed member record.
+with matches as (
+  select m.id as member_id,u.id as user_id,
+         row_number() over(partition by lower(u.email) order by m.created_at,m.id) as rn
+  from public.members m join auth.users u on lower(m.email)=lower(u.email)
+  where m.user_id is null
+    and not exists(select 1 from public.members linked where linked.user_id=u.id)
+)
+update public.members m set user_id=x.user_id
+from matches x where m.id=x.member_id and x.rn=1;
 
 insert into public.profiles(id,email,full_name,role,profile_completed)
 select u.id,u.email,coalesce(nullif(u.raw_user_meta_data->>'full_name',''),nullif(u.raw_user_meta_data->>'name',''),split_part(coalesce(u.email,''),'@',1)),
