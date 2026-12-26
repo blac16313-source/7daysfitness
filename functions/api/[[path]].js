@@ -24,7 +24,7 @@ async function scope(env,u,t){
  if(u.role==="owner")return {sql:"",args:[]};
  if(u.role==="member"){
   const sub="SELECT id FROM members WHERE user_id=?";
-  const m={members:["user_id=?",[u.id]],payments:["member_id IN ("+sub+")",[u.id]],attendance:["member_id IN ("+sub+")",[u.id]],class_bookings:["member_id IN ("+sub+")",[u.id]],membership_events:["member_id IN ("+sub+")",[u.id]],notifications:["member_id IN ("+sub+")",[u.id]],profiles:["id=?",[u.id]],plans:["is_public=1 AND is_active=1",[]],classes:["is_public=1 AND is_active=1",[]],notices:["published=1 AND (is_public=1 OR audience IN ('all','member'))",[]]};
+  const m={members:["user_id=?",[u.id]],payments:["member_id IN ("+sub+")",[u.id]],attendance:["member_id IN ("+sub+")",[u.id]],class_bookings:["member_id IN ("+sub+")",[u.id]],membership_events:["member_id IN ("+sub+")",[u.id]],notifications:["member_id IN ("+sub+")",[u.id]],profiles:["id=?",[u.id]],plans:["is_public=1 AND is_active=1",[]],classes:["is_public=1 AND is_active=1",[]],notices:["published=1 AND (is_public=1 OR audience IN ('all','member'))",[]],settings:["1=1",[]]};
   return m[t]?{sql:" WHERE "+m[t][0],args:m[t][1]}:null;
  }
  if(u.role==="staff"){
@@ -39,7 +39,7 @@ async function scope(env,u,t){
  }
  return null;
 }
-async function readAllowed(env,u,t){if(PUBLIC_VIEWS.has(t))return true;if(!u)return false;if(t==="staff_directory")return ["owner","staff"].includes(u.role);return !!(await scope(env,u,t));}
+async function readAllowed(env,u,t){if(PUBLIC_VIEWS.has(t))return true;if(!u)return false;if(t==="staff_directory")return ["owner","staff","member"].includes(u.role);return !!(await scope(env,u,t));}
 async function writeAllowed(env,u,t,a){
  if(!u)return t==="leads"&&a==="insert";
  if(u.role==="owner")return true;if(u.role!=="staff")return false;
