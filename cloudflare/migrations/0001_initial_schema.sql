@@ -293,20 +293,20 @@ CREATE TABLE IF NOT EXISTS biometric_devices (
   is_active INTEGER not null default false, created_at TEXT not null DEFAULT CURRENT_TIMESTAMP
 );
 
-create unique index if not exists members_member_code_uidx on public.members(member_code);
-create unique index if not exists members_qr_token_uidx on public.members(qr_token);
-create index if not exists members_expiry_idx on public.members(expiry_date);
-create index if not exists members_status_idx on public.members(status);
-create unique index if not exists payments_receipt_uidx on public.payments(receipt_no);
-create index if not exists payments_paid_on_idx on public.payments(paid_on);
-create index if not exists payments_due_idx on public.payments(due_amount) where due_amount>0;
-create index if not exists attendance_date_idx on public.attendance(checkin_date);
-create index if not exists attendance_member_date_idx on public.attendance(member_id,checkin_date desc);
-create index if not exists membership_events_member_idx on public.membership_events(member_id,created_at desc);
-create index if not exists notifications_status_idx on public.notifications(status,scheduled_for);
-create index if not exists notifications_member_idx on public.notifications(member_id,created_at desc);
-create index if not exists staff_attendance_date_idx on public.staff_attendance(attendance_date);
-create index if not exists salary_payments_month_idx on public.salary_payments(salary_month);
-create unique index if not exists profiles_username_lower_idx on public.profiles(lower(username)) where username is not null;
-create unique index if not exists members_username_lower_idx on public.members(lower(username)) where username is not null;
-create unique index if not exists staff_username_lower_idx on public.staff(lower(username)) where username is not null;
+create unique index if not exists members_member_code_uidx on members(member_code);
+create unique index if not exists members_qr_token_uidx on members(qr_token);
+create index if not exists members_expiry_idx on members(expiry_date);
+create index if not exists members_status_idx on members(status);
+create unique index if not exists payments_receipt_uidx on payments(receipt_no);
+create index if not exists payments_paid_on_idx on payments(paid_on);
+create index if not exists payments_due_idx on payments(due_amount) where due_amount>0;
+create index if not exists attendance_date_idx on attendance(checkin_date);
+create index if not exists attendance_member_date_idx on attendance(member_id,checkin_date desc);
+create index if not exists membership_events_member_idx on membership_events(member_id,created_at desc);
+create index if not exists notifications_status_idx on notifications(status,scheduled_for);
+create index if not exists notifications_member_idx on notifications(member_id,created_at desc);
+create index if not exists staff_attendance_date_idx on staff_attendance(attendance_date);
+create index if not exists salary_payments_month_idx on salary_payments(salary_month);
+create unique index if not exists profiles_username_lower_idx on profiles(lower(username)) where username is not null;
+create unique index if not exists members_username_lower_idx on members(lower(username)) where username is not null;
+create unique index if not exists staff_username_lower_idx on staff(lower(username)) where username is not null;
