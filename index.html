@@ -149,7 +149,7 @@
     document.querySelectorAll(".magnetic").forEach(el=>{el.addEventListener("pointermove",e=>{const r=el.getBoundingClientRect();el.style.transform=`translate(${(e.clientX-r.left-r.width/2)*.12}px,${(e.clientY-r.top-r.height/2)*.18-2}px)`});el.addEventListener("pointerleave",()=>el.style.transform="")});
   }
 </script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
+<script src="cloudflare-client.js"></script>
 <script src="app/config.js"></script>
 <script src="public.js?v=20261226menu-silhouettes"></script>
 </body>
