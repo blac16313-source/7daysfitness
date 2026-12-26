@@ -65,7 +65,7 @@ async function db(req,env,u,t){
   if(s?.sql){conds.push(s.sql.replace(/^ WHERE /,""));args.push(...s.args);}
   for(const [k,v] of url.searchParams){if(!k.startsWith("eq_"))continue;const f=k.slice(3);if(!c.has(f))return json({error:"Invalid filter."},400);conds.push('"'+f+'"=?');args.push(v);}
   const order=url.searchParams.get("order")||"";if(order&&!c.has(order))return json({error:"Invalid sort field."},400);
-  let q='SELECT * FROM "'+t+'"';if(conds.length)q+=" WHERE "+conds.join(" AND ");if(order)q+=' ORDER BY "'+order+'" '+(url.searchParams.get("ascending")==="false"?"DESC":"ASC");q+=" LIMIT 500";
+  let q='SELECT * FROM "'+t+'"';if(conds.length)q+=" WHERE "+conds.join(" AND ");if(order)q+=' ORDER BY "'+order+'" '+(url.searchParams.get("ascending")==="false"?"DESC":"ASC");const requestedLimit=Number(url.searchParams.get("limit")||500);const safeLimit=Number.isFinite(requestedLimit)?Math.max(1,Math.min(500,Math.floor(requestedLimit))):500;q+=" LIMIT "+safeLimit;
   const r=await env.DB.prepare(q).bind(...args).all();return json({data:parseRows(r.results),error:null});
  }
  if(publicView)return json({error:"This view is read-only."},405);
