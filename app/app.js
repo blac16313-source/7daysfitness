@@ -850,6 +850,25 @@ function exportCSV(kind){
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download=kind+".csv";a.click();
 }
 document.addEventListener("click",async e=>{
+ const posAdd=e.target.closest("[data-pos-add]");
+ if(posAdd){
+  const product=S.data.inventoryItems.find(x=>x.id===posAdd.dataset.posAdd);
+  if(!product)return;
+  const line=S.posCart.find(x=>x.item_id===product.id),next=(line?.quantity||0)+1;
+  if(next>Number(product.stock_qty||0))return toast("Not enough stock for "+product.name);
+  if(line)line.quantity=next;else S.posCart.push({item_id:product.id,name:product.name,unit_price:Number(product.selling_price||0),quantity:1});
+  render();return;
+ }
+ const posQty=e.target.closest("[data-pos-qty]");
+ if(posQty){
+  const line=S.posCart.find(x=>x.item_id===posQty.dataset.itemId);if(!line)return;
+  const next=line.quantity+Number(posQty.dataset.posQty),product=S.data.inventoryItems.find(x=>x.id===line.item_id);
+  if(next>Number(product?.stock_qty||0))return toast("Not enough stock");
+  if(next<=0)S.posCart=S.posCart.filter(x=>x.item_id!==line.item_id);else line.quantity=next;
+  render();return;
+ }
+ const posRemove=e.target.closest("[data-pos-remove]");
+ if(posRemove){S.posCart=S.posCart.filter(x=>x.item_id!==posRemove.dataset.posRemove);render();return}
  const nav=e.target.closest("[data-nav]");if(nav){S.page=nav.dataset.nav;S.search="";render();window.scrollTo(0,0);return}
  const revoke=e.target.closest("[data-revoke-staff]");if(revoke){
   if(!confirm("Remove this person's Staff access? Their staff history will be retained, but their Staff permissions will be disabled."))return;
@@ -927,6 +946,20 @@ $("modalClose").onclick=closeModal;
 $("modal").addEventListener("click",e=>{if(e.target.id==="modal")closeModal()});
 document.addEventListener("change",e=>{if(e.target.id==="attMonth"){attMonth=e.target.value;render()}if(e.target.id==="repMonth"){repMonth=e.target.value;render()}});
 document.addEventListener("submit",async e=>{
+ if(e.target.id==="posCheckoutForm"){
+  e.preventDefault();
+  if(!S.posCart.length)return toast("Add a product first");
+  const values=Object.fromEntries(new FormData(e.target).entries()),btn=e.target.querySelector('[type=submit]');
+  btn.disabled=true;btn.textContent="Processing sale…";
+  try{
+   const {data,error}=await sb.rpc("record_pos_sale",{p_items:S.posCart.map(x=>({item_id:x.item_id,quantity:x.quantity})),p_payment_method:values.payment_method||"Cash",p_member_id:values.member_id||null,p_discount:Number(values.discount||0)});
+   if(error)throw error;
+   S.posCart=[];await loadAll(false);render();
+   showModal("Sale completed",`<div class="hero-card"><span class="pill">PAID</span><h2>${esc(data.invoice_no)}</h2><p>Subtotal ${money(data.subtotal)} · Discount ${money(data.discount)} · <b>Total ${money(data.total)}</b></p><p>Payment: ${esc(data.payment_method)}</p></div><div class="form-actions"><button class="btn primary" type="button" data-close-sale>Done</button></div>`);
+   toast("Sale completed · "+money(data.total));
+  }catch(err){alert("Sale not completed: "+err.message);btn.disabled=false;btn.textContent="Complete sale"}
+  return;
+ }
  if(e.target.id==="manualQrForm"){e.preventDefault();const code=new FormData(e.target).get("code");const m=findByCode(code);
   if(!m)return alert("No member found for code: "+code);
   try{await attendanceToggle(m.id,"QR");render()}catch(err){alert(err.message)}return}
