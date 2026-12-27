@@ -1572,9 +1572,6 @@ create policy freeze_requests_member_insert on public.member_freeze_requests for
 drop policy if exists freeze_requests_staff_read on public.member_freeze_requests;
 create policy freeze_requests_staff_read on public.member_freeze_requests for select to authenticated
  using(public.staff_permission('members'));
-drop policy if exists freeze_requests_staff_update on public.member_freeze_requests;
-create policy freeze_requests_staff_update on public.member_freeze_requests for update to authenticated
- using(public.staff_permission('members')) with check(public.staff_permission('members'));
 grant select,insert,update on public.member_freeze_requests to authenticated;
 
 create or replace function public.request_member_freeze(p_start date,p_end date,p_reason text default null)
