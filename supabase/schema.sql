@@ -1494,8 +1494,19 @@ begin
  left join lateral (
   select sum(x.total_fee) as total_fee,
          sum(x.due_amount) as due_amount,
-         (select coalesce(sum(p2.amount),0) from public.payments p2
-          where p2.member_id=m.id and coalesce(p2.payment_type,'')<>'Refund') as paid_amount
+         (select case when exists(
+           select 1 from public.payments p3 where p3.member_id=m.id and coalesce(p3.payment_type,'')<>'Refund'
+            and p3.period_start is not distinct from coalesce(m.start_date,m.join_date)
+            and p3.period_end is not distinct from m.expiry_date
+          ) then
+           (select coalesce(sum(p2.amount),0) from public.payments p2 where p2.member_id=m.id
+            and coalesce(p2.payment_type,'')<>'Refund'
+            and p2.period_start is not distinct from coalesce(m.start_date,m.join_date)
+            and p2.period_end is not distinct from m.expiry_date)
+          else
+           (select coalesce(sum(p2.amount),0) from public.payments p2 where p2.member_id=m.id
+            and coalesce(p2.payment_type,'')<>'Refund')
+          end) as paid_amount
   from (
    select distinct on (coalesce(p.period_start::text,''),coalesce(p.period_end::text,''))
           coalesce(p.total_fee,0) as total_fee,coalesce(p.due_amount,0) as due_amount
