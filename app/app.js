@@ -1211,8 +1211,9 @@ async function loadAll(show=true){
   if(hasPerm("tasks"))jobs.tasks=q("tasks");
   if(hasPerm("members")||hasPerm("payments")||hasPerm("reports"))jobs.events=q("membership_events");
   if(hasPerm("notifications"))jobs.notifications=q("notifications");
+  if(hasPerm("members")||hasPerm("plans"))jobs.plans=q("plans");
   if(hasPerm("plans")){
-   jobs.plans=q("plans");jobs.workoutPlans=q("workout_plans");jobs.dietPlans=q("diet_plans");
+   jobs.workoutPlans=q("workout_plans");jobs.dietPlans=q("diet_plans");
    jobs.bodyMeasurements=q("body_measurements","measured_on");jobs.progressPhotos=q("progress_photos","taken_on");
   }
   jobs.staffAttendance=q("staff_attendance","attendance_date");
