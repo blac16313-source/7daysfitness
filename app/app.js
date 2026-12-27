@@ -1192,7 +1192,7 @@ async function loadAll(show=true){
    people:sb.from("profiles").select("*").order("created_at",{ascending:false}),
    members:q("members"),payments:q("payments","paid_on"),attendance:q("attendance","checkin_date"),
    bookings:q("class_bookings","booking_date"),leads:q("leads"),tasks:q("tasks"),
-   events:q("membership_events"),notifications:q("notifications"),
+   events:q("membership_events"),notifications:q("notifications"),freezeRequests:q("member_freeze_requests"),
    staffAttendance:q("staff_attendance","attendance_date"),salaryPayments:q("salary_payments","paid_on"),
    expenses:q("expenses","expense_date"),inventoryItems:q("inventory_items"),
    posSales:q("pos_sales"),posSaleItems:sb.from("pos_sale_items").select("*"),
@@ -1201,6 +1201,7 @@ async function loadAll(show=true){
  }else if(S.role==="staff"){
   jobs.staff=sb.from("staff_self").select("*").maybeSingle();
   if(hasPerm("members"))jobs.members=q("members");
+  if(hasPerm("members"))jobs.freezeRequests=q("member_freeze_requests");
   if(hasPerm("payments")||hasPerm("attendance")||hasPerm("notifications")||hasPerm("reports")||hasPerm("plans"))
    jobs.memberSummary=sb.rpc("staff_visible_members");
   if(hasPerm("payments")||hasPerm("reports"))jobs.payments=q("payments","paid_on");
