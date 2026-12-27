@@ -131,10 +131,6 @@ Deno.serve(async (req) => {
     }
 
     const existingUserId = String(record.user_id ?? "");
-    if (existingUserId) {
-      const { data: linkedProfile } = await admin.from("profiles").select("role").eq("id", existingUserId).maybeSingle();
-      if (linkedProfile && linkedProfile.role !== kind) return json({ error: "This phone login is already assigned to a different gym role. Ask the owner to resolve the account first." }, 409);
-    }
     const email = loginEmail(phone);
     const username = loginUsername(phone);
     const { data: existingCredential, error: credentialError } = await admin.from("gym_pin_credentials")
@@ -142,6 +138,11 @@ Deno.serve(async (req) => {
     if (credentialError) throw credentialError;
     if (existingCredential?.user_id && existingUserId && existingCredential.user_id !== existingUserId)
       return json({ error: "This phone number is already linked to another gym login." }, 409);
+    const linkedUserId = existingUserId || existingCredential?.user_id || "";
+    if (linkedUserId) {
+      const { data: linkedProfile } = await admin.from("profiles").select("role").eq("id", linkedUserId).maybeSingle();
+      if (linkedProfile && linkedProfile.role !== kind) return json({ error: "This phone login is already assigned to a different gym role. Ask the owner to resolve the account first." }, 409);
+    }
 
     const [sameMembers, sameStaff] = await Promise.all([
       admin.from("members").select("id,user_id").eq("phone", phone),
@@ -156,7 +157,7 @@ Deno.serve(async (req) => {
     const { error: prelinkError } = await admin.from(table).update({ phone, username }).eq("id", record.id);
     if (prelinkError) throw prelinkError;
 
-    let userId = existingUserId || existingCredential?.user_id || "";
+    let userId = linkedUserId;
     if (!userId) {
       const { data: created, error } = await admin.auth.admin.createUser({
         email, password: randomPassword(), email_confirm: true,
