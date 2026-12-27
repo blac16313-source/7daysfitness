@@ -917,3 +917,68 @@ create policy measurements_staff_update on public.body_measurements for update t
 drop policy if exists salary_own_read on public.salary_payments;
 create policy salary_own_read on public.salary_payments for select to authenticated
  using(staff_id=public.my_staff_id() and public.staff_permission('can_view_salary'));
+
+
+-- 2026-12-27: public-view hardening.
+-- Public pages use invoker rights and narrowly scoped column grants + RLS.
+create or replace view public.public_trainers with (security_invoker=true) as
+ select id,name,specialty,bio,role,photo_url,website_sort
+ from public.staff where is_trainer and is_public and status='Active';
+create or replace view public.public_classes with (security_invoker=true) as
+ select c.id,c.name,c.description,c.weekday,c.starts_at,c.ends_at,c.capacity,
+        s.name as trainer_name,c.image_url
+ from public.classes c left join public.staff s on s.id=c.trainer_id
+ where c.is_public and c.is_active;
+create or replace view public.public_notices with (security_invoker=true) as
+ select id,title,body,created_at from public.notices where published and is_public;
+create or replace view public.public_plans with (security_invoker=true) as
+ select id,name,price,duration,description,features,plan_type,is_popular,sort_order
+ from public.plans where is_public and is_active;
+create or replace view public.public_settings with (security_invoker=true) as
+ select gym_name,phone,email,address,hours,whatsapp,instagram,show_management_menu,
+        hero_headline,hero_subtext,hero_image_url,trial_heading,trial_text,trial_button_text
+ from public.settings where id=1;
+create or replace view public.staff_directory with (security_invoker=true) as
+ select id,name,role,specialty,is_trainer,status from public.staff;
+create or replace view public.staff_self with (security_invoker=true) as
+ select id,name,phone,email,role,is_trainer,specialty,bio,is_public,status,photo_url,
+        date_of_birth,joining_date,address,emergency_name,emergency_phone,
+        case when public.staff_permission('can_view_salary') then salary else null end as salary,
+        salary_day,permissions,branch_id,username,website_sort,user_id,created_at
+ from public.staff where user_id=auth.uid();
+
+revoke all on public.public_trainers,public.public_classes,public.public_notices,
+ public.public_plans,public.public_settings,public.staff_directory,public.staff_self from anon,authenticated;
+grant select on public.public_trainers,public.public_classes,public.public_notices,
+ public.public_plans,public.public_settings to anon,authenticated;
+grant select on public.staff_directory,public.staff_self to authenticated;
+
+revoke all on public.staff from anon;
+grant select(id,name,specialty,bio,role,photo_url,website_sort,is_trainer,is_public,status)
+ on public.staff to anon;
+revoke all on public.classes,public.notices,public.plans,public.settings from anon;
+grant select(id,name,description,weekday,starts_at,ends_at,capacity,trainer_id,image_url,is_public,is_active)
+ on public.classes to anon;
+grant select(id,title,body,created_at,published,is_public)
+ on public.notices to anon;
+grant select(id,name,price,duration,description,features,plan_type,is_popular,sort_order,is_public,is_active)
+ on public.plans to anon;
+grant select(id,gym_name,phone,email,address,hours,whatsapp,instagram,show_management_menu,
+ hero_headline,hero_subtext,hero_image_url,trial_heading,trial_text,trial_button_text)
+ on public.settings to anon;
+
+drop policy if exists public_trainers_read on public.staff;
+create policy public_trainers_read on public.staff for select to anon,authenticated
+ using(is_trainer and is_public and status='Active');
+drop policy if exists public_classes_read on public.classes;
+create policy public_classes_read on public.classes for select to anon,authenticated
+ using(is_public and is_active);
+drop policy if exists public_notices_read on public.notices;
+create policy public_notices_read on public.notices for select to anon,authenticated
+ using(published and is_public);
+drop policy if exists public_plans_read on public.plans;
+create policy public_plans_read on public.plans for select to anon,authenticated
+ using(is_public and is_active);
+drop policy if exists public_settings_read on public.settings;
+create policy public_settings_read on public.settings for select to anon,authenticated
+ using(id=1);
