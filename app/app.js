@@ -1024,14 +1024,15 @@ async function loadAll(show=true){
  if(isStaff())Object.assign(jobs,{members:q("members"),payments:q("payments","paid_on"),attendance:q("attendance","checkin_date"),
   bookings:q("class_bookings","booking_date"),leads:q("leads"),tasks:q("tasks"),events:q("membership_events"),notifications:q("notifications")});
  if(isStaff())jobs.staffAttendance=q("staff_attendance","attendance_date");
- if(isOwner())jobs.salaryPayments=q("salary_payments","paid_on");
- if(isOwner()||S.role==="staff")jobs.staff=q("staff");
+ if(isOwner()||(S.role==="staff"&&hasPerm("can_view_salary")))jobs.salaryPayments=q("salary_payments","paid_on");
+ if(isOwner())jobs.staff=sb.rpc("owner_list_staff");
+ if(S.role==="staff")jobs.staff=sb.from("staff_self").select("*").maybeSingle();
  if(S.role==="member")Object.assign(jobs,{members:q("members"),payments:q("payments","paid_on"),
   attendance:q("attendance","checkin_date"),bookings:q("class_bookings","booking_date"),events:q("membership_events"),notifications:q("notifications")});
  const entries=Object.entries(jobs),results=await Promise.all(entries.map(([,p])=>p));
  const errors=[];
  entries.forEach(([k],i)=>{const r=results[i];if(r.error){errors.push(k+": "+r.error.message);return}
-  S.data[k]=k==="settings"?(r.data||{gym_name:"7DaysFitness"}):(r.data||[])});
+  S.data[k]=k==="settings"?(r.data||{gym_name:"7DaysFitness"}):k==="staff"&&S.role==="staff"?(r.data?[r.data]:[]):(r.data||[])});
  if(isOwner())S.data.directory=S.data.staff;
  if(isOwner())S.data.people=S.data.people||[];
  if(S.role==="staff"&&hasPerm("website")){const wt=await sb.rpc("list_website_trainers");if(!wt.error)S.data.websiteTrainers=wt.data||[]}
