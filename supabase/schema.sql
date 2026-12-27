@@ -1661,3 +1661,31 @@ begin
 end $$;
 revoke all on function public.staff_directory_for_app() from public,anon;
 grant execute on function public.staff_directory_for_app() to authenticated;
+
+
+create or replace function public.update_my_member_contact_and_measurement(
+ p_emergency_name text,p_emergency_phone text,p_photo_url text,
+ p_height_cm numeric default null,p_weight_kg numeric default null
+) returns void language plpgsql security definer set search_path=public as $$
+declare mid uuid:=public.my_member_id();
+begin
+ if public.current_app_role()<>'member' or mid is null then
+  raise exception 'Only a linked member can edit their own emergency contact, photo and initial measurements.';
+ end if;
+ update public.members set emergency_name=nullif(trim(p_emergency_name),''),
+  emergency_phone=nullif(trim(p_emergency_phone),''),
+  photo_url=coalesce(nullif(p_photo_url,''),photo_url)
+ where id=mid;
+ if p_height_cm is not null or p_weight_kg is not null then
+  if (p_height_cm is not null and p_height_cm<=0) or (p_weight_kg is not null and p_weight_kg<=0) then
+   raise exception 'Height and weight must be positive numbers.';
+  end if;
+  if exists(select 1 from public.body_measurements where member_id=mid) then
+   raise exception 'An initial measurement already exists. Ask your trainer to update progress measurements.';
+  end if;
+  insert into public.body_measurements(member_id,measured_on,height_cm,weight_kg,notes)
+   values(mid,(now() at time zone 'Asia/Kolkata')::date,p_height_cm,p_weight_kg,'Member-provided initial baseline');
+ end if;
+end $$;
+revoke all on function public.update_my_member_contact_and_measurement(text,text,text,numeric,numeric) from public,anon;
+grant execute on function public.update_my_member_contact_and_measurement(text,text,text,numeric,numeric) to authenticated;
