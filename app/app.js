@@ -560,15 +560,112 @@ function pageSettings(){
   <label class="check wide"><input type="checkbox" name="show_management_menu" ${g.show_management_menu===false?"":"checked"}> <span><b>Show Gym Management option in public menu</b><br><small class="muted">Turn off to hide the management entry. Turn on when staff or members need to sign in from the website.</small></span></label>
   <div class="form-actions"><button class="btn primary" type="submit">${g.show_management_menu===false?"Menu is hidden — save":"Menu is visible — save"}</button></div>
  </form></div>
- <div class="card"><h2 style="font-size:16px">Accounts & roles</h2><p class="muted">
-  <b>Owner login:</b> create your Auth user once, run schema, then make owner in SQL Editor:<br><code>update public.profiles set role='owner' where lower(email)=lower('owner@example.com');</code><br>
-  <b>Staff/member logins:</b> use <b>Create login</b> in Trainer & Staff / Members. Username like <b>z@7daysfitness</b> + password you decide. This needs the secure <code>create-gym-user</code> Edge Function deployed once (README) — service-role key stays server-side, never in this app.<br>
-  Staff see only tasks you permit; staff can edit members only with Members permission and can never edit other staff, salaries or settings. Members are view-only for their own plan, dues, attendance and bookings.</p></div>
- <div class="card"><h2 style="font-size:16px">Later phase roadmap (coming later)</h2><p class="muted">
-  Diet/workout plans · body measurements · before/after photos · WhatsApp automation (provider needed) ·
-  biometric attendance · multiple branches. Database hooks are ready; these are <b>not active yet</b> — QR attendance,
-  WhatsApp/SMS reminder links and single-gym management are the current working system.</p></div>`;
+ <div class="card"><h2 style="font-size:16px">Login & access model</h2><p class="muted">
+  <b>Owner:</b> Google sign-in using the approved owner account.<br>
+  <b>Staff:</b> owner issues a random 4-digit PIN and selects permissions. New staff start with no permissions until enabled.<br>
+  <b>Members:</b> front desk creates the member record first, then issues a one-time PIN from the Members directory.<br>
+  PINs are never stored in plaintext. Five incorrect attempts trigger a temporary lock. Staff can issue member PINs only with Members permission; only the owner can issue staff PINs.
+ </p></div>
+ <div class="card"><div class="card-head"><div><h2>GGMS / legacy member migration</h2><p>Import a CSV export. Name and mobile number are required; plan and trainer are matched by name where possible. Existing mobile numbers are skipped.</p></div></div>
+  <form id="ggmsImportForm" class="form-grid">
+   <label class="field wide"><span>Choose GGMS CSV file</span><input id="ggmsCsvFile" name="csv_file" type="file" accept=".csv,text/csv" required></label>
+   <p class="muted wide">Recognised columns include Name, Phone/Mobile, Email, Plan/Package, Joining Date, Start Date, Expiry/Valid Till, Status, Gender, DOB, Age, Address, Trainer, Total Fee, Paid Amount, Due Amount and Payment Method.</p>
+   <p id="ggmsImportStatus" class="muted wide">No file selected. Export members as CSV from your old gym software, then import it here.</p>
+   <div class="form-actions"><button class="btn primary" type="submit">Validate & Import Members</button></div>
+  </form>
+ </div>`;
 }
+
+function parseCsvRows(text){
+ const rows=[];let row=[],field="",quoted=false;
+ for(let i=0;i<text.length;i++){
+  const ch=text[i],next=text[i+1];
+  if(quoted){if(ch==='"'&&next==='"'){field+='"';i++}else if(ch==='"')quoted=false;else field+=ch}
+  else if(ch==='"')quoted=true;
+  else if(ch===","){row.push(field);field=""}
+  else if(ch==="\n"){row.push(field);rows.push(row);row=[];field=""}
+  else if(ch!=="\r")field+=ch;
+ }
+ if(field.length||row.length){row.push(field);rows.push(row)}
+ return rows.filter(r=>r.some(v=>String(v).trim()!==""));
+}
+function csvKey(v){return String(v||"").toLowerCase().replace(/[^a-z0-9]/g,"")}
+function csvGet(row,headers,names){
+ const keys=names.map(csvKey);
+ for(let i=0;i<headers.length;i++)if(keys.includes(csvKey(headers[i]))&&row[i]!==undefined)return String(row[i]).trim();
+ return "";
+}
+function csvDate(v){
+ const s=String(v||"").trim();if(!s)return null;
+ if(/^\d{4}-\d{2}-\d{2}$/.test(s))return s;
+ let m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);
+ if(m)return m[3]+"-"+m[2].padStart(2,"0")+"-"+m[1].padStart(2,"0");
+ return null;
+}
+function prepareGgmsImport(text){
+ const parsed=parseCsvRows(String(text||"").replace(/^\uFEFF/,""));
+ if(parsed.length<2)throw new Error("CSV must contain a header row and at least one member row.");
+ const headers=parsed[0],rows=[],invalid=[],duplicates=[];
+ const existing=new Set(S.data.members.map(m=>String(m.phone||"").replace(/\D/g,"").replace(/^91(?=\d{10}$)/,"").replace(/^0(?=\d{10}$)/,"")));
+ for(let i=1;i<parsed.length;i++){
+  const r=parsed[i],name=csvGet(r,headers,["name","member name","full name","customer name"]);
+  const rawPhone=csvGet(r,headers,["phone","mobile","mobile number","contact","contact number","phone number"]);
+  const phone=rawPhone.replace(/\D/g,"").replace(/^91(?=\d{10}$)/,"").replace(/^0(?=\d{10}$)/,"");
+  if(!name||!/^\d{10}$/.test(phone)){invalid.push(i+1);continue}
+  if(existing.has(phone)){duplicates.push(i+1);continue}
+  existing.add(phone);
+  const planLabel=csvGet(r,headers,["plan","package","membership","membership plan","package name"]);
+  const plan=S.data.plans.find(p=>String(p.name||"").trim().toLowerCase()===planLabel.toLowerCase());
+  const trainerLabel=csvGet(r,headers,["trainer","trainer name","coach"]);
+  const trainer=S.data.staff.find(p=>String(p.name||"").trim().toLowerCase()===trainerLabel.toLowerCase());
+  const joinDate=csvDate(csvGet(r,headers,["join date","joining date","date joined"]))||today();
+  const startDate=csvDate(csvGet(r,headers,["start date","membership start"]))||joinDate;
+  const expiryDate=csvDate(csvGet(r,headers,["expiry date","expiry","valid till","valid until","end date"]))||(plan?addDays(startDate,Number(plan.duration||30)):null);
+  const statusRaw=csvGet(r,headers,["status","membership status"]).toLowerCase();
+  const status=statusRaw.includes("freeze")?"Frozen":statusRaw.includes("inactive")?"Inactive":statusRaw.includes("expire")?"Expired":"Active";
+  const totalRaw=csvGet(r,headers,["total fee","total amount","fee","membership fee","package amount"]);
+  const paidRaw=csvGet(r,headers,["paid amount","paid","amount paid","received"]);
+  const dueRaw=csvGet(r,headers,["due amount","due","balance","pending"]);
+  const totalFee=totalRaw?Math.max(0,Number(totalRaw.replace(/[₹,\s]/g,""))||0):0;
+  const paidAmount=paidRaw?Math.max(0,Number(paidRaw.replace(/[₹,\s]/g,""))||0):0;
+  const dueAmount=dueRaw?Math.max(0,Number(dueRaw.replace(/[₹,\s]/g,""))||0):Math.max(0,totalFee-paidAmount);
+  const paymentMethod=csvGet(r,headers,["payment method","payment mode","mode"]).toLowerCase();
+  const method=paymentMethod.includes("upi")?"UPI":paymentMethod.includes("card")?"Card":paymentMethod.includes("bank")?"Bank transfer":paymentMethod.includes("online")?"Online":"Cash";
+  const code="7DF-"+joinDate.slice(0,4)+"-"+Math.random().toString(36).slice(2,8).toUpperCase();
+  rows.push({
+   member:{name,phone,email:csvGet(r,headers,["email","email address"])||null,plan:plan?.name||planLabel||null,plan_id:plan?.id||null,
+    join_date:joinDate,start_date:startDate,expiry_date:expiryDate,status,member_code:code,
+    qr_token:Math.random().toString(36).slice(2)+Date.now().toString(36),
+    gender:csvGet(r,headers,["gender"])||null,date_of_birth:csvDate(csvGet(r,headers,["dob","date of birth","birth date"])),
+    age:Number(csvGet(r,headers,["age"]))||null,address:csvGet(r,headers,["address","location"])||null,
+    goal:csvGet(r,headers,["goal","fitness goal"])||null,trainer_id:trainer?.id||null},
+   payment:totalFee>0||paidAmount>0||dueAmount>0?{total_fee:totalFee,amount:paidAmount,due_amount:dueAmount,method,payment_status:dueAmount>0?(paidAmount>0?"Partial":"Pending"):"Full"}:null
+  });
+ }
+ return {rows,invalid,duplicates,total:parsed.length-1};
+}
+async function importGgmsFile(file){
+ const text=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||""));reader.onerror=reject;reader.readAsText(file)});
+ const parsed=prepareGgmsImport(text);
+ if(!parsed.rows.length)throw new Error("No valid new members found. Check the Name and Phone columns.");
+ const summary="Ready to import "+parsed.rows.length+" members. Skipped "+parsed.duplicates.length+" duplicate phone numbers and "+parsed.invalid.length+" invalid rows. Continue?";
+ if(!confirm(summary))return {cancelled:true};
+ const memberRows=parsed.rows.map(x=>x.member);
+ const {data:inserted,error}=await sb.from("members").insert(memberRows).select("*");
+ if(error)throw error;
+ S.data.members.push(...(inserted||[]));
+ const payments=[];
+ for(const m of inserted||[]){
+  const source=parsed.rows.find(x=>x.member.phone===m.phone);
+  if(source?.payment)payments.push({...source.payment,member_id:m.id,payment_type:"Membership fee",paid_on:today(),
+   recorded_by:S.user?.id||null,receipt_no:"7DF-IMP-"+Date.now().toString(36).toUpperCase()+"-"+Math.random().toString(36).slice(2,5).toUpperCase()});
+ }
+ let paymentError=null;
+ if(payments.length){const result=await sb.from("payments").insert(payments).select("*");if(result.error)paymentError=result.error;else S.data.payments.push(...(result.data||[]))}
+ await loadAll(false);
+ return {imported:(inserted||[]).length,duplicates:parsed.duplicates.length,invalid:parsed.invalid.length,payments:payments.length,paymentError};
+}
+
 function pagePeople(){
  const people=[...S.data.people].sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||"")));
  const pending=people.filter(p=>!p.profile_completed).length;
@@ -982,6 +1079,7 @@ document.addEventListener("submit",async e=>{
   }catch(err){alert("Sale not completed: "+err.message);btn.disabled=false;btn.textContent="Complete sale"}
   return;
  }
+ if(e.target.id==="ggmsImportForm"){e.preventDefault();const status=$("ggmsImportStatus"),file=e.target.elements.csv_file.files?.[0];if(!file)return;status.textContent="Validating CSV and checking existing mobile numbers…";const btn=e.target.querySelector('[type="submit"]');btn.disabled=true;try{const result=await importGgmsFile(file);if(result.cancelled){status.textContent="Import cancelled.";return}status.textContent="Imported "+result.imported+" members · skipped "+result.duplicates+" duplicates · "+result.invalid+" invalid rows · "+result.payments+" payment records."+(result.paymentError?" Payment import error: "+result.paymentError.message:"");render();toast("GGMS import completed ✓")}catch(err){status.textContent="Import failed: "+err.message;alert(err.message)}finally{btn.disabled=false}return}
  if(e.target.id==="manualQrForm"){e.preventDefault();const code=new FormData(e.target).get("code");const m=findByCode(code);
   if(!m)return alert("No member found for code: "+code);
   try{await attendanceToggle(m.id,"QR");render()}catch(err){alert(err.message)}return}
