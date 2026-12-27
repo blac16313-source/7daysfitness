@@ -108,7 +108,7 @@ function pageOverview(){
   return head("Namaste, "+esc(m.name.split(" ")[0])+" 👋","Your membership and training at a glance.")+
   `<div class="hero-card"><span class="pill">${esc(planName(m))}</span><h2>${m.status==="Frozen"?"Membership on hold":dl===null?"Membership active":dl<0?"Membership expired":dl+" days remaining"}</h2>
    <p>Member ID <b>${esc(memberCode(m))}</b> · ${fmtD(m.start_date||m.join_date)} – <b>${fmtD(m.expiry_date)}</b></p>
-   <div class="row"><button class="btn primary" data-nav="attendance">Show entry QR</button><button class="btn" data-nav="classes">My training</button><button class="btn" data-nav="payments">Payment history</button></div></div>
+   <div class="row"><button class="btn primary" data-nav="training">My training</button><button class="btn" data-nav="payments">Payment history</button></div><div class="qr-box" style="max-width:220px;margin-top:18px">${qrSVG(m,170)}<small>${esc(memberCode(m))} · Entry QR</small></div></div>
    <div class="stats">${stat("Visits this month",att.filter(a=>a.checkin_date.slice(0,7)===t.slice(0,7)).length,"Your attendance","lime")}
    ${stat("Days remaining",dl===null?"—":Math.max(0,dl),"Membership validity")}
    ${stat("Pending dues",money(pendingOf(m)),pendingOf(m)?"Please contact front desk":"No outstanding dues","orange")}</div>
