@@ -1342,3 +1342,54 @@ create policy payments_staff_update on public.payments for update to authenticat
        (public.staff_permission('payments') and recorded_by=auth.uid()))
  with check(public.staff_permission('reports') or
        (public.staff_permission('payments') and recorded_by=auth.uid()));
+
+
+-- Trainer assignment checks run as a narrow definer helper so trainer RLS does
+-- not need broad SELECT access to the private members table.
+create or replace function public.is_my_assigned_member(p_member_id uuid) returns boolean
+language sql stable security definer set search_path=public as $$
+ select exists(select 1 from public.members m where m.id=p_member_id and m.trainer_id=public.my_staff_id())
+$$;
+revoke all on function public.is_my_assigned_member(uuid) from public,anon;
+grant execute on function public.is_my_assigned_member(uuid) to authenticated;
+
+drop policy if exists workout_staff_read on public.workout_plans;
+drop policy if exists workout_staff_insert on public.workout_plans;
+drop policy if exists workout_staff_update on public.workout_plans;
+create policy workout_staff_read on public.workout_plans for select to authenticated
+ using(public.staff_permission('plans') and public.is_my_assigned_member(member_id));
+create policy workout_staff_insert on public.workout_plans for insert to authenticated
+ with check(public.staff_permission('plans') and trainer_id=public.my_staff_id() and public.is_my_assigned_member(member_id));
+create policy workout_staff_update on public.workout_plans for update to authenticated
+ using(public.staff_permission('plans') and trainer_id=public.my_staff_id() and public.is_my_assigned_member(member_id))
+ with check(public.staff_permission('plans') and trainer_id=public.my_staff_id() and public.is_my_assigned_member(member_id));
+
+drop policy if exists diet_staff_read on public.diet_plans;
+drop policy if exists diet_staff_insert on public.diet_plans;
+drop policy if exists diet_staff_update on public.diet_plans;
+create policy diet_staff_read on public.diet_plans for select to authenticated
+ using(public.staff_permission('plans') and public.is_my_assigned_member(member_id));
+create policy diet_staff_insert on public.diet_plans for insert to authenticated
+ with check(public.staff_permission('plans') and trainer_id=public.my_staff_id() and public.is_my_assigned_member(member_id));
+create policy diet_staff_update on public.diet_plans for update to authenticated
+ using(public.staff_permission('plans') and trainer_id=public.my_staff_id() and public.is_my_assigned_member(member_id))
+ with check(public.staff_permission('plans') and trainer_id=public.my_staff_id() and public.is_my_assigned_member(member_id));
+
+drop policy if exists measurements_staff_read on public.body_measurements;
+drop policy if exists measurements_staff_insert on public.body_measurements;
+drop policy if exists measurements_staff_update on public.body_measurements;
+create policy measurements_staff_read on public.body_measurements for select to authenticated
+ using(public.staff_permission('plans') and public.is_my_assigned_member(member_id));
+create policy measurements_staff_insert on public.body_measurements for insert to authenticated
+ with check(public.staff_permission('plans') and public.is_my_assigned_member(member_id));
+create policy measurements_staff_update on public.body_measurements for update to authenticated
+ using(public.staff_permission('plans') and public.is_my_assigned_member(member_id))
+ with check(public.staff_permission('plans') and public.is_my_assigned_member(member_id));
+
+drop policy if exists photos_member_own on public.progress_photos;
+drop policy if exists photos_trainer_write on public.progress_photos;
+create policy photos_member_own on public.progress_photos for select to authenticated
+ using(member_id=public.my_member_id() or (public.staff_permission('plans') and public.is_my_assigned_member(member_id)));
+create policy photos_trainer_write on public.progress_photos for all to authenticated
+ using(public.staff_permission('plans') and public.is_my_assigned_member(member_id))
+ with check(public.staff_permission('plans') and public.is_my_assigned_member(member_id));
