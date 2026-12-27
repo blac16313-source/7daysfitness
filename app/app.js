@@ -110,7 +110,7 @@ function pageOverview(){
  if(S.role==="gate")return head("Welcome to 7 Days Fitness","Shared management access is active.")+`<div class="hero-card"><span class="pill">ENTRY ACCESS</span><h2>Management portal</h2><p>Sign in with your individual account to open your authorised workspace.</p></div>`;
  const d=S.data,t=today();
  if(S.role==="member"){const m=myMember();
-  if(!m)return head("My gym","Your member record is not linked yet.")+`<div class="card">${empty("Ask the front desk to link your member record. Your membership, attendance and training will appear here.")}</div>`;
+  if(!m)return head("My gym","Your member record is not linked to this phone number yet.")+`<div class="card">${empty("Ask the front desk to link your registered phone number to your member record. Your membership, attendance and training will appear here.")}</div>`;
   const dl=daysLeft(m.expiry_date),att=d.attendance.filter(a=>a.member_id===m.id);
   return head("Namaste, "+esc(m.name.split(" ")[0])+" 👋","Your membership and training at a glance.")+
   `<div class="hero-card"><span class="pill">${esc(planName(m))}</span><h2>${m.status==="Frozen"?"Membership on hold":dl===null?"Membership active":dl<0?"Membership expired":dl+" days remaining"}</h2>
@@ -448,12 +448,12 @@ function pageProfileSetup(){
  </form></div>`;
 }
 function pageProfile(){
- const m=myMember();if(!m)return head("My Profile","")+`<div class="card">${empty("No member record linked to this login yet. Ask the gym to add your email to your member record.")}</div>`;
+ const m=myMember();if(!m)return head("My Profile","")+`<div class="card">${empty("No member record linked to this phone number yet. Ask the front desk to link your number to your member record.")}</div>`;
  return head("My Profile","Your details. Plan, expiry and Member ID are managed by the gym.")+
  `<div class="hero-card"><div class="row" style="align-items:center">${memberAvatar(m,64)}<div><span class="pill">${esc(planName(m))}</span><h2>${esc(m.name)}</h2>
  <p>${esc(memberCode(m))} · ${fmtD(m.start_date||m.join_date)} → ${fmtD(m.expiry_date)} · Trainer ${esc(staffName(m.trainer_id))} · Last visit ${fmtD(lastVisit(m.id))}</p></div></div></div>
  <div class="card"><div class="card-head"><div><h2>My details (view only)</h2><p>Only owner / authorised staff can change member details. Tell front desk if anything is wrong.</p></div></div>
- <div class="list">${item("Mobile",esc(m.phone))}${item("Login username",esc(recordUsername(m)||S.user?.email||"—"))}
+ <div class="list">${item("Mobile",esc(m.phone))}${item("Login phone",esc(m.phone||"—"))}
  ${item("Age / Gender",esc((ageOf(m)??"—")+" · "+(m.gender||"—")))}${item("Address",esc(m.address||"—"))}
  ${item("Emergency contact",esc((m.emergency_name||"—")+" "+(m.emergency_phone||"")))}
  ${item("Goal",esc(m.goal||"—"))}${item("Pending fees",money(pendingOf(m)))}</div></div><div class="card"><div class="card-head"><div><h2>My attendance history</h2><p>Recent gym visits</p></div></div><div class="list">${S.data.attendance.filter(a=>a.member_id===m.id).sort((a,b)=>b.checkin_date.localeCompare(a.checkin_date)).slice(0,15).map(a=>item(fmtD(a.checkin_date),esc(a.source||"Gym entry")+(a.checked_out_at?" · Checked out":" · Checked in"))).join("")||empty("Your visits will appear here after your first check-in.")}</div></div>`;
@@ -670,10 +670,10 @@ function pagePeople(){
  const people=[...S.data.people].sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||"")));
  const pending=people.filter(p=>!p.profile_completed).length;
  const staff=people.filter(p=>p.role==="staff").length;
- return head("People & Access","Everyone who has signed in with Google. Appoint completed profiles as Staff.",
+ return head("People & Access","All provisioned owner, staff and member accounts. Manage who receives Staff access.",
   `<div class="row">${searchBox("Search name or Gmail…")}</div>`)+
  `<div class="stats">${stat("Registered people",people.length,"Google accounts","lime")}${stat("Profiles to complete",pending,"Waiting for details","orange")}${stat("Appointed staff",staff,"Team accounts")}</div>
- <div class="card"><div class="card-head"><div><h2>Registered people</h2><p>New Google sign-ins appear here after registration. Only an Owner can appoint Staff.</p></div></div>
+ <div class="card"><div class="card-head"><div><h2>Registered people</h2><p>Owner Google accounts and issued staff/member PIN accounts appear here. Only an Owner can appoint Staff.</p></div></div>
  <div class="list">${people.filter(p=>match(p.full_name,p.email,p.phone,p.role)).map(p=>{
   const photo=p.photo_url?`<img class="member-photo" style="width:48px;height:48px" src="${esc(p.photo_url)}" alt="">`:`<span class="member-photo fallback" style="width:48px;height:48px">${esc((p.full_name||p.email||"?")[0])}</span>`;
   const state=!p.profile_completed?"Profile incomplete":p.role==="owner"?"Owner":p.role==="staff"?"Staff":"Member";
