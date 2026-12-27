@@ -202,7 +202,7 @@ begin
       photo_url=coalesce(p.photo_url,photo_url),status='Active' where id=sid;
   else
     insert into public.staff(name,phone,email,user_id,role,photo_url,date_of_birth,address,status,permissions)
-      values(p.full_name,p.phone,p.email,p_user_id,'Staff',p.photo_url,p.date_of_birth,p.address,'Active','{"members":true}'::jsonb);
+      values(p.full_name,p.phone,p.email,p_user_id,'Staff',p.photo_url,p.date_of_birth,p.address,'Active','{}'::jsonb);
   end if;
 end $;
 revoke all on function public.owner_appoint_staff(uuid) from public,anon;
