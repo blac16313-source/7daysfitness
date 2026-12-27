@@ -869,6 +869,16 @@ drop policy if exists staff_members_read on public.members;
 create policy staff_members_read on public.members for select to authenticated
   using(public.staff_can_any(array['members','payments','attendance','notifications','reports','plans']));
 
+drop policy if exists workout_staff_read on public.workout_plans;
+drop policy if exists workout_staff_insert on public.workout_plans;
+drop policy if exists workout_staff_update on public.workout_plans;
+drop policy if exists diet_staff_read on public.diet_plans;
+drop policy if exists diet_staff_insert on public.diet_plans;
+drop policy if exists diet_staff_update on public.diet_plans;
+drop policy if exists measurements_staff_read on public.body_measurements;
+drop policy if exists measurements_staff_insert on public.body_measurements;
+drop policy if exists measurements_staff_update on public.body_measurements;
+
 -- Members see their own plans; trainers with plan permission can read/write only
 -- for members assigned to their trainer profile. Owner policies remain unrestricted.
 drop policy if exists workout_member_own on public.workout_plans;
