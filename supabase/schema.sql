@@ -1689,3 +1689,18 @@ begin
 end $$;
 revoke all on function public.update_my_member_contact_and_measurement(text,text,text,numeric,numeric) from public,anon;
 grant execute on function public.update_my_member_contact_and_measurement(text,text,text,numeric,numeric) to authenticated;
+
+
+create or replace function public.update_my_staff_profile(
+ p_photo_url text,p_emergency_name text,p_emergency_phone text,p_address text
+) returns void language plpgsql security definer set search_path=public as $$
+begin
+ if public.current_app_role()<>'staff' then raise exception 'Only a staff member can edit their own profile details.'; end if;
+ update public.staff set photo_url=coalesce(nullif(p_photo_url,''),photo_url),
+  emergency_name=nullif(trim(p_emergency_name),''),emergency_phone=nullif(trim(p_emergency_phone),''),
+  address=nullif(trim(p_address),'')
+ where user_id=auth.uid() and status='Active';
+ if not found then raise exception 'No active staff record is linked to this login.'; end if;
+end $$;
+revoke all on function public.update_my_staff_profile(text,text,text,text) from public,anon;
+grant execute on function public.update_my_staff_profile(text,text,text,text) to authenticated;
