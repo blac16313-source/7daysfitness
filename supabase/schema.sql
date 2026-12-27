@@ -1463,3 +1463,50 @@ exception when unique_violation then
 end $$;
 revoke all on function public.attendance_toggle(uuid,text,date,boolean) from public,anon;
 grant execute on function public.attendance_toggle(uuid,text,date,boolean) to authenticated;
+
+
+-- Refresh safe member summary with per-cycle balance totals for fee collection.
+drop function if exists public.staff_visible_members();
+create function public.staff_visible_members()
+returns table(
+ id uuid,name text,phone text,email text,plan text,plan_id uuid,trainer_id uuid,goal text,
+ join_date date,start_date date,expiry_date date,status text,member_code text,qr_token text,
+ photo_url text,age integer,gender text,freeze_start date,freeze_end date,frozen_days integer,
+ created_at timestamptz,total_fee numeric,paid_amount numeric,due_amount numeric
+) language plpgsql stable security definer set search_path=public as $$
+begin
+ if not public.staff_can_any(array['payments','attendance','notifications','reports','plans']) then
+  raise exception 'Member operational access permission required';
+ end if;
+ return query
+ select m.id,m.name,m.phone,m.email,m.plan,m.plan_id,m.trainer_id,
+        case when public.staff_permission('plans') then m.goal else null end,
+        m.join_date,m.start_date,m.expiry_date,m.status,m.member_code,
+        case when public.staff_permission('attendance') then m.qr_token else null end,
+        case when public.staff_permission('plans') then m.photo_url else null end,
+        case when public.staff_permission('plans') then m.age else null end,
+        case when public.staff_permission('plans') then m.gender else null end,
+        m.freeze_start,m.freeze_end,m.frozen_days,m.created_at,
+        case when public.staff_can_any(array['payments','reports']) then bal.total_fee else null end,
+        case when public.staff_can_any(array['payments','reports']) then bal.paid_amount else null end,
+        case when public.staff_can_any(array['payments','reports']) then bal.due_amount else null end
+ from public.members m
+ left join lateral (
+  select sum(x.total_fee) as total_fee,
+         sum(x.due_amount) as due_amount,
+         (select coalesce(sum(p2.amount),0) from public.payments p2
+          where p2.member_id=m.id and coalesce(p2.payment_type,'')<>'Refund') as paid_amount
+  from (
+   select distinct on (coalesce(p.period_start::text,''),coalesce(p.period_end::text,''))
+          coalesce(p.total_fee,0) as total_fee,coalesce(p.due_amount,0) as due_amount
+   from public.payments p
+   where p.member_id=m.id and coalesce(p.payment_type,'')<>'Refund'
+   order by coalesce(p.period_start::text,''),coalesce(p.period_end::text,''),p.paid_on desc,p.created_at desc
+  ) x
+ ) bal on true
+ where public.staff_can_any(array['payments','attendance','notifications','reports'])
+    or (public.staff_permission('plans') and m.trainer_id=public.my_staff_id())
+ order by m.created_at desc;
+end $$;
+revoke all on function public.staff_visible_members() from public,anon;
+grant execute on function public.staff_visible_members() to authenticated;
