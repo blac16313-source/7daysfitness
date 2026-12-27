@@ -917,11 +917,29 @@ function cleanValues(type,form){
   if(!editing)out.receipt_no="7DF-SAL-"+Date.now().toString(36).toUpperCase()}
  if(type==="expense"){if(!out.expense_date)out.expense_date=today()}
  if(type==="inventory"){out.stock_qty=Math.max(0,Number(out.stock_qty||0));out.low_stock_at=Math.max(0,Number(out.low_stock_at??5))}
- if(type==="payment"){if(!out.paid_on)out.paid_on=today();
-  if(out.total_fee===null||out.total_fee===undefined)out.total_fee=out.amount;
-  out.due_amount=out.payment_type==="Refund"?0:Math.max(0,Number(out.total_fee||0)-Number(out.amount||0));
-  out.payment_status=out.payment_type==="Refund"?"Full":Number(out.amount||0)<=0?"Pending":out.due_amount>0?"Partial":"Full";
-  if(!editing)out.receipt_no="7DF-R-"+Date.now().toString(36).toUpperCase()}
+ if(type==="payment"){
+  if(!out.paid_on)out.paid_on=today();
+  const member=S.data.members.find(m=>m.id===out.member_id);
+  if(!out.period_start)out.period_start=member?.start_date||member?.join_date||null;
+  if(!out.period_end)out.period_end=member?.expiry_date||null;
+  if(out.payment_type==="Refund"){out.due_amount=0;out.payment_status="Full"}
+  else if(out.payment_type==="Membership fee"){
+   const previous=S.data.payments.filter(p=>p.member_id===out.member_id&&p.payment_type==="Membership fee"
+    &&p.period_start===(out.period_start||null)&&p.period_end===(out.period_end||null)
+    &&(!editing||editing.type!=="payment"||p.id!==editing.id));
+   if(out.total_fee===null||out.total_fee===undefined||out.total_fee==="")
+    out.total_fee=Number(previous[0]?.total_fee||S.data.plans.find(p=>p.id===member?.plan_id)?.price||out.amount||0);
+   const previousPaid=S.role==="staff"&&member?.paid_amount!==null&&member?.paid_amount!==undefined
+    ?Math.max(0,Number(member.paid_amount)-Number(editing?.type==="payment"?S.data.payments.find(p=>p.id===editing.id)?.amount||0:0))
+    :previous.reduce((sum,p)=>sum+Number(p.amount||0),0);
+   out.due_amount=Math.max(0,Number(out.total_fee||0)-previousPaid-Number(out.amount||0));
+   out.payment_status=Number(out.amount||0)<=0?"Pending":out.due_amount>0?"Partial":"Full";
+  }else{
+   if(out.total_fee===null||out.total_fee===undefined)out.total_fee=out.amount;
+   out.due_amount=0;out.payment_status="Full";
+  }
+  if(!editing)out.receipt_no="7DF-R-"+Date.now().toString(36).toUpperCase();
+ }
  return out;
 }
 const COLLECTION={member:"members",staff:"staff",plan:"plans",payment:"payments",class:"classes",lead:"leads",notice:"notices",task:"tasks",salary:"salaryPayments",expense:"expenses",inventory:"inventoryItems",event:"events",notification:"notifications",workout:"workoutPlans",diet:"dietPlans",measurement:"bodyMeasurements"};
