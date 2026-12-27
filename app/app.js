@@ -43,8 +43,25 @@ const isActiveMember=m=>m.status==="Active"&&!isExpired(m);
 const lastVisit=id=>S.data.attendance.filter(a=>a.member_id===id).sort((a,b)=>b.checkin_date.localeCompare(a.checkin_date))[0]?.checkin_date||null;
 const payNet=p=>(p.payment_type==="Refund"?-1:1)*Number(p.amount||0);
 const collection=list=>list.reduce((sum,p)=>sum+payNet(p),0);
-const pendingOf=m=>S.data.payments.filter(p=>p.member_id===m.id&&p.payment_type!=="Refund").reduce((sum,p)=>sum+Number(p.due_amount||0),0);
-const totalPending=()=>S.data.payments.filter(p=>p.payment_type!=="Refund").reduce((sum,p)=>sum+Number(p.due_amount||0),0);
+function latestDuePayments(list){
+ const byPeriod=new Map();
+ for(const p of list||[]){
+  if(p.payment_type==="Refund")continue;
+  const key=String(p.member_id||"")+"|"+String(p.period_start||"")+"|"+String(p.period_end||"");
+  const stamp=String(p.created_at||p.paid_on||"");
+  const prior=byPeriod.get(key);
+  if(!prior||stamp>=prior.stamp)byPeriod.set(key,{row:p,stamp});
+ }
+ return [...byPeriod.values()].map(x=>x.row);
+}
+const pendingOf=m=>{
+ if(S.role==="staff"&&m.due_amount!==undefined&&m.due_amount!==null)return Number(m.due_amount||0);
+ return latestDuePayments(S.data.payments.filter(p=>p.member_id===m.id)).reduce((sum,p)=>sum+Number(p.due_amount||0),0);
+};
+const totalPending=()=>{
+ if(S.role==="staff"&&(hasPerm("payments")||hasPerm("reports")))return S.data.members.reduce((sum,m)=>sum+Number(m.due_amount||0),0);
+ return latestDuePayments(S.data.payments).reduce((sum,p)=>sum+Number(p.due_amount||0),0);
+};
 const phoneDigits=v=>String(v||"").replace(/\D/g,"").replace(/^0/,"");
 const waLink=(phone,msg)=>"https://wa.me/"+(phoneDigits(phone).length===10?"91"+phoneDigits(phone):phoneDigits(phone))+"?text="+encodeURIComponent(msg);
 const smsLink=(phone,msg)=>"sms:"+(phoneDigits(phone).length===10?"+91"+phoneDigits(phone):phoneDigits(phone))+"?&body="+encodeURIComponent(msg);
@@ -143,7 +160,7 @@ function pageOverview(){
  }
  const active=d.members.filter(isActiveMember),expired=d.members.filter(isExpired),todayAtt=d.attendance.filter(a=>a.checkin_date===t),newToday=d.members.filter(m=>(m.join_date||String(m.created_at||"").slice(0,10))===t);
  const todayPayments=d.payments.filter(p=>p.paid_on===t),monthKey=t.slice(0,7),monthColl=collection(d.payments.filter(p=>(p.paid_on||"").slice(0,7)===monthKey)),monthExpenses=(Array.isArray(d.expenses)?d.expenses:[]).filter(e=>(e.expense_date||"").slice(0,7)===monthKey).reduce((sum,e)=>sum+Number(e.amount||0),0);
- const pending=d.payments.filter(p=>p.payment_type!=="Refund"&&Number(p.due_amount||0)>0);
+ const pending=latestDuePayments(d.payments).filter(p=>Number(p.due_amount||0)>0);
  const overdueMembers=d.members.map(m=>({m,amount:pendingOf(m)})).filter(x=>x.amount>0).sort((a,b)=>b.amount-a.amount);
  const pulse=[...Array(6)].map((_,i)=>{const dt=new Date();dt.setMonth(dt.getMonth()-(5-i));const key=dt.toISOString().slice(0,7),collections=collection(d.payments.filter(p=>(p.paid_on||"").slice(0,7)===key)),expenses=(Array.isArray(d.expenses)?d.expenses:[]).filter(e=>(e.expense_date||e.paid_on||"").slice(0,7)===key).reduce((sum,e)=>sum+Number(e.amount||0),0);return{key,label:new Date(key+"-02T00:00:00").toLocaleDateString("en-IN",{month:"short"}),collections,expenses}});
  const pulseMax=Math.max(1,...pulse.flatMap(x=>[x.collections,x.expenses]));
@@ -309,7 +326,7 @@ function pageStore(){
 function pagePayments(){
  const mine=S.role==="member"?S.data.payments.filter(p=>p.member_id===myMember()?.id):S.role==="staff"&&!hasPerm("can_view_financials")?S.data.payments.filter(p=>p.recorded_by===S.user?.id):S.data.payments;
  const list=[...mine].sort((a,b)=>(b.paid_on||"").localeCompare(a.paid_on||"")).filter(p=>match(memberName(p.member_id),p.method,p.note,p.payment_type,p.payment_status,p.receipt_no));
- const t=today(),pending=mine.filter(p=>p.payment_type!=="Refund"&&Number(p.due_amount||0)>0);
+ const t=today(),pending=latestDuePayments(mine).filter(p=>Number(p.due_amount||0)>0);
  return head(S.role==="member"?"My Payments":S.role==="staff"?"My Fee Collections":"Finance & Reports",S.role==="member"?"Your payment history, pending fees and downloadable receipts.":S.role==="staff"&&!hasPerm("can_view_financials")?"Only the collections recorded by your staff login are shown here. Company-wide revenue and P&L are owner-controlled.":"Membership fee collection — cash / UPI / online, full or partial, pending fees, refunds and auto receipts.",
   `<div class="row">${S.role==="owner"?'<button class="btn" data-nav="reports">Reports & Analytics</button>':""}<button class="btn" data-export="payments">⬇ CSV</button>${S.role!=="member"&&hasPerm("payments")?addBtn("payment","Record Payment"):""}</div>`)+
  `<div class="stats">${stat("Today collection",money(collection(mine.filter(p=>p.paid_on===t))),"Daily collection report","lime")}
