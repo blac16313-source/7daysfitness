@@ -14,7 +14,7 @@ S.posCart=[];
 const myMember=()=>S.data.members.find(m=>m.user_id===S.user?.id)||null;
 const memberName=id=>S.data.members.find(m=>m.id===id)?.name||"Member";
 const staffName=id=>(S.data.staff.find(s=>s.id===id)||S.data.directory.find(s=>s.id===id))?.name||"—";
-const PERMS=[["can_manage_enquiries","Enquiries & CRM"],["can_manage_members","Members directory"],["can_collect_fees","Fee collection & receipts"],["can_scan_attendance","QR gate scanner & attendance logs"],["can_assign_plans","Workout & diet builder"],["can_use_pos","Supplement store & POS"],["classes","Classes & bookings"],["notices","Notices"],["notifications","Expiry reminders"],["tasks","Assigned tasks"],["can_view_financials","Financial reports & P&L"],["can_view_salary","View own salary details (sensitive)"],["website","Website editor"]];
+const PERMS=[["can_manage_enquiries","Enquiries & CRM"],["can_manage_members","Members directory"],["can_collect_fees","Fee collection & receipts"],["can_scan_attendance","QR gate scanner & attendance logs"],["can_override_attendance","Override expired/frozen entry"],["can_assign_plans","Workout & diet builder"],["can_use_pos","Supplement store & POS"],["classes","Classes & bookings"],["notices","Notices"],["notifications","Expiry reminders"],["tasks","Assigned tasks"],["can_view_financials","Financial reports & P&L"],["can_view_salary","View own salary details (sensitive)"],["website","Website editor"]];
 const myStaff=()=>S.data.staff.find(x=>x.user_id===S.user?.id)||null;
 const PAGE_PERM={members:"can_manage_members",checkin:"can_scan_attendance",attendance:"can_scan_attendance",payments:"can_collect_fees",memberships:"can_assign_plans",store:"can_use_pos",classes:"classes",leads:"can_manage_enquiries",notices:"notices",notifications:"notifications",tasks:"tasks",reports:"can_view_financials",website:"website"};
 const hasPerm=k=>{
@@ -813,7 +813,9 @@ async function attendanceToggle(memberId,source="Manual"){
  const allowOverride=needsOverride&&source!=="Self";
  if(needsOverride){
   const reason=m.status==="Frozen"?"membership is frozen":isExpired(m)?"membership is expired":"membership is inactive";
-  if(source==="Self"||!confirm(m.name+"'s "+reason+". Record attendance anyway?"))return;
+  if(source==="Self")return;
+  if(!isOwner()&&!hasPerm("can_override_attendance"))throw new Error("Your account can scan attendance but cannot override inactive or expired memberships. Ask the owner to enable override permission.");
+  if(!confirm(m.name+"'s "+reason+". Record attendance anyway?"))return;
  }
  const {data,error}=await sb.rpc("attendance_toggle",{p_member_id:memberId,p_source:source,p_checkin_date:today(),p_allow_override:allowOverride});
  if(error)throw error;
