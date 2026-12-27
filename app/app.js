@@ -1104,6 +1104,20 @@ async function init(){
  S.mustCompleteProfile=!profile.profile_completed&&S.role!=="owner";
  await enterApp();await loadAll();
 }
+$("pinLoginForm").addEventListener("submit",async e=>{
+ e.preventDefault();const v=Object.fromEntries(new FormData(e.target).entries());
+ const btn=$("pinLoginBtn");btn.disabled=true;btn.textContent="Verifying PIN…";
+ $("loginError").classList.add("hidden");
+ try{
+  const {data,error}=await sb.functions.invoke("create-gym-user",{body:{action:"login",phone:v.phone,pin:v.pin}});
+  if(error)throw new Error(error.message);
+  if(data?.error)throw new Error(data.error);
+  if(!data?.token_hash)throw new Error("Secure login could not be created. Please try again.");
+  const {error:verifyError}=await sb.auth.verifyOtp({token_hash:data.token_hash,type:"magiclink"});
+  if(verifyError)throw verifyError;
+  await init();
+ }catch(err){$("loginError").textContent=err.message||"Login failed. Check your phone number and PIN.";$("loginError").classList.remove("hidden");btn.disabled=false;btn.textContent="Sign in as Staff / Member"}
+});
 $("googleLoginBtn").addEventListener("click",async()=>{
  const btn=$("googleLoginBtn");btn.disabled=true;btn.textContent="Connecting to Google…";
  $("loginError").classList.add("hidden");
