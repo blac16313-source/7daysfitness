@@ -1630,6 +1630,7 @@ grant execute on function public.member_assigned_trainer() to authenticated;
 -- Authenticated users may read only public-safe staff columns directly.
 drop view if exists public.staff_self;
 revoke select on public.staff from authenticated;
+revoke select(phone,email,date_of_birth,joining_date,address,emergency_name,emergency_phone,salary_day,permissions,branch_id,username,user_id,created_at) on public.staff from authenticated;
 grant select(id,name,role,specialty,is_trainer,status,photo_url,bio,is_public,website_sort) on public.staff to authenticated;
 
 create or replace function public.my_staff_profile() returns jsonb
