@@ -261,12 +261,13 @@ function pageStaffProfile(){
  <p>${esc(st.specialty||"")} ${st.joining_date?"· Joined "+fmtD(st.joining_date):""} · Assigned members ${assignedMembers(st.id).length}</p></div></div></div>
  <div class="stats">${stat("Attendance this month",att.filter(x=>x.attendance_date.slice(0,7)===today().slice(0,7)).length,"Days present","lime")}
  ${stat("Assigned members",assignedMembers(st.id).length,"Trainer members")}${stat("Half days / absent",salaryCalc(st).half+" / "+salaryCalc(st).absent,"This month","orange")}
- ${stat("Today",a?(a.checked_out_at?"Checked out":"Present"):"Not checked in","Staff attendance","orange")}</div>
+ ${stat("Today",a?(a.checked_out_at?"Checked out":"Present"):"Not checked in","Staff attendance","orange")}${hasPerm("can_view_salary")?stat("Monthly salary",money(st.salary),"Owner-enabled visibility"):""}</div>
  <div class="card"><div class="card-head"><div><h2>My permissions (set by owner)</h2></div></div>${permPills(st)}</div>
  <div class="grid2"><div class="card"><div class="card-head"><div><h2>Assigned members</h2></div></div>
   <div class="list">${assignedMembers(st.id).map(m=>item(esc(m.name),`${esc(memberCode(m))} · ${esc(planName(m))} · till ${fmtD(m.expiry_date)}`,`<button class="btn small" data-member-detail="${m.id}">Profile</button>`,expiryPill(m))).join("")||empty("No assigned members.")}</div></div>
  <div class="card"><div class="card-head"><div><h2>My attendance history</h2></div></div>
   <div class="list">${att.slice(0,20).map(x=>item(fmtD(x.attendance_date),esc(x.source||"Manual")+(x.checked_out_at?" · Checked out":" · Present"))).join("")||empty("No attendance yet.")}</div></div></div>
+ ${hasPerm("can_view_salary")?`<div class="card"><div class="card-head"><div><h2>My salary details</h2><p>Visible because the owner enabled this permission.</p></div></div><div class="stats">${stat("Gross",money(salaryCalc(st).gross),"Monthly base")}${stat("Deductions",money(salaryCalc(st).deduction),"Half-day / absent")}${stat("Estimated payable",money(salaryCalc(st).net),"This month","lime")}</div><div class="list">${S.data.salaryPayments.filter(x=>x.staff_id===st.id).sort((x,y)=>String(y.paid_on||"").localeCompare(String(x.paid_on||""))).map(x=>item(money(x.amount)+" · "+esc(x.salary_month),fmtD(x.paid_on)+" · "+esc(x.method)+" · "+esc(x.receipt_no||""), "",statusPill(x.status))).join("")||empty("No salary payments recorded yet.")}</div></div>`:""}
 `;
 }
 
