@@ -869,6 +869,9 @@ drop policy if exists staff_members_read on public.members;
 create policy staff_members_read on public.members for select to authenticated
   using(public.staff_can_any(array['members','payments','attendance','notifications','reports','plans']));
 
+drop policy if exists workout_trainer_write on public.workout_plans;
+drop policy if exists diet_trainer_write on public.diet_plans;
+drop policy if exists measurements_trainer_write on public.body_measurements;
 drop policy if exists workout_staff_read on public.workout_plans;
 drop policy if exists workout_staff_insert on public.workout_plans;
 drop policy if exists workout_staff_update on public.workout_plans;
@@ -1255,9 +1258,14 @@ begin
   raise exception 'Member operational access permission required';
  end if;
  return query
- select m.id,m.name,m.phone,m.email,m.plan,m.plan_id,m.trainer_id,m.goal,
-        m.join_date,m.start_date,m.expiry_date,m.status,m.member_code,m.qr_token,
-        m.photo_url,m.age,m.gender,m.freeze_start,m.freeze_end,m.frozen_days,m.created_at
+ select m.id,m.name,m.phone,m.email,m.plan,m.plan_id,m.trainer_id,
+        case when public.staff_permission('plans') then m.goal else null end,
+        m.join_date,m.start_date,m.expiry_date,m.status,m.member_code,
+        case when public.staff_permission('attendance') then m.qr_token else null end,
+        case when public.staff_permission('plans') then m.photo_url else null end,
+        case when public.staff_permission('plans') then m.age else null end,
+        case when public.staff_permission('plans') then m.gender else null end,
+        m.freeze_start,m.freeze_end,m.frozen_days,m.created_at
  from public.members m
  where public.staff_can_any(array['payments','attendance','notifications','reports'])
     or (public.staff_permission('plans') and m.trainer_id=public.my_staff_id())
