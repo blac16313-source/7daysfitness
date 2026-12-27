@@ -1190,7 +1190,7 @@ async function loadAll(show=true){
    workoutPlans:q("workout_plans"),dietPlans:q("diet_plans"),
    bodyMeasurements:q("body_measurements","measured_on"),progressPhotos:q("progress_photos","taken_on"),
    people:sb.from("profiles").select("*").order("created_at",{ascending:false}),
-   directory:sb.from("staff_directory").select("*"),members:q("members"),payments:q("payments","paid_on"),attendance:q("attendance","checkin_date"),
+   directory:sb.rpc("member_assigned_trainer"),members:q("members"),payments:q("payments","paid_on"),attendance:q("attendance","checkin_date"),
    bookings:q("class_bookings","booking_date"),leads:q("leads"),tasks:q("tasks"),
    events:q("membership_events"),notifications:q("notifications"),freezeRequests:q("member_freeze_requests"),
    staffAttendance:q("staff_attendance","attendance_date"),salaryPayments:q("salary_payments","paid_on"),
