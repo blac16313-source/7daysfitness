@@ -842,3 +842,68 @@ create policy website_images_update on storage.objects for update to authenticat
 drop policy if exists website_images_delete on storage.objects;
 create policy website_images_delete on storage.objects for delete to authenticated
   using(bucket_id='website-images' and public.is_owner());
+
+
+-- 2026-12-27: align dashboard permission keys with server-side RLS.
+create or replace function public.staff_permission(p text) returns boolean
+language sql stable security definer set search_path=public as $$
+  select public.is_owner() or (coalesce((
+    select case p
+      when 'members' then coalesce((s.permissions->>'can_manage_members')::boolean,(s.permissions->>'members')::boolean,false)
+      when 'leads' then coalesce((s.permissions->>'can_manage_enquiries')::boolean,(s.permissions->>'leads')::boolean,false)
+      when 'payments' then coalesce((s.permissions->>'can_collect_fees')::boolean,(s.permissions->>'payments')::boolean,false)
+      when 'attendance' then coalesce((s.permissions->>'can_scan_attendance')::boolean,(s.permissions->>'attendance')::boolean,false)
+      when 'plans' then coalesce((s.permissions->>'can_assign_plans')::boolean,(s.permissions->>'plans')::boolean,false)
+      when 'pos' then coalesce((s.permissions->>'can_use_pos')::boolean,(s.permissions->>'pos')::boolean,false)
+      when 'reports' then coalesce((s.permissions->>'can_view_financials')::boolean,(s.permissions->>'reports')::boolean,false)
+      else coalesce((s.permissions->>p)::boolean,false)
+    end from public.staff s where s.user_id=auth.uid() limit 1
+  ),false) and public.is_staff_or_owner())
+$$;
+create or replace function public.staff_can_any(ps text[]) returns boolean
+language sql stable security definer set search_path=public as $$
+  select public.is_owner() or exists(select 1 from unnest(ps) as x(p) where public.staff_permission(x.p))
+$$;
+
+drop policy if exists staff_members_read on public.members;
+create policy staff_members_read on public.members for select to authenticated
+  using(public.staff_can_any(array['members','payments','attendance','notifications','reports','plans']));
+
+-- Members see their own plans; trainers with plan permission can read/write only
+-- for members assigned to their trainer profile. Owner policies remain unrestricted.
+drop policy if exists workout_member_own on public.workout_plans;
+drop policy if exists diet_member_own on public.diet_plans;
+drop policy if exists measurements_member_own on public.body_measurements;
+create policy workout_member_own on public.workout_plans for select to authenticated using(member_id=public.my_member_id());
+create policy workout_staff_read on public.workout_plans for select to authenticated using(public.staff_permission('plans'));
+create policy workout_staff_insert on public.workout_plans for insert to authenticated
+ with check(public.staff_permission('plans') and trainer_id=public.my_staff_id()
+ and exists(select 1 from public.members m where m.id=member_id and m.trainer_id=public.my_staff_id()));
+create policy workout_staff_update on public.workout_plans for update to authenticated
+ using(public.staff_permission('plans') and trainer_id=public.my_staff_id()
+ and exists(select 1 from public.members m where m.id=member_id and m.trainer_id=public.my_staff_id()))
+ with check(public.staff_permission('plans') and trainer_id=public.my_staff_id()
+ and exists(select 1 from public.members m where m.id=member_id and m.trainer_id=public.my_staff_id()));
+
+create policy diet_member_own on public.diet_plans for select to authenticated using(member_id=public.my_member_id());
+create policy diet_staff_read on public.diet_plans for select to authenticated using(public.staff_permission('plans'));
+create policy diet_staff_insert on public.diet_plans for insert to authenticated
+ with check(public.staff_permission('plans') and trainer_id=public.my_staff_id()
+ and exists(select 1 from public.members m where m.id=member_id and m.trainer_id=public.my_staff_id()));
+create policy diet_staff_update on public.diet_plans for update to authenticated
+ using(public.staff_permission('plans') and trainer_id=public.my_staff_id()
+ and exists(select 1 from public.members m where m.id=member_id and m.trainer_id=public.my_staff_id()))
+ with check(public.staff_permission('plans') and trainer_id=public.my_staff_id()
+ and exists(select 1 from public.members m where m.id=member_id and m.trainer_id=public.my_staff_id()));
+
+create policy measurements_member_own on public.body_measurements for select to authenticated using(member_id=public.my_member_id());
+create policy measurements_staff_read on public.body_measurements for select to authenticated using(public.staff_permission('plans'));
+create policy measurements_staff_insert on public.body_measurements for insert to authenticated
+ with check(public.staff_permission('plans') and exists(select 1 from public.members m where m.id=member_id and m.trainer_id=public.my_staff_id()));
+create policy measurements_staff_update on public.body_measurements for update to authenticated
+ using(public.staff_permission('plans') and exists(select 1 from public.members m where m.id=member_id and m.trainer_id=public.my_staff_id()))
+ with check(public.staff_permission('plans') and exists(select 1 from public.members m where m.id=member_id and m.trainer_id=public.my_staff_id()));
+
+drop policy if exists salary_own_read on public.salary_payments;
+create policy salary_own_read on public.salary_payments for select to authenticated
+ using(staff_id=public.my_staff_id() and public.staff_permission('can_view_salary'));
