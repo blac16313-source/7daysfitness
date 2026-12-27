@@ -140,7 +140,7 @@ Deno.serve(async (req) => {
     const { data: existingCredential, error: credentialError } = await admin.from("gym_pin_credentials")
       .select("user_id").eq("phone", phone).maybeSingle();
     if (credentialError) throw credentialError;
-    if (existingCredential?.user_id && existingCredential.user_id !== existingUserId)
+    if (existingCredential?.user_id && existingUserId && existingCredential.user_id !== existingUserId)
       return json({ error: "This phone number is already linked to another gym login." }, 409);
 
     const [sameMembers, sameStaff] = await Promise.all([
