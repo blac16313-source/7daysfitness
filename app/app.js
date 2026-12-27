@@ -893,7 +893,7 @@ function openForm(type,record=null,prefill={}){
  const cfg=ENT[type];$("modalTitle").textContent=(record?"Edit ":"Add ")+cfg.label;
  const val=n=>n.startsWith("perm_")?(record?(()=>{const k=n.slice(5),legacy={can_manage_enquiries:"leads",can_manage_members:"members",can_collect_fees:"payments",can_scan_attendance:"attendance",can_assign_plans:"plans",can_use_pos:"pos",can_view_financials:"reports",can_view_salary:"salary"};return record.permissions?.[k]===true||record.permissions?.[legacy[k]]===true})():false):(record?.[n]??prefill[n]??"");
  $("modalBody").innerHTML=`<form id="recordForm" class="form-grid">${cfg.fields.map(([n,l,t,req,opts,wide])=>{
-  if(type==="member"&&n.startsWith("initial_")&&!isOwner()&&!hasPerm("payments"))return "";
+  if(type==="member"&&n.startsWith("initial_")&&(editing||(!isOwner()&&!hasPerm("payments"))))return "";
   if(t==="photo")return `<label class="field ${wide||""}"><span>${l}</span><input name="photo_file" type="file" accept="image/*"><input name="${n}" type="hidden" value="${esc(val(n))}">${val(n)?`<img class="member-photo" style="width:64px;height:64px" src="${esc(val(n))}" alt="">`:"<small class=muted>Photo saved with member profile</small>"}</label>`;
   if(t==="checkbox")return `<label class="check ${wide||""}"><input type="checkbox" name="${n}" ${val(n)===true||val(n)==="true"||(!record&&["is_public","is_active","published"].includes(n))?"checked":""}> ${l}</label>`;
   if(t==="select"){const os=(opts?opts():[]);return `<label class="field ${wide||""}"><span>${l}</span><select name="${n}" ${req?"required":""}><option value="">— Select —</option>${os.map(o=>`<option value="${esc(o.v)}" ${String(val(n))===String(o.v)?"selected":""}>${esc(o.l)}</option>`).join("")}</select></label>`}
