@@ -1521,3 +1521,18 @@ begin
 end $$;
 revoke all on function public.staff_visible_members() from public,anon;
 grant execute on function public.staff_visible_members() to authenticated;
+
+
+create or replace function public.update_my_member_contact(
+ p_emergency_name text,p_emergency_phone text,p_photo_url text
+) returns void language plpgsql security definer set search_path=public as $$
+begin
+ if public.current_app_role()<>'member' then raise exception 'Only a member can edit their own emergency contact and photo.'; end if;
+ update public.members set emergency_name=nullif(trim(p_emergency_name),''),
+  emergency_phone=nullif(trim(p_emergency_phone),''),
+  photo_url=coalesce(nullif(p_photo_url,''),photo_url)
+ where user_id=auth.uid();
+ if not found then raise exception 'No member record is linked to this login.'; end if;
+end $$;
+revoke all on function public.update_my_member_contact(text,text,text) from public,anon;
+grant execute on function public.update_my_member_contact(text,text,text) to authenticated;
