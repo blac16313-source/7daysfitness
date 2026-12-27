@@ -194,14 +194,14 @@ function pageCheckin(){
 function pageMembers(){
  const list=S.data.members.filter(m=>match(m.name,m.phone,m.email,memberCode(m),planName(m),m.status,m.gender,m.address));
  const f=S.search.toLowerCase();
- return head("Members",isOwner()?"Complete record + member login username. Members see own plan/dues/attendance view-only.":"Authorised staff: look up and edit members as permitted.",`<div class="row">${isOwner()?`<button class="btn" data-account="member">Create member login</button>`:""}${hasPerm("members")?addBtn("member","Add Member"):""}</div>`)+
+ return head("Members",isOwner()?"Complete record + member login username. Members see own plan/dues/attendance view-only.":"Authorised staff: look up and edit members as permitted.",`<div class="row">${hasPerm("members")?addBtn("member","Add Member"):""}</div>`)+
  `<div class="stats">${stat("Total",S.data.members.length,"Member records","lime")}${stat("Active",S.data.members.filter(isActiveMember).length,"Currently valid")}
  ${stat("Expired",S.data.members.filter(isExpired).length,"Need renewal","orange")}${stat("Inactive / Frozen",S.data.members.filter(m=>["Inactive","Frozen"].includes(m.status)).length,"On hold or inactive")}</div>
  <div class="card"><div class="card-head"><div><h2>All members</h2><p>Tap Profile for full history, QR, renewal, freeze, payments and notifications.</p></div>${searchBox("Search name, phone, Member ID, plan…")}</div>
  <div class="row" style="margin-bottom:12px"><button class="btn small" data-member-filter="">All</button><button class="btn small" data-member-filter="Active">Active</button><button class="btn small" data-member-filter="Expired">Expired</button><button class="btn small" data-member-filter="Frozen">Frozen</button><button class="btn small" data-member-filter="Inactive">Inactive</button><button class="btn small" data-export="members">⬇ CSV</button></div>
  <div class="list">${list.map(m=>`<div class="item">${memberAvatar(m,52)}<div class="item-main"><strong>${esc(m.name)} ${expiryPill(m)} ${m.status==="Frozen"?'<span class="pill warn">Frozen</span>':""}</strong>
   <small>${esc(memberCode(m))} · ${esc(m.phone)}${ageOf(m)!==null?" · Age "+ageOf(m):""}${m.gender?" · "+esc(m.gender):""}<br>${esc(planName(m))} · ${fmtD(m.start_date||m.join_date)} → ${fmtD(m.expiry_date)} · Last visit ${fmtD(lastVisit(m.id))}${pendingOf(m)?` · <b>Pending ${money(pendingOf(m))}</b>`:""}</small></div>
-  <div class="item-actions"><button class="btn small primary" data-member-detail="${m.id}">Profile</button><button class="btn small" data-renew="${m.id}">Renew</button><button class="btn small" data-add="payment" data-member="${m.id}">₹ Pay</button>${hasPerm("can_assign_plans")?`<button class="btn small" data-add="workout" data-member="${m.id}">Workout</button><button class="btn small" data-add="diet" data-member="${m.id}">Diet</button><button class="btn small" data-add="measurement" data-member="${m.id}">Measure</button>`:""}${isOwner()?`<button class="btn small" data-account="member" data-id="${m.id}">${m.user_id?"Reset login":"Create login"}</button>`:""}${hasPerm("members")?editBtn("member",m.id):""}${delBtn("member",m.id,m.name)}</div></div>`).join("")||empty("No members found. Tap + Add Member to register the first one.")}</div></div>`;
+  <div class="item-actions"><button class="btn small primary" data-member-detail="${m.id}">Profile</button><button class="btn small" data-renew="${m.id}">Renew</button><button class="btn small" data-add="payment" data-member="${m.id}">₹ Pay</button>${hasPerm("can_assign_plans")?`<button class="btn small" data-add="workout" data-member="${m.id}">Workout</button><button class="btn small" data-add="diet" data-member="${m.id}">Diet</button><button class="btn small" data-add="measurement" data-member="${m.id}">Measure</button>`:""}${isOwner()||hasPerm("members")?`<button class="btn small" data-account="member" data-id="${m.id}">${m.user_id?"Reset PIN":"Issue PIN"}</button>`:""}${hasPerm("members")?editBtn("member",m.id):""}${delBtn("member",m.id,m.name)}</div></div>`).join("")||empty("No members found. Tap + Add Member to register the first one.")}</div></div>`;
 }
 
 function permPills(st){return `<div class="perm-grid">${PERMS.map(([k,l])=>`<span class="perm ${st.permissions?.[k]===true?"on":""}">${st.permissions?.[k]===true?"✓":"✕"} ${l}</span>`).join("")}</div>`}
@@ -724,39 +724,45 @@ async function startQrScan(){
 function stopQrScan(){if(qrTimer)clearInterval(qrTimer);qrTimer=null;if(qrStream)qrStream.getTracks().forEach(t=>t.stop());qrStream=null;$("qrScanner")?.classList.add("hidden")}
 
 
-/* ---------- Owner-created staff/member logins ---------- */
+/* ---------- Owner-issued staff/member PINs ---------- */
 function accountForm(kind,record=null){
- if(!isOwner())return toast("Only owner can create logins");
  const isStaffKind=kind==="staff";
- showModal((record?.user_id?"Reset password — ":"Create login — ")+(record?.name||(isStaffKind?"Staff":"Member")),`
- <form id="accountForm" class="form-grid">
-  <label class="field"><span>Full name</span><input name="name" required value="${esc(record?.name||"")}"></label>
-  <label class="field"><span>Mobile number</span><input name="phone" required value="${esc(record?.phone||"")}"></label>
-  <label class="field"><span>Username (owner decides)</span><input name="username" required placeholder="${isStaffKind?"z@7daysfitness":"kabir@7daysfitness"}" value="${esc(recordUsername(record||{}))}" autocapitalize="none"></label>
-  <label class="field"><span>Password (owner decides, min 8)</span><input name="password" type="text" required minlength="8" placeholder="Give this password to them"></label>
-  ${isStaffKind?`<label class="field"><span>Staff role</span><select name="staff_role">${["Manager","Trainer","Front Desk","Cleaner","Other"].map(r=>`<option ${record?.role===r?"selected":""}>${r}</option>`).join("")}</select></label>
-  <label class="field"><span>Monthly salary (₹)</span><input name="salary" type="number" min="0" value="${esc(record?.salary||"")}"></label>
-  <div class="field wide"><span>Permissions — owner appoints tasks</span><div class="perm-grid">${PERMS.map(([k,l])=>`<label class="check"><input type="checkbox" name="perm_${k}" ${record?record.permissions?.[k]===true:["members","attendance","tasks"].includes(k)?"checked":""}> ${l}</label>`).join("")}</div></div>`:""}
-  <p class="muted wide">Login will be <b>username@7daysfitness</b> style. Password is sent only to the secure server function; it is not saved in the gym database tables.</p>
-  <p id="accountError" class="error wide hidden"></p>
-  <div class="form-actions"><button type="button" class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" type="submit">${record?.user_id?"Reset password":"Create login"}</button></div>
- </form>`);
+ if(isStaffKind&&!isOwner())return toast("Only the owner can issue staff PINs.");
+ if(!isStaffKind&&!isOwner()&&!hasPerm("can_manage_members"))return toast("Member-management permission is required.");
+ if(!isStaffKind&&!record)return toast("Create the member record first, then issue their PIN from the directory.");
+ const permValue=k=>{
+  const legacy={can_manage_enquiries:"leads",can_manage_members:"members",can_collect_fees:"payments",can_scan_attendance:"attendance",can_assign_plans:"plans",can_use_pos:"pos",can_view_financials:"reports"};
+  return record?.permissions?.[k]===true||record?.permissions?.[legacy[k]]===true;
+ };
+ const staffFields=isStaffKind?('<label class="field"><span>Staff role</span><select name="staff_role">'+["Manager","Trainer","Front Desk","Cleaner","Other"].map(r=>'<option '+(record?.role===r?'selected':'')+'>'+r+'</option>').join("")+'</select></label>'+
+  '<label class="field"><span>Monthly salary (₹)</span><input name="salary" type="number" min="0" value="'+esc(record?.salary??"")+'"></label>'+
+  '<div class="field wide"><span>Staff permissions — owner controlled</span><div class="perm-grid">'+PERMS.map(([k,l])=>'<label class="check"><input type="checkbox" name="perm_'+k+'" '+(record?(permValue(k)?'checked':''):((["can_manage_members","can_scan_attendance","tasks"].includes(k))?'checked':''))+'> '+l+'</label>').join("")+'</div></div>'):"";
+ const html='<form id="accountForm" class="form-grid">'+
+  '<label class="field"><span>Full name</span><input name="name" required value="'+esc(record?.name||"")+'"></label>'+
+  '<label class="field"><span>10-digit mobile number</span><input name="phone" type="tel" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" required value="'+esc(record?.phone||"")+'"></label>'+
+  staffFields+
+  '<p class="muted wide">A random 4-digit PIN will be generated securely. It is shown once after creation; only a salted server-side hash is stored.</p>'+
+  '<p id="accountError" class="error wide hidden"></p>'+
+  '<div class="form-actions"><button type="button" class="btn" id="cancelAccount">Cancel</button><button class="btn primary" type="submit">'+(record?.user_id?"Reset PIN":"Issue 4-digit PIN")+'</button></div></form>';
+ showModal((record?.user_id?"Reset PIN — ":"Issue login PIN — ")+(record?.name||(isStaffKind?"New staff member":"Member")),html);
+ $("cancelAccount").onclick=closeModal;
  $("accountForm").addEventListener("submit",async e=>{
   e.preventDefault();const v=Object.fromEntries(new FormData(e.target).entries());
   const permissions={};for(const [k] of PERMS)permissions[k]=!!e.target.elements["perm_"+k]?.checked;
-  const payload={action:record?.user_id?"reset_password":"create_user",kind,record_id:record?.id||null,
-   name:v.name,phone:v.phone,username:displayUsername(v.username),password:v.password,
-   staff_role:v.staff_role||null,salary:v.salary?Number(v.salary):null,permissions};
-  const btn=e.target.querySelector('[type=submit]');btn.disabled=true;btn.textContent="Creating securely…";
+  const payload={action:"issue_pin",kind,record_id:record?.id||null,name:v.name,phone:v.phone,
+   staff_role:v.staff_role||null,salary:v.salary===""?null:(v.salary?Number(v.salary):null),permissions};
+  const btn=e.target.querySelector('[type=submit]');btn.disabled=true;btn.textContent="Generating securely…";
   try{
    const {data,error}=await sb.functions.invoke("create-gym-user",{body:payload});
-   if(error)throw new Error(error.message+" — deploy supabase/functions/create-gym-user once (README), or create Auth user manually with email "+usernameToEmail(v.username)+" and same username in record.");
+   if(error)throw new Error(error.message+" — the secure PIN function must be deployed before logins can be issued.");
    if(data?.error)throw new Error(data.error);
-   await loadAll(false);closeModal();render();toast("Login ready: "+payload.username+" ✓ Give password to them privately.");
-  }catch(err){const el=$("accountError");el.textContent=err.message;el.classList.remove("hidden");btn.disabled=false;btn.textContent="Try again"}
+   await loadAll(false);closeModal();
+   const message="Hi "+data.name+", your 7 Days Fitness software login is ready. Open https://7daysfitness.vercel.app/app/ and sign in with your mobile number "+data.phone+" and PIN "+data.pin+". Please keep your PIN private.";
+   const success='<div class="hero-card"><span class="pill lime">LOGIN READY</span><h2 style="font-size:38px;letter-spacing:8px">'+esc(data.pin)+'</h2><p>'+esc(data.name)+' · '+esc(data.phone)+'</p><p class="muted">This PIN will not be shown again after you close this window. Share it privately.</p><div class="row"><button class="btn primary" data-copy-pin="'+esc(data.pin)+'">Copy PIN</button><a class="btn" target="_blank" rel="noopener" href="'+waLink(data.phone,message)+'">Share on WhatsApp</a></div></div>';
+   showModal("Your one-time login PIN",success);render();
+  }catch(err){const el=$("accountError");el.textContent=err.message;el.classList.remove("hidden");btn.disabled=false;btn.textContent=record?.user_id?"Try again":"Issue 4-digit PIN"}
  });
 }
-
 /* ---------- Forms / CRUD ---------- */
 let editing=null;
 function openForm(type,record=null,prefill={}){
@@ -864,6 +870,7 @@ function exportCSV(kind){
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download=kind+".csv";a.click();
 }
 document.addEventListener("click",async e=>{
+ const copyPin=e.target.closest("[data-copy-pin]");if(copyPin){try{await navigator.clipboard.writeText(copyPin.dataset.copyPin);toast("PIN copied ✓")}catch(_){prompt("Copy this one-time PIN",copyPin.dataset.copyPin)}return}
  const posAdd=e.target.closest("[data-pos-add]");
  if(posAdd){
   const product=S.data.inventoryItems.find(x=>x.id===posAdd.dataset.posAdd);
