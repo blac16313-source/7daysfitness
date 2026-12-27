@@ -1566,13 +1566,11 @@ create policy freeze_requests_owner_all on public.member_freeze_requests for all
 drop policy if exists freeze_requests_member_read on public.member_freeze_requests;
 create policy freeze_requests_member_read on public.member_freeze_requests for select to authenticated
  using(member_id=public.my_member_id());
-drop policy if exists freeze_requests_member_insert on public.member_freeze_requests;
-create policy freeze_requests_member_insert on public.member_freeze_requests for insert to authenticated
- with check(member_id=public.my_member_id() and status='Pending');
 drop policy if exists freeze_requests_staff_read on public.member_freeze_requests;
 create policy freeze_requests_staff_read on public.member_freeze_requests for select to authenticated
  using(public.staff_permission('members'));
-grant select,insert,update on public.member_freeze_requests to authenticated;
+grant select on public.member_freeze_requests to authenticated;
+revoke insert,update,delete on public.member_freeze_requests from authenticated;
 
 create or replace function public.request_member_freeze(p_start date,p_end date,p_reason text default null)
 returns uuid language plpgsql security definer set search_path=public as $$
