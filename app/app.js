@@ -736,7 +736,7 @@ function accountForm(kind,record=null){
  };
  const staffFields=isStaffKind?('<label class="field"><span>Staff role</span><select name="staff_role">'+["Manager","Trainer","Front Desk","Cleaner","Other"].map(r=>'<option '+(record?.role===r?'selected':'')+'>'+r+'</option>').join("")+'</select></label>'+
   '<label class="field"><span>Monthly salary (₹)</span><input name="salary" type="number" min="0" value="'+esc(record?.salary??"")+'"></label>'+
-  '<div class="field wide"><span>Staff permissions — owner controlled</span><div class="perm-grid">'+PERMS.map(([k,l])=>'<label class="check"><input type="checkbox" name="perm_'+k+'" '+(record?(permValue(k)?'checked':''):((["can_manage_members","can_scan_attendance","tasks"].includes(k))?'checked':''))+'> '+l+'</label>').join("")+'</div></div>'):"";
+  '<div class="field wide"><span>Staff permissions — owner controlled</span><div class="perm-grid">'+PERMS.map(([k,l])=>'<label class="check"><input type="checkbox" name="perm_'+k+'" '+(record?(permValue(k)?'checked':''):'')+'> '+l+'</label>').join("")+'</div></div>'):"";
  const html='<form id="accountForm" class="form-grid">'+
   '<label class="field"><span>Full name</span><input name="name" required value="'+esc(record?.name||"")+'"></label>'+
   '<label class="field"><span>10-digit mobile number</span><input name="phone" type="tel" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" required value="'+esc(record?.phone||"")+'"></label>'+
