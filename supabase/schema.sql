@@ -1608,3 +1608,8 @@ begin
 end $$;
 revoke all on function public.review_member_freeze_request(uuid,boolean,text) from public,anon;
 grant execute on function public.review_member_freeze_request(uuid,boolean,text) to authenticated;
+
+
+drop policy if exists member_assigned_trainer_read on public.staff;
+create policy member_assigned_trainer_read on public.staff for select to authenticated
+ using(id in (select m.trainer_id from public.members m where m.user_id=auth.uid() and m.trainer_id is not null));
