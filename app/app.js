@@ -206,7 +206,7 @@ function pageCheckin(){
 function pageMembers(){
  const list=S.data.members.filter(m=>match(m.name,m.phone,m.email,memberCode(m),planName(m),m.status,m.gender,m.address));
  const f=S.search.toLowerCase();
- return head("Members",isOwner()?"Complete record + member login username. Members see own plan/dues/attendance view-only.":"Authorised staff: look up and edit members as permitted.",`<div class="row">${hasPerm("members")?addBtn("member","Add Member"):""}</div>`)+
+ return head("Members",isOwner()?"Complete member record, membership and phone/PIN access. Members see their own plan, dues and attendance.":"Authorised staff: look up and edit members as permitted.",`<div class="row">${hasPerm("members")?addBtn("member","Add Member"):""}</div>`)+
  `<div class="stats">${stat("Total",S.data.members.length,"Member records","lime")}${stat("Active",S.data.members.filter(isActiveMember).length,"Currently valid")}
  ${stat("Expired",S.data.members.filter(isExpired).length,"Need renewal","orange")}${stat("Inactive / Frozen",S.data.members.filter(m=>["Inactive","Frozen"].includes(m.status)).length,"On hold or inactive")}</div>
  <div class="card"><div class="card-head"><div><h2>All members</h2><p>Tap Profile for full history, QR, renewal, freeze, payments and notifications.</p></div>${searchBox("Search name, phone, Member ID, plan…")}</div>
@@ -464,7 +464,7 @@ function pageProfileSetup(){
   <label class="field"><span>Phone number</span><input name="phone" type="tel" required maxlength="20" autocomplete="tel" value="${esc(p.phone||"")}" placeholder="Mobile number"></label>
   <label class="field"><span>Date of birth</span><input name="date_of_birth" type="date" value="${esc(p.date_of_birth||"")}"></label>
   <label class="field"><span>Gender</span><select name="gender"><option value="">Prefer not to say</option><option ${p.gender==="Male"?"selected":""}>Male</option><option ${p.gender==="Female"?"selected":""}>Female</option><option ${p.gender==="Other"?"selected":""}>Other</option></select></label>
-  <label class="field"><span>Google account</span><input value="${esc(S.user?.email||"")}" disabled></label>
+  <label class="field"><span>Account identifier</span><input value="${esc(S.user?.email||"")}" disabled></label>
   <label class="field wide"><span>Address</span><textarea name="address" rows="2" maxlength="300" placeholder="Your area / city">${esc(p.address||"")}</textarea></label>
   <label class="field wide"><span>Profile photo</span><input name="photo_file" type="file" accept="image/*"><small class="muted">Optional · a clear face photo helps the owner recognise you.</small></label>
   ${p.photo_url?`<div class="wide row">${memberAvatar({name:p.full_name||"You",photo_url:p.photo_url},64)}<small class="muted">Current profile photo</small></div>`:""}
@@ -695,7 +695,7 @@ function pagePeople(){
  const staff=people.filter(p=>p.role==="staff").length;
  return head("People & Access","All provisioned owner, staff and member accounts. Manage who receives Staff access.",
   `<div class="row">${searchBox("Search name or Gmail…")}</div>`)+
- `<div class="stats">${stat("Registered people",people.length,"Google accounts","lime")}${stat("Profiles to complete",pending,"Waiting for details","orange")}${stat("Appointed staff",staff,"Team accounts")}</div>
+ `<div class="stats">${stat("Registered people",people.length,"Owner and PIN accounts","lime")}${stat("Profiles to complete",pending,"Waiting for details","orange")}${stat("Appointed staff",staff,"Team accounts")}</div>
  <div class="card"><div class="card-head"><div><h2>Registered people</h2><p>Owner Google accounts and issued staff/member PIN accounts appear here. Only an Owner can appoint Staff.</p></div></div>
  <div class="list">${people.filter(p=>match(p.full_name,p.email,p.phone,p.role)).map(p=>{
   const photo=p.photo_url?`<img class="member-photo" style="width:48px;height:48px" src="${esc(p.photo_url)}" alt="">`:`<span class="member-photo fallback" style="width:48px;height:48px">${esc((p.full_name||p.email||"?")[0])}</span>`;
