@@ -116,6 +116,14 @@ Deno.serve(async (req) => {
       record = data;
       if (!record) return json({ error: "The selected gym record could not be found." }, 404);
     } else if (kind === "staff") {
+      const [memberMatches, staffMatches] = await Promise.all([
+        admin.from("members").select("id").eq("phone", phone),
+        admin.from("staff").select("id").eq("phone", phone),
+      ]);
+      if (memberMatches.error) throw memberMatches.error;
+      if (staffMatches.error) throw staffMatches.error;
+      if ((memberMatches.data ?? []).length || (staffMatches.data ?? []).length)
+        return json({ error: "This mobile number is already attached to a gym record. Open that record and issue its PIN instead." }, 409);
       const { data, error } = await admin.from("staff").insert({
         name, phone, username: loginUsername(phone), email: loginEmail(phone),
         role: String(body.staff_role || "Front Desk"), salary: body.salary ?? null,
