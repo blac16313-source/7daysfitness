@@ -1613,3 +1613,15 @@ grant execute on function public.review_member_freeze_request(uuid,boolean,text)
 drop policy if exists member_assigned_trainer_read on public.staff;
 create policy member_assigned_trainer_read on public.staff for select to authenticated
  using(id in (select m.trainer_id from public.members m where m.user_id=auth.uid() and m.trainer_id is not null));
+
+
+drop policy if exists member_assigned_trainer_read on public.staff;
+create or replace function public.member_assigned_trainer()
+returns table(id uuid,name text,role text,specialty text,photo_url text,status text)
+language sql stable security definer set search_path=public as $$
+ select s.id,s.name,s.role,s.specialty,s.photo_url,s.status
+ from public.staff s join public.members m on m.trainer_id=s.id
+ where m.user_id=auth.uid() and public.current_app_role()='member' and s.status='Active'
+$$;
+revoke all on function public.member_assigned_trainer() from public,anon;
+grant execute on function public.member_assigned_trainer() to authenticated;
