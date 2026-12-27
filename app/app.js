@@ -1021,25 +1021,58 @@ document.addEventListener("submit",async e=>{
 async function loadAll(show=true){
  if(S.role==="gate"){if(show)render();return}
  const q=(t,order="created_at")=>sb.from(t).select("*").order(order,{ascending:true});
- const jobs={plans:q("plans"),classes:q("classes"),notices:q("notices"),workoutPlans:q("workout_plans"),dietPlans:q("diet_plans"),bodyMeasurements:q("body_measurements","measured_on"),progressPhotos:q("progress_photos","taken_on"),settings:sb.from("settings").select("*").eq("id",1).maybeSingle(),
-  directory:sb.from("staff_directory").select("*")};
- if(isOwner())jobs.people=sb.from("profiles").select("*").order("created_at",{ascending:false});
- if(isOwner()||hasPerm("can_view_financials"))jobs.expenses=q("expenses","expense_date");
- if(isOwner()||hasPerm("can_use_pos"))Object.assign(jobs,{inventoryItems:q("inventory_items"),posSales:q("pos_sales"),posSaleItems:sb.from("pos_sale_items").select("*")});
- if(isStaff())Object.assign(jobs,{members:q("members"),payments:q("payments","paid_on"),attendance:q("attendance","checkin_date"),
-  bookings:q("class_bookings","booking_date"),leads:q("leads"),tasks:q("tasks"),events:q("membership_events"),notifications:q("notifications")});
- if(isStaff())jobs.staffAttendance=q("staff_attendance","attendance_date");
- if(isOwner()||(S.role==="staff"&&hasPerm("can_view_salary")))jobs.salaryPayments=q("salary_payments","paid_on");
- if(isOwner())jobs.staff=sb.rpc("owner_list_staff");
- if(S.role==="staff")jobs.staff=sb.from("staff_self").select("*").maybeSingle();
- if(S.role==="member")Object.assign(jobs,{members:q("members"),payments:q("payments","paid_on"),
-  attendance:q("attendance","checkin_date"),bookings:q("class_bookings","booking_date"),events:q("membership_events"),notifications:q("notifications")});
+ const jobs={settings:sb.from("settings").select("*").eq("id",1).maybeSingle()};
+ if(isOwner()){
+  Object.assign(jobs,{
+   plans:q("plans"),classes:q("classes"),notices:q("notices"),
+   workoutPlans:q("workout_plans"),dietPlans:q("diet_plans"),
+   bodyMeasurements:q("body_measurements","measured_on"),progressPhotos:q("progress_photos","taken_on"),
+   people:sb.from("profiles").select("*").order("created_at",{ascending:false}),
+   members:q("members"),payments:q("payments","paid_on"),attendance:q("attendance","checkin_date"),
+   bookings:q("class_bookings","booking_date"),leads:q("leads"),tasks:q("tasks"),
+   events:q("membership_events"),notifications:q("notifications"),
+   staffAttendance:q("staff_attendance","attendance_date"),salaryPayments:q("salary_payments","paid_on"),
+   expenses:q("expenses","expense_date"),inventoryItems:q("inventory_items"),
+   posSales:q("pos_sales"),posSaleItems:sb.from("pos_sale_items").select("*"),
+   staff:sb.rpc("owner_list_staff")
+  });
+ }else if(S.role==="staff"){
+  jobs.staff=sb.from("staff_self").select("*").maybeSingle();
+  if(hasPerm("members")||hasPerm("payments")||hasPerm("attendance")||hasPerm("notifications")||hasPerm("reports")||hasPerm("plans"))
+   jobs.members=q("members");
+  if(hasPerm("payments")||hasPerm("reports"))jobs.payments=q("payments","paid_on");
+  if(hasPerm("attendance"))jobs.attendance=q("attendance","checkin_date");
+  if(hasPerm("classes")){jobs.classes=q("classes");jobs.bookings=q("class_bookings","booking_date")}
+  if(hasPerm("leads"))jobs.leads=q("leads");
+  if(hasPerm("tasks"))jobs.tasks=q("tasks");
+  if(hasPerm("members")||hasPerm("payments")||hasPerm("reports"))jobs.events=q("membership_events");
+  if(hasPerm("notifications"))jobs.notifications=q("notifications");
+  if(hasPerm("plans")){
+   jobs.plans=q("plans");jobs.workoutPlans=q("workout_plans");jobs.dietPlans=q("diet_plans");
+   jobs.bodyMeasurements=q("body_measurements","measured_on");jobs.progressPhotos=q("progress_photos","taken_on");
+  }
+  jobs.staffAttendance=q("staff_attendance","attendance_date");
+  if(hasPerm("can_view_salary"))jobs.salaryPayments=q("salary_payments","paid_on");
+  if(hasPerm("can_view_financials"))jobs.expenses=q("expenses","expense_date");
+  if(hasPerm("can_use_pos"))Object.assign(jobs,{inventoryItems:q("inventory_items"),posSales:q("pos_sales"),posSaleItems:sb.from("pos_sale_items").select("*")});
+  if(hasPerm("classes"))jobs.directory=sb.from("staff_directory").select("*");
+  if(hasPerm("website"))jobs.plans=q("plans");
+  if(hasPerm("notices"))jobs.notices=q("notices");
+ }else if(S.role==="member"){
+  Object.assign(jobs,{
+   plans:q("plans"),classes:q("classes"),notices:q("notices"),
+   workoutPlans:q("workout_plans"),dietPlans:q("diet_plans"),
+   bodyMeasurements:q("body_measurements","measured_on"),progressPhotos:q("progress_photos","taken_on"),
+   members:q("members"),payments:q("payments","paid_on"),
+   attendance:q("attendance","checkin_date"),bookings:q("class_bookings","booking_date"),
+   events:q("membership_events"),notifications:q("notifications")
+  });
+ }
  const entries=Object.entries(jobs),results=await Promise.all(entries.map(([,p])=>p));
  const errors=[];
  entries.forEach(([k],i)=>{const r=results[i];if(r.error){errors.push(k+": "+r.error.message);return}
   S.data[k]=k==="settings"?(r.data||{gym_name:"7DaysFitness"}):k==="staff"&&S.role==="staff"?(r.data?[r.data]:[]):(r.data||[])});
- if(isOwner())S.data.directory=S.data.staff;
- if(isOwner())S.data.people=S.data.people||[];
+ if(isOwner()){S.data.directory=S.data.staff;S.data.people=S.data.people||[]}
  if(S.role==="staff"&&hasPerm("website")){const wt=await sb.rpc("list_website_trainers");if(!wt.error)S.data.websiteTrainers=wt.data||[]}
  if(errors.length){$("setupBanner").innerHTML="<b>Database setup incomplete.</b> Run <code>supabase/schema.sql</code> in Supabase SQL Editor, then sign in again.<br>"+esc(errors.join(" · "));
   $("setupBanner").classList.remove("hidden")}else $("setupBanner").classList.add("hidden");
