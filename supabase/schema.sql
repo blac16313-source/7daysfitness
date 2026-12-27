@@ -985,3 +985,19 @@ create policy public_plans_read on public.plans for select to anon,authenticated
 drop policy if exists public_settings_read on public.settings;
 create policy public_settings_read on public.settings for select to anon,authenticated
  using(id=1);
+
+
+-- 2026-12-27: secure phone/PIN login credentials (PIN hashes only; no plaintext PIN storage).
+create table if not exists public.gym_pin_credentials (
+ id uuid primary key default gen_random_uuid(),
+ user_id uuid not null unique references auth.users(id) on delete cascade,
+ phone text not null unique check(phone ~ '^[0-9]{10}$'),
+ pin_hash text not null,
+ pin_salt text not null,
+ failed_attempts integer not null default 0 check(failed_attempts>=0),
+ locked_until timestamptz,
+ updated_at timestamptz not null default now()
+);
+alter table public.gym_pin_credentials enable row level security;
+revoke all on public.gym_pin_credentials from anon,authenticated;
+grant all on public.gym_pin_credentials to service_role;
