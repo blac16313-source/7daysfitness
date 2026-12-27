@@ -129,6 +129,9 @@ Deno.serve(async (req) => {
     if (existingCredential?.user_id && existingCredential.user_id !== existingUserId)
       return json({ error: "This phone number is already linked to another gym login." }, 409);
 
+    const { error: prelinkError } = await admin.from(table).update({ phone, username }).eq("id", record.id);
+    if (prelinkError) throw prelinkError;
+
     let userId = existingUserId || existingCredential?.user_id || "";
     if (!userId) {
       const { data: created, error } = await admin.auth.admin.createUser({
