@@ -1199,7 +1199,7 @@ async function loadAll(show=true){
    staff:sb.rpc("owner_list_staff")
   });
  }else if(S.role==="staff"){
-  jobs.staff=sb.from("staff_self").select("*").maybeSingle();
+  jobs.staff=sb.rpc("my_staff_profile");
   if(hasPerm("members"))jobs.members=q("members");
   if(hasPerm("members"))jobs.freezeRequests=q("member_freeze_requests");
   if(hasPerm("payments")||hasPerm("attendance")||hasPerm("notifications")||hasPerm("reports")||hasPerm("plans"))
@@ -1220,7 +1220,7 @@ async function loadAll(show=true){
   if(hasPerm("can_view_salary"))jobs.salaryPayments=q("salary_payments","paid_on");
   if(hasPerm("can_view_financials"))jobs.expenses=q("expenses","expense_date");
   if(hasPerm("can_use_pos"))Object.assign(jobs,{inventoryItems:q("inventory_items"),posSales:q("pos_sales"),posSaleItems:sb.from("pos_sale_items").select("*")});
-  if(hasPerm("classes"))jobs.directory=sb.from("staff_directory").select("*");
+  if(hasPerm("classes"))jobs.directory=sb.rpc("staff_directory_for_app");
   if(hasPerm("website"))jobs.plans=q("plans");
   if(hasPerm("notices"))jobs.notices=q("notices");
  }else if(S.role==="member"){
