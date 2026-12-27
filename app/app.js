@@ -273,6 +273,30 @@ function pagePlans(){
  <div class="card"><div class="card-head"><div><h2>Expired membership tracking</h2><p>${S.data.members.filter(isExpired).length} expired · ${S.data.members.filter(m=>m.status==="Frozen").length} frozen / on hold</p></div><button class="btn small" data-nav="notifications">Send reminders</button></div>
  <div class="list">${S.data.members.filter(m=>isExpired(m)||m.status==="Frozen").map(m=>item(esc(m.name),`${esc(memberCode(m))} · ${esc(planName(m))} · till ${fmtD(m.expiry_date)} · ${esc(m.phone)}`,`<button class="btn small" data-renew="${m.id}">Renew</button>`,expiryPill(m))).join("")||empty("No expired or frozen memberships.")}</div></div>`;
 }
+
+function pageStore(){
+ const products=[...S.data.inventoryItems].filter(x=>x.is_active!==false).sort((a,b)=>a.name.localeCompare(b.name));
+ const low=products.filter(x=>Number(x.stock_qty||0)<=Number(x.low_stock_at||0));
+ const sales=[...S.data.posSales].sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||"")));
+ const shiftSales=sales.filter(x=>(x.created_at||"").slice(0,10)===today());
+ const cart=S.posCart||[],subtotal=cart.reduce((sum,x)=>sum+x.unit_price*x.quantity,0);
+ const canEdit=isOwner(),members=S.data.members||[];
+ return head("Store & POS","Supplement inventory, stock alerts and quick counter billing.",canEdit?addBtn("inventory","Add Product"):"")+
+ `<div class="stats">${stat("Products",products.length,"Active inventory","lime")}${stat("Low stock",low.length,"Reorder attention",low.length?"orange":"")}${stat("Bills today",shiftSales.length,"Your recorded sales")}${stat("Cart total",money(subtotal),"Before discount")}</div>
+ <div class="grid2"><div class="card"><div class="card-head"><div><h2>Products & inventory</h2><p>Live stock levels · low-stock threshold alerts</p></div>${canEdit?addBtn("inventory","Add Product"):""}</div>
+ <div class="list">${products.map(p=>item(esc(p.name),`${esc(p.category||"Product")} · SKU ${esc(p.sku||"—")} · Stock ${p.stock_qty} · Sell ${money(p.selling_price)}`,`${canEdit?editBtn("inventory",p.id):""}<button class="btn small primary" data-pos-add="${p.id}" ${Number(p.stock_qty)<=0?"disabled":""}>Add to bill</button>`,Number(p.stock_qty)<=Number(p.low_stock_at||0)?'<span class="pill warn">Low stock</span>':'<span class="pill">In stock</span>')).join("")||empty("No products added yet. Owner can add supplements and retail items here.")}</div></div>
+ <div class="card"><div class="card-head"><div><h2>Quick counter bill</h2><p>Stock is reduced only after the sale is confirmed by the server.</p></div></div>
+ <div class="list">${cart.map(x=>item(esc(x.name),money(x.unit_price)+" each · "+money(x.unit_price*x.quantity),`<button class="btn small" data-pos-qty="-1" data-item-id="${x.item_id}">−</button><span class="pill">${x.quantity}</span><button class="btn small" data-pos-qty="1" data-item-id="${x.item_id}">+</button><button class="btn small danger" data-pos-remove="${x.item_id}">Remove</button>`)).join("")||empty("Add a product from inventory to start a bill.")}</div>
+ <form id="posCheckoutForm" class="form-grid" style="margin-top:16px">
+ <label class="field"><span>Payment method</span><select name="payment_method"><option>Cash</option><option>UPI</option><option>Card</option><option>Online</option><option>Bank transfer</option></select></label>
+ <label class="field"><span>Discount (₹)</span><input name="discount" type="number" min="0" max="${subtotal}" step="0.01" value="0"></label>
+ ${hasPerm("can_manage_members")||canEdit?`<label class="field wide"><span>Member (optional)</span><select name="member_id"><option value="">Walk-in customer</option>${members.map(m=>`<option value="${m.id}">${esc(m.name)} · ${esc(m.phone)}</option>`).join("")}</select></label>`:""}
+ <div class="wide row" style="justify-content:space-between"><strong>Subtotal: ${money(subtotal)}</strong><button class="btn primary" type="submit" ${cart.length?"":"disabled"}>Complete sale · ${money(subtotal)}</button></div>
+ </form></div></div>
+ ${canEdit?`<div class="card"><div class="card-head"><div><h2>Stock attention</h2><p>Products at or below their reorder threshold.</p></div></div><div class="list">${low.map(p=>item(esc(p.name),`Only ${p.stock_qty} left · Alert at ${p.low_stock_at}`,editBtn("inventory",p.id),'<span class="pill warn">Reorder</span>')).join("")||empty("All products are above their low-stock thresholds.")}</div></div>`:""}
+ <div class="card"><div class="card-head"><div><h2>Recent POS bills</h2><p>${canEdit?"All recorded sales":"Your own counter sales"} · latest 20</p></div></div><div class="list">${sales.slice(0,20).map(x=>item(esc(x.invoice_no),`${fmtD(String(x.created_at||"").slice(0,10))} · ${esc(x.payment_method)} · ${money(x.total)}`,`<span class="pill">${money(x.total)}</span>`)).join("")||empty("No counter sales yet.")}</div></div>`;
+}
+
 function pagePayments(){
  const mine=S.role==="member"?S.data.payments.filter(p=>p.member_id===myMember()?.id):S.role==="staff"?S.data.payments.filter(p=>p.recorded_by===S.user?.id):S.data.payments;
  const list=[...mine].sort((a,b)=>(b.paid_on||"").localeCompare(a.paid_on||"")).filter(p=>match(memberName(p.member_id),p.method,p.note,p.payment_type,p.payment_status,p.receipt_no));
