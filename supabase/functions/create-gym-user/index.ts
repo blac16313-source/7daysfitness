@@ -89,6 +89,46 @@ Deno.serve(async (req) => {
       return json({ ok: true, token_hash: tokenHash, verification_type: "magiclink" });
     }
 
+    if (body.action === "change_pin") {
+      const pinAuthHeader = req.headers.get("Authorization") ?? "";
+      const pinCallerClient = createClient(url, anonKey, { global: { headers: { Authorization: pinAuthHeader } }, auth: { persistSession: false } });
+      const { data: { user: pinCaller }, error: pinCallerError } = await pinCallerClient.auth.getUser();
+      if (pinCallerError || !pinCaller) return json({ error: "Sign in before changing your PIN." }, 401);
+      const { data: pinProfile } = await admin.from("profiles").select("role").eq("id", pinCaller.id).maybeSingle();
+      if (!pinProfile || !["staff", "member"].includes(pinProfile.role)) return json({ error: "Only staff and member accounts use a PIN." }, 403);
+      if (pinProfile.role === "staff") {
+        const { data: staff } = await admin.from("staff").select("status").eq("user_id", pinCaller.id).maybeSingle();
+        if (!staff || staff.status !== "Active") return json({ error: "This staff account is inactive." }, 403);
+      } else {
+        const { data: member } = await admin.from("members").select("id").eq("user_id", pinCaller.id).maybeSingle();
+        if (!member) return json({ error: "No active member login is linked to this account." }, 403);
+      }
+      const oldPin = String(body.old_pin ?? ""), newPin = String(body.new_pin ?? "");
+      if (!/^\d{4}$/.test(oldPin) || !/^\d{4}$/.test(newPin)) return json({ error: "Enter your current PIN and a new 4-digit PIN." }, 400);
+      if (oldPin === newPin) return json({ error: "Choose a different PIN." }, 400);
+      const { data: credential, error: credentialError } = await admin.from("gym_pin_credentials")
+        .select("phone,pin_hash,pin_salt,failed_attempts,locked_until").eq("user_id", pinCaller.id).maybeSingle();
+      if (credentialError) throw credentialError;
+      if (!credential) return json({ error: "No PIN is set for this account. Contact the front desk." }, 404);
+      if (credential.locked_until && new Date(credential.locked_until).getTime() > Date.now())
+        return json({ error: "PIN changes are locked temporarily after failed attempts." }, 429);
+      const candidate = await pinHash(oldPin, credential.pin_salt, serviceKey);
+      if (!safeEqual(candidate, credential.pin_hash)) {
+        const failed = Number(credential.failed_attempts || 0) + 1;
+        const lockedUntil = failed >= 5 ? new Date(Date.now() + 15 * 60 * 1000).toISOString() : null;
+        await admin.from("gym_pin_credentials").update({
+          failed_attempts: lockedUntil ? 0 : failed, locked_until: lockedUntil, updated_at: new Date().toISOString(),
+        }).eq("user_id", pinCaller.id);
+        return json({ error: lockedUntil ? "Too many incorrect attempts. PIN changes are locked for 15 minutes." : "Current PIN is incorrect." }, 401);
+      }
+      const salt = randomHex(16), hash = await pinHash(newPin, salt, serviceKey);
+      const { error: updatePinError } = await admin.from("gym_pin_credentials").update({
+        pin_hash: hash, pin_salt: salt, failed_attempts: 0, locked_until: null, updated_at: new Date().toISOString(),
+      }).eq("user_id", pinCaller.id);
+      if (updatePinError) throw updatePinError;
+      return json({ ok: true, message: "Your login PIN has been changed." });
+    }
+
     if (body.action !== "issue_pin") return json({ error: "Unknown action." }, 400);
     const authHeader = req.headers.get("Authorization") ?? "";
     const callerClient = createClient(url, anonKey, { global: { headers: { Authorization: authHeader } }, auth: { persistSession: false } });
