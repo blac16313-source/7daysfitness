@@ -131,6 +131,10 @@ Deno.serve(async (req) => {
     }
 
     const existingUserId = String(record.user_id ?? "");
+    if (existingUserId) {
+      const { data: linkedProfile } = await admin.from("profiles").select("role").eq("id", existingUserId).maybeSingle();
+      if (linkedProfile && linkedProfile.role !== kind) return json({ error: "This phone login is already assigned to a different gym role. Ask the owner to resolve the account first." }, 409);
+    }
     const email = loginEmail(phone);
     const username = loginUsername(phone);
     const { data: existingCredential, error: credentialError } = await admin.from("gym_pin_credentials")
@@ -140,13 +144,13 @@ Deno.serve(async (req) => {
       return json({ error: "This phone number is already linked to another gym login." }, 409);
 
     const [sameMembers, sameStaff] = await Promise.all([
-      admin.from("members").select("id").eq("phone", phone),
-      admin.from("staff").select("id").eq("phone", phone),
+      admin.from("members").select("id,user_id").eq("phone", phone),
+      admin.from("staff").select("id,user_id").eq("phone", phone),
     ]);
     if (sameMembers.error) throw sameMembers.error;
     if (sameStaff.error) throw sameStaff.error;
-    const duplicateMember = (sameMembers.data ?? []).some((x: { id: string }) => !(kind === "member" && x.id === record!.id));
-    const duplicateStaff = (sameStaff.data ?? []).some((x: { id: string }) => !(kind === "staff" && x.id === record!.id));
+    const duplicateMember = (sameMembers.data ?? []).some((x: { id: string; user_id: string | null }) => !(kind === "member" && x.id === record!.id) && (!existingUserId || x.user_id !== existingUserId));
+    const duplicateStaff = (sameStaff.data ?? []).some((x: { id: string; user_id: string | null }) => !(kind === "staff" && x.id === record!.id) && (!existingUserId || x.user_id !== existingUserId));
     if (duplicateMember || duplicateStaff) return json({ error: "This mobile number is already attached to another gym record. Resolve the duplicate before issuing a login." }, 409);
 
     const { error: prelinkError } = await admin.from(table).update({ phone, username }).eq("id", record.id);
@@ -177,6 +181,7 @@ Deno.serve(async (req) => {
     const patch: Record<string, unknown> = { name, phone, username, user_id: userId, status: "Active" };
     if (kind === "staff") {
       patch.role = String(body.staff_role || record.role || "Front Desk");
+      patch.joining_date = record.joining_date || new Date().toISOString().slice(0, 10);
       patch.salary = body.salary === undefined ? record.salary : (body.salary === "" ? null : Number(body.salary));
       patch.permissions = body.permissions ?? record.permissions ?? {};
       patch.is_trainer = patch.role === "Trainer";
