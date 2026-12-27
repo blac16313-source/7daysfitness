@@ -8,7 +8,7 @@ Supabase. Static HTML/CSS/JS — deploy the repo as-is (e.g. Vercel / GitHub Pag
 
 - **Owner:** Google sign-in for the approved owner account; full gym cockpit, collections and expenses, member lifecycle, enquiries, attendance/QR, plans, training, store/POS, finance, staff, permissions, settings and migration.
 - **Staff:** phone + 4-digit PIN sign-in. The owner creates staff records and issues/resets PINs. Each staff dashboard and data query follows its permissions; salary, P&L and other sensitive figures stay hidden unless explicitly granted.
-- **Members:** phone + 4-digit PIN sign-in. Staff can issue/reset a PIN from an existing member record. Members see only their own membership, entry QR, training, body progress, payments, receipts, attendance and profile.
+- **Members:** phone + 4-digit PIN sign-in. Staff can issue/reset a PIN from an existing member record. Members see only their own membership, entry QR, training, body progress, payments, receipts, attendance and profile. They can update only their emergency contact/photo and change their own PIN; protected identity and health fields remain gym-managed.
 - **Trainer workflows:** authorised trainers can assign workout plans, diet plans and body measurements only to members assigned to their trainer profile. Members see those records in My Training.
 - **Notifications:** expiry, payment due, renewal and birthday reminders use real records with ready WhatsApp/SMS links and a saved queue/log. Automatic sending needs a provider account; no automatic-send claim is made.
 - **PWA:** only `/app/` is installable. Live gym data loads from Supabase; member/payment/attendance exports and receipts are available.
@@ -19,7 +19,7 @@ Real authentication only — no demo bypass or public self-registration.
 ## One-time setup
 
 1. **Database:** run all of `supabase/schema.sql` in Supabase SQL Editor. It is idempotent and includes the PIN credential store, owner-only Google OAuth trigger, granular staff permissions, trainer assignment policies, public-view hardening, and the existing gym modules. Do not expose or grant access to `gym_pin_credentials`.
-2. **Authentication:** enable Google OAuth for the gym owner and keep the Email provider enabled for the server-side magic-link exchange used after PIN verification. The database trigger allows only the two configured owner email addresses to create Google sessions. Staff and members use phone + PIN. Keep public sign-up disabled.
+2. **Authentication:** enable Google OAuth for the gym owner and keep the Email provider enabled for the server-side magic-link exchange used after PIN verification. The database trigger allows only the two configured owner email addresses to create Google sessions. Staff and members use phone + PIN. Keep public sign-up disabled. Owner can separately grant expired/frozen attendance override permission.
 3. **Deploy the secure PIN function once:** from the linked Supabase project run:
    `supabase functions deploy create-gym-user --no-verify-jwt`
    The function accepts public PIN-login requests but verifies the caller's JWT and role before issuing/resetting PINs. It uses the server-side service-role key only inside the Edge Function. Never place that key in the website.
