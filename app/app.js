@@ -1099,6 +1099,14 @@ async function init(){
  if(profileError||!profile){
   $("loginScreen").classList.remove("hidden");$("loginError").textContent=profileError?.message||"Your account profile was not created. Please contact the gym owner."; $("loginError").classList.remove("hidden");return;
  }
+ const providers=S.user.app_metadata?.providers||[];
+ const usedGoogle=S.user.app_metadata?.provider==="google"||providers.includes("google");
+ if(profile.role!=="owner"&&usedGoogle){
+  await sb.auth.signOut();
+  $("loginScreen").classList.remove("hidden");$("appShell").classList.add("hidden");
+  $("loginError").textContent="Staff and members must sign in with their registered phone number and 4-digit PIN. Google sign-in is for the gym owner.";
+  $("loginError").classList.remove("hidden");return;
+ }
  S.profile=profile;S.role=profile.role||"member";
  S.page=isOwner()?"people":S.role==="staff"?"members":"overview";
  S.mustCompleteProfile=!profile.profile_completed&&S.role!=="owner";
