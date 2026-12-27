@@ -1577,7 +1577,8 @@ returns uuid language plpgsql security definer set search_path=public as $$
 declare mid uuid:=public.my_member_id(); rid uuid;
 begin
  if public.current_app_role()<>'member' or mid is null then raise exception 'Only a linked member can request a freeze.'; end if;
- if p_start is null or p_end is null or p_end<p_start then raise exception 'Choose a valid freeze date range.'; end if;
+ if p_start is null or p_end is null or p_end<p_start or p_start<(now() at time zone 'Asia/Kolkata')::date then raise exception 'Choose a valid future freeze date range.'; end if;
+ if not exists(select 1 from public.members where id=mid and status='Active') then raise exception 'Only active memberships can request a freeze.'; end if;
  if exists(select 1 from public.member_freeze_requests where member_id=mid and status='Pending') then
   raise exception 'You already have a pending freeze request.';
  end if;
