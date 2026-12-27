@@ -379,6 +379,7 @@ function pageReports(){
  const sel=months.find(m=>m.key===repMonth)||{revenue:collection(d.payments.filter(p=>(p.paid_on||"").slice(0,7)===repMonth)),
   newMembers:d.members.filter(m=>(m.join_date||"").slice(0,7)===repMonth).length,
   attendance:d.attendance.filter(a=>a.checkin_date.slice(0,7)===repMonth).length};
+ const monthExpenses=(d.expenses||[]).filter(x=>(x.expense_date||"").slice(0,7)===repMonth).reduce((sum,x)=>sum+Number(x.amount||0),0);
  const maxRev=Math.max(1,...months.map(m=>Math.abs(m.revenue))),maxNew=Math.max(1,...months.map(m=>m.newMembers)),
   maxAtt=Math.max(1,...months.map(m=>m.attendance)),maxGrowth=Math.max(1,...months.map(m=>m.growth));
  const pending=d.payments.filter(p=>p.payment_type!=="Refund"&&Number(p.due_amount||0)>0);
@@ -397,6 +398,7 @@ function pageReports(){
  `<div class="stats">${stat("Monthly collections",money(sel.revenue),repMonth+" · cash received, net of refunds","lime")}
  ${stat("New members",sel.newMembers,"Joined in "+repMonth)}${stat("Attendance",sel.attendance,"Visits in "+repMonth)}
  ${stat("Pending fees",money(totalPending()),pending.length+" partial payments","orange")}
+ ${stat("Operating expenses",money(monthExpenses),repMonth+" recorded expenses")}${stat("Cash surplus",money(sel.revenue-monthExpenses),"Collections received minus expenses; not accrual P&L","orange")}
  ${stat("Total members",d.members.length,d.members.filter(isActiveMember).length+" active · "+expired.length+" expired","lime")}
  ${stat("Expiry next 30 days",expiry30.length,"Renewal pipeline")}${stat("Today collection",money(collection(d.payments.filter(p=>p.paid_on===t))),"Daily collection")}
  ${stat("Member growth",months[5].growth+" total","+"+months.reduce((a,m)=>a+m.newMembers,0)+" in 6 months","orange")}</div>
