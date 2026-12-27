@@ -19,7 +19,7 @@ Real authentication only — no demo bypass or public self-registration.
 ## One-time setup
 
 1. **Database:** run all of `supabase/schema.sql` in Supabase SQL Editor. It is idempotent and includes the PIN credential store, owner-only Google OAuth trigger, granular staff permissions, trainer assignment policies, public-view hardening, and the existing gym modules. Do not expose or grant access to `gym_pin_credentials`.
-2. **Authentication:** enable Google OAuth for the gym owner. The database trigger allows only the two configured owner email addresses to create Google sessions. Staff and members use phone + PIN. Keep public sign-up disabled.
+2. **Authentication:** enable Google OAuth for the gym owner and keep the Email provider enabled for the server-side magic-link exchange used after PIN verification. The database trigger allows only the two configured owner email addresses to create Google sessions. Staff and members use phone + PIN. Keep public sign-up disabled.
 3. **Deploy the secure PIN function once:** from the linked Supabase project run:
    `supabase functions deploy create-gym-user --no-verify-jwt`
    The function accepts public PIN-login requests but verifies the caller's JWT and role before issuing/resetting PINs. It uses the server-side service-role key only inside the Edge Function. Never place that key in the website.
