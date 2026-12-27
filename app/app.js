@@ -420,7 +420,7 @@ function pageProfile(){
  <div class="list">${item("Mobile",esc(m.phone))}${item("Login username",esc(recordUsername(m)||S.user?.email||"—"))}
  ${item("Age / Gender",esc((ageOf(m)??"—")+" · "+(m.gender||"—")))}${item("Address",esc(m.address||"—"))}
  ${item("Emergency contact",esc((m.emergency_name||"—")+" "+(m.emergency_phone||"")))}
- ${item("Goal",esc(m.goal||"—"))}${item("Pending fees",money(pendingOf(m)))}</div></div>`;
+ ${item("Goal",esc(m.goal||"—"))}${item("Pending fees",money(pendingOf(m)))}</div></div><div class="card"><div class="card-head"><div><h2>My attendance history</h2><p>Recent gym visits</p></div></div><div class="list">${S.data.attendance.filter(a=>a.member_id===m.id).sort((a,b)=>b.checkin_date.localeCompare(a.checkin_date)).slice(0,15).map(a=>item(fmtD(a.checkin_date),esc(a.source||"Gym entry")+(a.checked_out_at?" · Checked out":" · Checked in"))).join("")||empty("Your visits will appear here after your first check-in.")}</div></div>`;
 }
 function notifSuggestions(){
  const t=today(),out=[],gym=S.data.settings.gym_name||"7DaysFitness";
