@@ -885,7 +885,8 @@ drop policy if exists workout_member_own on public.workout_plans;
 drop policy if exists diet_member_own on public.diet_plans;
 drop policy if exists measurements_member_own on public.body_measurements;
 create policy workout_member_own on public.workout_plans for select to authenticated using(member_id=public.my_member_id());
-create policy workout_staff_read on public.workout_plans for select to authenticated using(public.staff_permission('plans'));
+create policy workout_staff_read on public.workout_plans for select to authenticated
+ using(public.staff_permission('plans') and exists(select 1 from public.members m where m.id=member_id and m.trainer_id=public.my_staff_id()));
 create policy workout_staff_insert on public.workout_plans for insert to authenticated
  with check(public.staff_permission('plans') and trainer_id=public.my_staff_id()
  and exists(select 1 from public.members m where m.id=member_id and m.trainer_id=public.my_staff_id()));
@@ -896,7 +897,8 @@ create policy workout_staff_update on public.workout_plans for update to authent
  and exists(select 1 from public.members m where m.id=member_id and m.trainer_id=public.my_staff_id()));
 
 create policy diet_member_own on public.diet_plans for select to authenticated using(member_id=public.my_member_id());
-create policy diet_staff_read on public.diet_plans for select to authenticated using(public.staff_permission('plans'));
+create policy diet_staff_read on public.diet_plans for select to authenticated
+ using(public.staff_permission('plans') and exists(select 1 from public.members m where m.id=member_id and m.trainer_id=public.my_staff_id()));
 create policy diet_staff_insert on public.diet_plans for insert to authenticated
  with check(public.staff_permission('plans') and trainer_id=public.my_staff_id()
  and exists(select 1 from public.members m where m.id=member_id and m.trainer_id=public.my_staff_id()));
@@ -907,7 +909,8 @@ create policy diet_staff_update on public.diet_plans for update to authenticated
  and exists(select 1 from public.members m where m.id=member_id and m.trainer_id=public.my_staff_id()));
 
 create policy measurements_member_own on public.body_measurements for select to authenticated using(member_id=public.my_member_id());
-create policy measurements_staff_read on public.body_measurements for select to authenticated using(public.staff_permission('plans'));
+create policy measurements_staff_read on public.body_measurements for select to authenticated
+ using(public.staff_permission('plans') and exists(select 1 from public.members m where m.id=member_id and m.trainer_id=public.my_staff_id()));
 create policy measurements_staff_insert on public.body_measurements for insert to authenticated
  with check(public.staff_permission('plans') and exists(select 1 from public.members m where m.id=member_id and m.trainer_id=public.my_staff_id()));
 create policy measurements_staff_update on public.body_measurements for update to authenticated
