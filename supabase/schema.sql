@@ -1205,3 +1205,26 @@ begin
 end $$;
 revoke all on function public.record_pos_sale(jsonb,text,uuid,numeric) from public,anon;
 grant execute on function public.record_pos_sale(jsonb,text,uuid,numeric) to authenticated;
+
+
+-- Salary is not directly selectable from the staff table. The self view exposes
+-- no salary column value; a permission-checked RPC returns only the caller's own salary.
+create or replace view public.staff_self with (security_invoker=true) as
+ select id,name,phone,email,role,is_trainer,specialty,bio,is_public,status,photo_url,
+        date_of_birth,joining_date,address,emergency_name,emergency_phone,
+        null::numeric as salary,salary_day,permissions,branch_id,username,
+        website_sort,user_id,created_at
+ from public.staff where user_id=auth.uid();
+
+revoke select on public.staff from authenticated;
+grant select(id,name,phone,email,role,is_trainer,specialty,bio,is_public,status,photo_url,
+ date_of_birth,joining_date,address,emergency_name,emergency_phone,salary_day,permissions,
+ branch_id,username,website_sort,user_id,created_at) on public.staff to authenticated;
+
+create or replace function public.my_staff_salary() returns numeric
+language sql stable security definer set search_path=public as $$
+ select case when public.staff_permission('can_view_salary') then s.salary else null end
+ from public.staff s where s.user_id=auth.uid() limit 1
+$$;
+revoke all on function public.my_staff_salary() from public,anon;
+grant execute on function public.my_staff_salary() to authenticated;
