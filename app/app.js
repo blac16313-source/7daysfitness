@@ -280,6 +280,7 @@ function pageStaffProfile(){
  <div class="card"><div class="card-head"><div><h2>My attendance history</h2></div></div>
   <div class="list">${att.slice(0,20).map(x=>item(fmtD(x.attendance_date),esc(x.source||"Manual")+(x.checked_out_at?" · Checked out":" · Present"))).join("")||empty("No attendance yet.")}</div></div></div>
  ${hasPerm("can_view_salary")?`<div class="card"><div class="card-head"><div><h2>My salary details</h2><p>Visible because the owner enabled this permission.</p></div></div><div class="stats">${stat("Gross",money(salaryCalc(st).gross),"Monthly base")}${stat("Deductions",money(salaryCalc(st).deduction),"Half-day / absent")}${stat("Estimated payable",money(salaryCalc(st).net),"This month","lime")}</div><div class="list">${S.data.salaryPayments.filter(x=>x.staff_id===st.id).sort((x,y)=>String(y.paid_on||"").localeCompare(String(x.paid_on||""))).map(x=>item(money(x.amount)+" · "+esc(x.salary_month),fmtD(x.paid_on)+" · "+esc(x.method)+" · "+esc(x.receipt_no||""), "",statusPill(x.status))).join("")||empty("No salary payments recorded yet.")}</div></div>`:""}
+ <div class="card"><div class="card-head"><div><h2>Change login PIN</h2><p>Choose a new 4-digit PIN. Keep it private.</p></div></div><form id="changePinForm" class="form-grid"><label class="field"><span>Current PIN</span><input name="old_pin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required></label><label class="field"><span>New PIN</span><input name="new_pin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required></label><div class="form-actions"><button class="btn primary" type="submit">Update PIN</button></div></form></div>
 `;
 }
 
@@ -478,7 +479,7 @@ function pageProfile(){
  <div class="list">${item("Mobile",esc(m.phone))}${item("Login phone",esc(m.phone||"—"))}
  ${item("Age / Gender",esc((ageOf(m)??"—")+" · "+(m.gender||"—")))}${item("Address",esc(m.address||"—"))}
  ${item("Emergency contact",esc((m.emergency_name||"—")+" "+(m.emergency_phone||"")))}
- ${item("Goal",esc(m.goal||"—"))}${item("Pending fees",money(pendingOf(m)))}</div></div><div class="card"><div class="card-head"><div><h2>My attendance history</h2><p>Recent gym visits</p></div></div><div class="list">${S.data.attendance.filter(a=>a.member_id===m.id).sort((a,b)=>b.checkin_date.localeCompare(a.checkin_date)).slice(0,15).map(a=>item(fmtD(a.checkin_date),esc(a.source||"Gym entry")+(a.checked_out_at?" · Checked out":" · Checked in"))).join("")||empty("Your visits will appear here after your first check-in.")}</div></div>`;
+ ${item("Goal",esc(m.goal||"—"))}${item("Pending fees",money(pendingOf(m)))}</div></div><div class="card"><div class="card-head"><div><h2>Change login PIN</h2><p>Choose a new 4-digit PIN. Keep it private.</p></div></div><form id="changePinForm" class="form-grid"><label class="field"><span>Current PIN</span><input name="old_pin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required></label><label class="field"><span>New PIN</span><input name="new_pin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required></label><div class="form-actions"><button class="btn primary" type="submit">Update PIN</button></div></form></div><div class="card"><div class="card-head"><div><h2>My attendance history</h2><p>Recent gym visits</p></div></div><div class="list">${S.data.attendance.filter(a=>a.member_id===m.id).sort((a,b)=>b.checkin_date.localeCompare(a.checkin_date)).slice(0,15).map(a=>item(fmtD(a.checkin_date),esc(a.source||"Gym entry")+(a.checked_out_at?" · Checked out":" · Checked in"))).join("")||empty("Your visits will appear here after your first check-in.")}</div></div>`;
 }
 function notifSuggestions(){
  const t=today(),out=[],gym=S.data.settings.gym_name||"7DaysFitness";
@@ -1164,6 +1165,7 @@ document.addEventListener("submit",async e=>{
   }catch(err){alert("Could not save your profile: "+err.message);btn.disabled=false;btn.textContent="Save my profile"}
   return;
  }
+ if(e.target.id==="changePinForm"){e.preventDefault();const v=Object.fromEntries(new FormData(e.target).entries()),btn=e.target.querySelector('[type="submit"]');btn.disabled=true;btn.textContent="Updating PIN…";try{const {data,error}=await sb.functions.invoke("create-gym-user",{body:{action:"change_pin",old_pin:v.old_pin,new_pin:v.new_pin}});if(error)throw new Error(error.message);if(data?.error)throw new Error(data.error);e.target.reset();toast("Login PIN changed ✓")}catch(err){alert(err.message)}finally{btn.disabled=false;btn.textContent="Update PIN"}return}
  if(e.target.id==="profileForm"){e.preventDefault();const v=Object.fromEntries(new FormData(e.target).entries());
   const ph=await photoFromForm(e.target);if(ph)v.photo_url=ph;
   try{
