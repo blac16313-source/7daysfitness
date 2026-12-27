@@ -1146,8 +1146,9 @@ async function loadAll(show=true){
   });
  }else if(S.role==="staff"){
   jobs.staff=sb.from("staff_self").select("*").maybeSingle();
-  if(hasPerm("members")||hasPerm("payments")||hasPerm("attendance")||hasPerm("notifications")||hasPerm("reports")||hasPerm("plans"))
-   jobs.members=q("members");
+  if(hasPerm("members"))jobs.members=q("members");
+  else if(hasPerm("payments")||hasPerm("attendance")||hasPerm("notifications")||hasPerm("reports")||hasPerm("plans"))
+   jobs.memberSummary=sb.rpc("staff_visible_members");
   if(hasPerm("payments")||hasPerm("reports"))jobs.payments=q("payments","paid_on");
   if(hasPerm("attendance"))jobs.attendance=q("attendance","checkin_date");
   if(hasPerm("classes")){jobs.classes=q("classes");jobs.bookings=q("class_bookings","booking_date")}
@@ -1179,6 +1180,7 @@ async function loadAll(show=true){
  const entries=Object.entries(jobs),results=await Promise.all(entries.map(([,p])=>p));
  const errors=[];
  entries.forEach(([k],i)=>{const r=results[i];if(r.error){errors.push(k+": "+r.error.message);return}
+  if(k==="memberSummary"){S.data.members=r.data||[];return}
   S.data[k]=k==="settings"?(r.data||{gym_name:"7DaysFitness"}):k==="staff"&&S.role==="staff"?(r.data?[r.data]:[]):(r.data||[])});
  if(S.role==="staff"&&hasPerm("can_view_salary")&&S.data.staff[0]){
   const {data:ownSalary,error:salaryError}=await sb.rpc("my_staff_salary");
