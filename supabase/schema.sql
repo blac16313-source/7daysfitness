@@ -1542,3 +1542,73 @@ grant execute on function public.update_my_member_contact(text,text,text) to aut
 -- is the only member self-edit path.
 revoke all on function public.update_my_member_profile(text,text,text,text,text) from public,anon,authenticated;
 revoke all on function public.update_my_member_profile_v2(text,text,text,text,text,text,date,integer,text,text) from public,anon,authenticated;
+
+
+-- Member freeze requests: members request; owner or member-authorised staff review.
+create table if not exists public.member_freeze_requests (
+ id uuid primary key default gen_random_uuid(),
+ member_id uuid not null references public.members(id) on delete cascade,
+ requested_start date not null,
+ requested_end date not null,
+ reason text,
+ status text not null default 'Pending' check(status in ('Pending','Approved','Rejected')),
+ review_note text,
+ reviewed_by uuid references auth.users(id) on delete set null,
+ reviewed_at timestamptz,
+ created_at timestamptz not null default now(),
+ check(requested_end>=requested_start)
+);
+create index if not exists member_freeze_requests_status_idx on public.member_freeze_requests(status,created_at desc);
+alter table public.member_freeze_requests enable row level security;
+drop policy if exists freeze_requests_owner_all on public.member_freeze_requests;
+create policy freeze_requests_owner_all on public.member_freeze_requests for all to authenticated
+ using(public.is_owner()) with check(public.is_owner());
+drop policy if exists freeze_requests_member_read on public.member_freeze_requests;
+create policy freeze_requests_member_read on public.member_freeze_requests for select to authenticated
+ using(member_id=public.my_member_id());
+drop policy if exists freeze_requests_member_insert on public.member_freeze_requests;
+create policy freeze_requests_member_insert on public.member_freeze_requests for insert to authenticated
+ with check(member_id=public.my_member_id() and status='Pending');
+drop policy if exists freeze_requests_staff_read on public.member_freeze_requests;
+create policy freeze_requests_staff_read on public.member_freeze_requests for select to authenticated
+ using(public.staff_permission('members'));
+drop policy if exists freeze_requests_staff_update on public.member_freeze_requests;
+create policy freeze_requests_staff_update on public.member_freeze_requests for update to authenticated
+ using(public.staff_permission('members')) with check(public.staff_permission('members'));
+grant select,insert,update on public.member_freeze_requests to authenticated;
+
+create or replace function public.request_member_freeze(p_start date,p_end date,p_reason text default null)
+returns uuid language plpgsql security definer set search_path=public as $$
+declare mid uuid:=public.my_member_id(); rid uuid;
+begin
+ if public.current_app_role()<>'member' or mid is null then raise exception 'Only a linked member can request a freeze.'; end if;
+ if p_start is null or p_end is null or p_end<p_start then raise exception 'Choose a valid freeze date range.'; end if;
+ if exists(select 1 from public.member_freeze_requests where member_id=mid and status='Pending') then
+  raise exception 'You already have a pending freeze request.';
+ end if;
+ insert into public.member_freeze_requests(member_id,requested_start,requested_end,reason)
+  values(mid,p_start,p_end,nullif(trim(p_reason),'')) returning id into rid;
+ return rid;
+end $$;
+revoke all on function public.request_member_freeze(date,date,text) from public,anon;
+grant execute on function public.request_member_freeze(date,date,text) to authenticated;
+
+create or replace function public.review_member_freeze_request(p_request_id uuid,p_approved boolean,p_note text default null)
+returns void language plpgsql security definer set search_path=public as $$
+declare r public.member_freeze_requests%rowtype;
+begin
+ if not public.is_owner() and not public.staff_permission('members') then
+  raise exception 'Members permission is required to review freeze requests.';
+ end if;
+ select * into r from public.member_freeze_requests where id=p_request_id for update;
+ if not found then raise exception 'Freeze request not found.'; end if;
+ if r.status<>'Pending' then raise exception 'This freeze request has already been reviewed.'; end if;
+ update public.member_freeze_requests set status=case when p_approved then 'Approved' else 'Rejected' end,
+  review_note=nullif(trim(p_note),''),reviewed_by=auth.uid(),reviewed_at=now() where id=p_request_id;
+ if p_approved then
+  update public.members set status='Frozen',freeze_start=r.requested_start,freeze_end=r.requested_end,
+   frozen_days=(r.requested_end-r.requested_start)+1 where id=r.member_id;
+ end if;
+end $$;
+revoke all on function public.review_member_freeze_request(uuid,boolean,text) from public,anon;
+grant execute on function public.review_member_freeze_request(uuid,boolean,text) to authenticated;
