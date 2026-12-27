@@ -67,6 +67,16 @@ Deno.serve(async (req) => {
 
       const { data: authUser, error: authUserError } = await admin.auth.admin.getUserById(credential.user_id);
       if (authUserError || !authUser.user) return json({ error: "This login is inactive. Please contact the gym owner." }, 403);
+      const { data: profile } = await admin.from("profiles").select("role").eq("id", credential.user_id).maybeSingle();
+      if (profile?.role === "staff") {
+        const { data: staff } = await admin.from("staff").select("id,status").eq("user_id", credential.user_id).maybeSingle();
+        if (!staff || staff.status !== "Active") return json({ error: "This staff login is inactive. Contact the gym owner." }, 403);
+      } else if (profile?.role === "member") {
+        const { data: member } = await admin.from("members").select("id").eq("user_id", credential.user_id).maybeSingle();
+        if (!member) return json({ error: "This member login is no longer linked. Contact the front desk." }, 403);
+      } else {
+        return json({ error: "This account must use the owner sign-in method." }, 403);
+      }
       const { data: link, error: linkError } = await admin.auth.admin.generateLink({
         type: "magiclink", email: authUser.user.email!,
       });
@@ -148,8 +158,13 @@ Deno.serve(async (req) => {
         email, password: randomPassword(), email_confirm: true,
         user_metadata: { full_name: name, phone, role: kind },
       });
-      if (error) throw error;
-      userId = created.user.id;
+      if (error) {
+        const { data: listed, error: listError } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
+        if (listError) throw error;
+        const match = listed.users.find((u) => (u.email ?? "").toLowerCase() === email.toLowerCase());
+        if (!match) throw error;
+        userId = match.id;
+      } else userId = created.user.id;
     }
 
     const pin = randomPin(), salt = randomHex(16), hash = await pinHash(pin, salt, serviceKey);
