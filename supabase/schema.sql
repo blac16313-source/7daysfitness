@@ -1704,3 +1704,8 @@ begin
 end $$;
 revoke all on function public.update_my_staff_profile(text,text,text,text) from public,anon;
 grant execute on function public.update_my_staff_profile(text,text,text,text) to authenticated;
+
+
+alter table public.body_measurements add column if not exists hips_cm numeric;
+alter table public.body_measurements add column if not exists biceps_cm numeric;
+alter table public.body_measurements add column if not exists thighs_cm numeric;
