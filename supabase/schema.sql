@@ -1001,3 +1001,48 @@ create table if not exists public.gym_pin_credentials (
 alter table public.gym_pin_credentials enable row level security;
 revoke all on public.gym_pin_credentials from anon,authenticated;
 grant all on public.gym_pin_credentials to service_role;
+
+
+-- Google OAuth is reserved for the two gym-owner accounts.
+-- Staff/member Auth users are created only after an existing gym record is linked
+-- to a phone-based PIN login by the server function.
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path=public as $$
+declare
+  uname text;
+  resolved_role text;
+  nm text;
+begin
+  if lower(coalesce(new.email,'')) in ('blac16313@gmail.com','7daysfitnessclub22@gmail.com') then
+    resolved_role := 'owner';
+  elsif lower(coalesce(new.email,'')) like '%@7daysfitness.local' then
+    uname := replace(lower(new.email),'.local','');
+    if exists(select 1 from public.staff where user_id is null and
+      (lower(coalesce(email,''))=lower(new.email) or lower(coalesce(username,''))=uname)) then
+      resolved_role := 'staff';
+    elsif exists(select 1 from public.members where user_id is null and
+      (lower(coalesce(email,''))=lower(new.email) or lower(coalesce(username,''))=uname)) then
+      resolved_role := 'member';
+    else
+      raise exception 'Gym login must be provisioned by the owner or authorised staff.';
+    end if;
+  else
+    raise exception 'Google sign-in is reserved for gym owners. Staff and members must use phone and PIN.';
+  end if;
+
+  nm := coalesce(nullif(trim(new.raw_user_meta_data->>'full_name'),''),nullif(trim(new.raw_user_meta_data->>'name'),''),split_part(coalesce(new.email,''),'@',1));
+  insert into public.profiles(id,email,full_name,role,profile_completed)
+    values(new.id,new.email,nm,resolved_role,resolved_role='owner')
+    on conflict(id) do update set email=excluded.email,
+      full_name=coalesce(public.profiles.full_name,excluded.full_name),
+      role=excluded.role;
+
+  if resolved_role='staff' then
+    update public.staff set user_id=new.id where user_id is null
+      and (lower(coalesce(email,''))=lower(new.email) or lower(coalesce(username,''))=uname);
+  elsif resolved_role='member' then
+    update public.members set user_id=new.id where user_id is null
+      and (lower(coalesce(email,''))=lower(new.email) or lower(coalesce(username,''))=uname);
+  end if;
+  return new;
+end $$;
