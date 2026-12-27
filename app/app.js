@@ -963,7 +963,7 @@ async function saveForm(e,type){
  const initialPayment=type==="member"&&!editing&&(isOwner()||hasPerm("payments"))?{total_fee:Number(values.initial_total_fee||S.data.plans.find(p=>p.id===values.plan_id)?.price||0),amount:Number(values.initial_paid_amount||0),method:values.initial_payment_method||"Cash"}:null;
  delete values.initial_total_fee;delete values.initial_paid_amount;delete values.initial_payment_method;
  if(type==="member"||type==="staff"){const ph=await photoFromForm(e.target);if(ph)values.photo_url=ph}
-  if(["workout","diet","measurement"].includes(type)&&!isOwner()){values.trainer_id=myStaff()?.id||null;if(!values.trainer_id)throw new Error("Your staff profile is not linked to a trainer record.")}
+  if(["workout","diet"].includes(type)&&!isOwner()){values.trainer_id=myStaff()?.id||null;if(!values.trainer_id)throw new Error("Your staff profile is not linked to a trainer record.")}
   if(type==="class"){const cf=e.target.elements.photo_file?.files?.[0];if(cf)values.image_url=await uploadWebsiteImage(cf,"classes")}
  try{
    if(type==="payment"&&!editing)values.recorded_by=S.user?.id||null;
