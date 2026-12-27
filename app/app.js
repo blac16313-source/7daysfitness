@@ -80,7 +80,7 @@ const ENT={
 /* ---------- Navigation by role ---------- */
 const NAV={
  gate:[["overview","◫","Management access"]],
- owner:[["overview","◫","Dashboard"],["store","▣","Store & POS"],["leads","✉","Enquiries & Trials"],["members","♙","Members"],["checkin","✓","Attendance & QR"],["memberships","▤","Plans & Training"],["payments","₹","Finance & Payments"],["staff","♟","Staff & Permissions"],["classes","◷","Classes"],["reports","📊","Reports"],["notices","📣","Notices"],["tasks","☑","Tasks"],["website","✎","Website Editor"],["settings","⚙","Settings & Migration"],["people","♙","People & Access"]],
+ owner:[["overview","◫","Dashboard"],["leads","✉","Enquiries"],["members","♙","Members"],["checkin","✓","Attendance & QR"],["memberships","▤","Plans & Training"],["store","▣","Store & POS"],["payments","₹","Finance & Reports"],["staff","♟","Staff & Permissions"],["settings","⚙","Settings & Migration"]],
  staff:[["overview","◫","My Dashboard"],["store","▣","Store POS"],["leads","✉","Enquiries"],["members","♙","Members Directory"],["checkin","✓","QR Gate & Attendance"],["memberships","▤","Plans"],["payments","₹","Fee Collection"],["classes","◷","Classes"],["tasks","☑","My Tasks"],["staffprofile","♟","My Profile"],["notices","📣","Notices"]],
  member:[["overview","◫","Home"],["training","♜","My Training"],["payments","₹","Payments & Dues"],["profile","♙","My Profile"]]
 };
@@ -231,7 +231,7 @@ function pageStaff(){
  const list=S.data.staff.filter(st=>match(st.name,st.phone,st.email,st.role,st.specialty,st.status));
  const t=today(),month=t.slice(0,7);
  return head("Trainer & Staff Management","Add trainers/staff, profiles, attendance, assigned members, salary records, roles & permissions — owner-controlled.",
-  `<div class="row"><button class="btn" data-export="staff">⬇ Staff CSV</button><button class="btn primary" data-account="staff">Create staff login</button><button class="btn" data-add="salary">Pay Salary</button>${addBtn("staff","Add Trainer / Staff")}</div>`)+
+  `<div class="row"><button class="btn" data-nav="people">People & Access</button><button class="btn" data-nav="tasks">Team Tasks</button><button class="btn" data-export="staff">⬇ Staff CSV</button><button class="btn primary" data-account="staff">Create staff login</button><button class="btn" data-add="salary">Pay Salary</button>${addBtn("staff","Add Trainer / Staff")}</div>`)+
  `<div class="stats">${stat("Team members",S.data.staff.length,"Staff records","lime")}${stat("Trainers",S.data.staff.filter(x=>x.is_trainer).length,"Coaches on the floor")}
  ${stat("Present today",S.data.staffAttendance.filter(a=>a.attendance_date===t&&!a.checked_out_at).length,"Staff checked in now")}
  ${stat("Salary paid this month",money(S.data.salaryPayments.filter(x=>x.salary_month===month&&x.status==="Paid").reduce((a,x)=>a+Number(x.amount||0),0)),"Monthly salary records","orange")}</div>
@@ -272,7 +272,7 @@ function pageStaffProfile(){
 
 function pagePlans(){
  const presets=[["Monthly",30],["3 Months",90],["6 Months",180],["Yearly",365],["Custom",45]];
- return head("Membership Plans","Monthly, 3 / 6 months, yearly and custom plans. Public plans appear on website + member forms.",hasPerm("plans")?addBtn("plan","Add Plan"):"")+
+ return head("Plans & Training","Membership packages, trainer assignments, workout/diet programmes and member progress.",`<div class="row"><button class="btn" data-nav="classes">Classes</button><button class="btn" data-nav="notices">Notices</button><button class="btn" data-nav="notifications">Reminders</button>${hasPerm("plans")?addBtn("plan","Add Plan"):""}</div>`)+
  `<div class="card"><div class="card-head"><div><h2>Quick add plan type</h2><p>Price set kar do, duration auto-filled.</p></div></div>
  <div class="row">${presets.map(([n,d])=>`<button class="btn" data-plan-preset="${n}" data-days="${d}">+ ${n} (${d} days)</button>`).join("")}</div></div>
  <div class="card"><div class="card-head"><div><h2>Plans</h2><p>${S.data.plans.length} plans · ${S.data.members.filter(isActiveMember).length} active members</p></div></div>
@@ -310,7 +310,7 @@ function pagePayments(){
  const list=[...mine].sort((a,b)=>(b.paid_on||"").localeCompare(a.paid_on||"")).filter(p=>match(memberName(p.member_id),p.method,p.note,p.payment_type,p.payment_status,p.receipt_no));
  const t=today(),pending=mine.filter(p=>p.payment_type!=="Refund"&&Number(p.due_amount||0)>0);
  return head(S.role==="member"?"My Payments":S.role==="staff"?"My Fee Collections":"Payments",S.role==="member"?"Your payment history, pending fees and downloadable receipts.":S.role==="staff"?"Only the collections recorded by your staff login are shown here. Company-wide revenue and P&L are owner-controlled.":"Membership fee collection — cash / UPI / online, full or partial, pending fees, refunds and auto receipts.",
-  `<div class="row"><button class="btn" data-export="payments">⬇ CSV</button>${S.role!=="member"&&hasPerm("payments")?addBtn("payment","Record Payment"):""}</div>`)+
+  `<div class="row">${S.role==="owner"?'<button class="btn" data-nav="reports">Reports & Analytics</button>':""}<button class="btn" data-export="payments">⬇ CSV</button>${S.role!=="member"&&hasPerm("payments")?addBtn("payment","Record Payment"):""}</div>`)+
  `<div class="stats">${stat("Today collection",money(collection(mine.filter(p=>p.paid_on===t))),"Daily collection report","lime")}
  ${stat("Monthly collection",money(collection(mine.filter(p=>(p.paid_on||"").slice(0,7)===t.slice(0,7)))),"Monthly collection report")}
  ${stat("Pending fees",money(pending.reduce((s,p)=>s+Number(p.due_amount||0),0)),pending.length+" partial / pending","orange")}
@@ -547,7 +547,7 @@ function websiteTrainerForm(id){
 function pageSettings(){
  const g=S.data.settings;
  const f=(n,l,v="",type="text")=>`<label class="field"><span>${l}</span><input name="${n}" type="${type}" value="${esc(v||"")}"></label>`;
- return head("Settings","Gym details shown on the website and in this app. Owner only.")+
+ return head("Settings & Migration","Gym configuration, public website controls, people access and data migration.",`<div class="row"><button class="btn" data-nav="website">Website Editor</button><button class="btn" data-nav="people">People & Access</button><button class="btn" data-nav="notices">Notices</button><button class="btn" data-nav="tasks">Team Tasks</button></div>`)+
  `<div class="card"><div class="card-head"><div><h2>Gym information</h2><p>Saved here → shown on website Visit page and app header.</p></div></div>
  <form id="settingsForm" class="form-grid">
   ${f("gym_name","Gym name",g.gym_name)}${f("phone","Phone",g.phone,"tel")}
@@ -590,7 +590,7 @@ function render(){
   renderNav();const content=$("content");content.dataset.page="profile-setup";content.classList.remove("page-enter");
   content.innerHTML=pageProfileSetup();void content.offsetWidth;content.classList.add("page-enter");return;
  }
- if(!NAV[S.role].find(n=>n[0]===S.page)||!canPage(S.page))S.page="overview";
+ if(!PAGES[S.page]||!canPage(S.page)||(!NAV[S.role].some(n=>n[0]===S.page)&&S.role!=="owner"&&S.role!=="member"))S.page="overview";
  renderNav();
  const content=$("content");content.dataset.page=S.page;content.classList.remove("page-enter");
  content.innerHTML=(PAGES[S.page]||pageOverview)();
