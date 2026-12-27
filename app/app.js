@@ -639,7 +639,7 @@ function prepareGgmsImport(text){
     gender:csvGet(r,headers,["gender"])||null,date_of_birth:csvDate(csvGet(r,headers,["dob","date of birth","birth date"])),
     age:Number(csvGet(r,headers,["age"]))||null,address:csvGet(r,headers,["address","location"])||null,
     goal:csvGet(r,headers,["goal","fitness goal"])||null,trainer_id:trainer?.id||null},
-   payment:totalFee>0||paidAmount>0||dueAmount>0?{total_fee:totalFee,amount:paidAmount,due_amount:dueAmount,method,payment_status:dueAmount>0?(paidAmount>0?"Partial":"Pending"):"Full"}:null
+   payment:totalFee>0||paidAmount>0||dueAmount>0?{total_fee:totalFee,amount:paidAmount,due_amount:dueAmount,method,payment_status:dueAmount>0?(paidAmount>0?"Partial":"Pending"):"Full",paid_on:csvDate(csvGet(r,headers,["paid on","payment date","date paid"]))||today(),period_start:startDate,period_end:expiryDate,note:"Imported from GGMS CSV"}:null
   });
  }
  return {rows,invalid,duplicates,total:parsed.length-1};
@@ -657,8 +657,7 @@ async function importGgmsFile(file){
  const payments=[];
  for(const m of inserted||[]){
   const source=parsed.rows.find(x=>x.member.phone===m.phone);
-  if(source?.payment)payments.push({...source.payment,member_id:m.id,payment_type:"Membership fee",paid_on:today(),
-   recorded_by:S.user?.id||null,receipt_no:"7DF-IMP-"+Date.now().toString(36).toUpperCase()+"-"+Math.random().toString(36).slice(2,5).toUpperCase()});
+  if(source?.payment)payments.push({...source.payment,member_id:m.id,payment_type:"Membership fee",recorded_by:S.user?.id||null,receipt_no:"7DF-IMP-"+Date.now().toString(36).toUpperCase()+"-"+Math.random().toString(36).slice(2,5).toUpperCase()});
  }
  let paymentError=null;
  if(payments.length){const result=await sb.from("payments").insert(payments).select("*");if(result.error)paymentError=result.error;else S.data.payments.push(...(result.data||[]))}
