@@ -13,7 +13,7 @@ const isOwner=()=>S.role==="owner", isStaff=()=>["owner","staff"].includes(S.rol
 const myMember=()=>S.data.members.find(m=>m.user_id===S.user?.id)||null;
 const memberName=id=>S.data.members.find(m=>m.id===id)?.name||"Member";
 const staffName=id=>(S.data.staff.find(s=>s.id===id)||S.data.directory.find(s=>s.id===id))?.name||"—";
-const PERMS=[["members","Members: view/edit"],["payments","Payments & dues"],["attendance","Member attendance / QR"],["plans","Membership plans"],["classes","Classes"],["leads","Leads / trials"],["notices","Notices"],["notifications","Expiry reminders"],["tasks","Assigned tasks"],["reports","Reports & analytics"],["website","Website Editor: plans/trainers/pages"]];
+const PERMS=[["can_manage_enquiries","Enquiries & CRM"],["can_manage_members","Members directory"],["can_collect_fees","Fee collection & receipts"],["can_scan_attendance","QR gate scanner & attendance logs"],["can_assign_plans","Workout & diet builder"],["can_use_pos","Supplement store & POS"],["classes","Classes & bookings"],["notices","Notices"],["notifications","Expiry reminders"],["tasks","Assigned tasks"],["reports","Reports & analytics"],["website","Website editor"]];
 const LOGIN_DOMAIN="7daysfitness.local";
 const cleanUsername=v=>String(v||"").trim().toLowerCase().replace(/\s+/g,"");
 const usernameToEmail=v=>{const u=cleanUsername(v);if(!u)return "";if(!u.includes("@"))return u+"@"+LOGIN_DOMAIN;if(u.endsWith("@7daysfitness"))return u+".local";return u};
