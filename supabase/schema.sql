@@ -1434,7 +1434,7 @@ begin
  end if;
  if p_source not in ('Manual','QR','Self') then raise exception 'Invalid attendance source.'; end if;
  if v_role='member' and p_source<>'Self' then raise exception 'Members can only record their own attendance.'; end if;
- if p_checkin_date<>current_date then raise exception 'Attendance can only be recorded for today.'; end if;
+ if p_checkin_date<>(now() at time zone 'Asia/Kolkata')::date then raise exception 'Attendance can only be recorded for today.'; end if;
 
  select * into v_member from public.members where id=p_member_id for update;
  if not found then raise exception 'Member not found.'; end if;
