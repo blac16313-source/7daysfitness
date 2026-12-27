@@ -1228,3 +1228,117 @@ language sql stable security definer set search_path=public as $$
 $$;
 revoke all on function public.my_staff_salary() from public,anon;
 grant execute on function public.my_staff_salary() to authenticated;
+
+
+-- 2026-12-27: enforce staff permissions in RLS, not only in navigation.
+drop policy if exists staff_members_read on public.members;
+create policy staff_members_read on public.members for select to authenticated
+ using(public.staff_permission('members'));
+drop policy if exists staff_members_write on public.members;
+create policy staff_members_write on public.members for insert to authenticated
+ with check(public.staff_permission('members'));
+drop policy if exists staff_members_update on public.members;
+create policy staff_members_update on public.members for update to authenticated
+ using(public.staff_permission('members')) with check(public.staff_permission('members'));
+
+-- Non-member-management staff receive only operational member fields via this
+-- permission-checked RPC; private address, emergency contacts and notes stay hidden.
+create or replace function public.staff_visible_members()
+returns table(
+ id uuid,name text,phone text,email text,plan text,plan_id uuid,trainer_id uuid,goal text,
+ join_date date,start_date date,expiry_date date,status text,member_code text,qr_token text,
+ photo_url text,age integer,gender text,freeze_start date,freeze_end date,frozen_days integer,
+ created_at timestamptz
+) language plpgsql stable security definer set search_path=public as $$
+begin
+ if not public.staff_can_any(array['payments','attendance','notifications','reports','plans']) then
+  raise exception 'Member operational access permission required';
+ end if;
+ return query
+ select m.id,m.name,m.phone,m.email,m.plan,m.plan_id,m.trainer_id,m.goal,
+        m.join_date,m.start_date,m.expiry_date,m.status,m.member_code,m.qr_token,
+        m.photo_url,m.age,m.gender,m.freeze_start,m.freeze_end,m.frozen_days,m.created_at
+ from public.members m
+ where public.staff_can_any(array['payments','attendance','notifications','reports'])
+    or (public.staff_permission('plans') and m.trainer_id=public.my_staff_id())
+ order by m.created_at desc;
+end $$;
+revoke all on function public.staff_visible_members() from public,anon;
+grant execute on function public.staff_visible_members() to authenticated;
+
+-- Attendance: only scanner-enabled staff may read/write; no staff delete policy.
+drop policy if exists attendance_staff on public.attendance;
+drop policy if exists attendance_staff_read on public.attendance;
+drop policy if exists attendance_staff_insert on public.attendance;
+drop policy if exists attendance_staff_update on public.attendance;
+create policy attendance_staff_read on public.attendance for select to authenticated
+ using(public.staff_permission('attendance'));
+create policy attendance_staff_insert on public.attendance for insert to authenticated
+ with check(public.staff_permission('attendance') and recorded_by=auth.uid());
+create policy attendance_staff_update on public.attendance for update to authenticated
+ using(public.staff_permission('attendance')) with check(public.staff_permission('attendance'));
+
+-- Classes and bookings are permission-gated; public users see only published active classes.
+drop policy if exists classes_read on public.classes;
+create policy classes_read on public.classes for select to authenticated
+ using((is_public and is_active) or public.staff_can_any(array['classes','website']));
+drop policy if exists classes_staff_write on public.classes;
+create policy classes_staff_write on public.classes for insert to authenticated
+ with check(public.staff_can_any(array['classes','website']));
+drop policy if exists classes_staff_update on public.classes;
+create policy classes_staff_update on public.classes for update to authenticated
+ using(public.staff_can_any(array['classes','website'])) with check(public.staff_can_any(array['classes','website']));
+drop policy if exists bookings_staff on public.class_bookings;
+create policy bookings_staff on public.class_bookings for all to authenticated
+ using(public.staff_permission('classes')) with check(public.staff_permission('classes'));
+
+-- Enquiries, tasks, membership events and reminders follow their own toggles.
+drop policy if exists leads_staff on public.leads;
+create policy leads_staff on public.leads for select to authenticated using(public.staff_permission('leads'));
+drop policy if exists leads_staff_insert on public.leads;
+create policy leads_staff_insert on public.leads for insert to authenticated with check(public.staff_permission('leads'));
+drop policy if exists leads_staff_update on public.leads;
+create policy leads_staff_update on public.leads for update to authenticated
+ using(public.staff_permission('leads')) with check(public.staff_permission('leads'));
+
+drop policy if exists tasks_staff_read on public.tasks;
+create policy tasks_staff_read on public.tasks for select to authenticated
+ using(public.staff_permission('tasks') or assigned_to=public.my_staff_id());
+drop policy if exists tasks_staff_insert on public.tasks;
+create policy tasks_staff_insert on public.tasks for insert to authenticated
+ with check(public.staff_permission('tasks'));
+drop policy if exists tasks_staff_update on public.tasks;
+create policy tasks_staff_update on public.tasks for update to authenticated
+ using(public.staff_permission('tasks') or assigned_to=public.my_staff_id())
+ with check(public.staff_permission('tasks') or assigned_to=public.my_staff_id());
+
+drop policy if exists events_staff_read on public.membership_events;
+create policy events_staff_read on public.membership_events for select to authenticated
+ using(public.staff_can_any(array['members','payments','reports']));
+drop policy if exists events_staff_insert on public.membership_events;
+create policy events_staff_insert on public.membership_events for insert to authenticated
+ with check(public.staff_can_any(array['members','payments']));
+
+drop policy if exists notifications_staff_read on public.notifications;
+create policy notifications_staff_read on public.notifications for select to authenticated
+ using(public.staff_permission('notifications'));
+drop policy if exists notifications_staff_insert on public.notifications;
+create policy notifications_staff_insert on public.notifications for insert to authenticated
+ with check(public.staff_permission('notifications'));
+drop policy if exists notifications_staff_update on public.notifications;
+create policy notifications_staff_update on public.notifications for update to authenticated
+ using(public.staff_permission('notifications')) with check(public.staff_permission('notifications'));
+
+drop policy if exists payments_staff on public.payments;
+create policy payments_staff on public.payments for select to authenticated
+ using(public.staff_permission('reports') or
+       (public.staff_permission('payments') and recorded_by=auth.uid()));
+drop policy if exists payments_staff_insert on public.payments;
+create policy payments_staff_insert on public.payments for insert to authenticated
+ with check(public.staff_permission('payments') and recorded_by=auth.uid());
+drop policy if exists payments_staff_update on public.payments;
+create policy payments_staff_update on public.payments for update to authenticated
+ using(public.staff_permission('reports') or
+       (public.staff_permission('payments') and recorded_by=auth.uid()))
+ with check(public.staff_permission('reports') or
+       (public.staff_permission('payments') and recorded_by=auth.uid()));
