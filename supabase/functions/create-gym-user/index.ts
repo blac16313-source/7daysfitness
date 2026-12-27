@@ -129,6 +129,16 @@ Deno.serve(async (req) => {
     if (existingCredential?.user_id && existingCredential.user_id !== existingUserId)
       return json({ error: "This phone number is already linked to another gym login." }, 409);
 
+    const [sameMembers, sameStaff] = await Promise.all([
+      admin.from("members").select("id").eq("phone", phone),
+      admin.from("staff").select("id").eq("phone", phone),
+    ]);
+    if (sameMembers.error) throw sameMembers.error;
+    if (sameStaff.error) throw sameStaff.error;
+    const duplicateMember = (sameMembers.data ?? []).some((x: { id: string }) => !(kind === "member" && x.id === record!.id));
+    const duplicateStaff = (sameStaff.data ?? []).some((x: { id: string }) => !(kind === "staff" && x.id === record!.id));
+    if (duplicateMember || duplicateStaff) return json({ error: "This mobile number is already attached to another gym record. Resolve the duplicate before issuing a login." }, 409);
+
     const { error: prelinkError } = await admin.from(table).update({ phone, username }).eq("id", record.id);
     if (prelinkError) throw prelinkError;
 
