@@ -369,7 +369,7 @@ function pageTasks(){
 }
 let repMonth=today().slice(0,7);
 function pageReports(){
- const d=S.data,t=today();
+ const d=S.data,t=today(),canSeeAttendance=isOwner()||hasPerm("can_scan_attendance");
  const monthKeys=[...Array(6)].map((_,i)=>{const dt=new Date();dt.setMonth(dt.getMonth()-(5-i));return dt.toISOString().slice(0,7)});
  const months=monthKeys.map(key=>({key,label:new Date(key+"-02T00:00:00").toLocaleDateString("en-IN",{month:"short",year:"2-digit"}),
   revenue:collection(d.payments.filter(p=>(p.paid_on||"").slice(0,7)===key)),
@@ -396,7 +396,7 @@ function pageReports(){
    <button class="btn" data-export="members">⬇ Members CSV</button><button class="btn" data-export="payments">⬇ Payments CSV</button>
    <button class="btn" data-export="attendance">⬇ Attendance CSV</button><button class="btn" data-export="analytics">⬇ Analytics CSV</button></div>`)+
  `<div class="stats">${stat("Monthly collections",money(sel.revenue),repMonth+" · cash received, net of refunds","lime")}
- ${stat("New members",sel.newMembers,"Joined in "+repMonth)}${stat("Attendance",sel.attendance,"Visits in "+repMonth)}
+ ${stat("New members",sel.newMembers,"Joined in "+repMonth)}${canSeeAttendance?stat("Attendance",sel.attendance,"Visits in "+repMonth):stat("Attendance","—","Scanner permission not enabled")}
  ${stat("Pending fees",money(totalPending()),pending.length+" partial payments","orange")}
  ${stat("Operating expenses",money(monthExpenses),repMonth+" recorded expenses")}${stat("Cash surplus",money(sel.revenue-monthExpenses),"Collections received minus expenses; not accrual P&L","orange")}
  ${stat("Total members",d.members.length,d.members.filter(isActiveMember).length+" active · "+expired.length+" expired","lime")}
@@ -407,7 +407,7 @@ function pageReports(){
  <div class="card"><div class="card-head"><div><h2>New members + growth analytics</h2><p>New joins and cumulative members</p></div></div>
   ${months.map(m=>bar(m.label,m.newMembers,maxNew,"+"+m.newMembers+" · "+m.growth+" total")).join("")}
   <p class="muted">Active ${d.members.filter(isActiveMember).length} · Expired ${expired.length} · Frozen ${d.members.filter(m=>m.status==="Frozen").length} · Inactive ${d.members.filter(m=>m.status==="Inactive").length}</p></div></div>
- <div class="grid2"><div class="card"><div class="card-head"><div><h2>Attendance analytics</h2><p>Visits per month</p></div></div>
+ <div class="grid2"><div class="card"><div class="card-head"><div><h2>Attendance analytics</h2><p>${canSeeAttendance?"Visits per month":"Scanner permission not enabled — attendance details hidden"}</p></div></div>
   ${months.map(m=>bar(m.label,m.attendance,maxAtt,m.attendance+" visits")).join("")}
   <h3 class="section-title">Top members (${repMonth})</h3><div class="list">${d.members.map(m=>({m,c:d.attendance.filter(a=>a.member_id===m.id&&a.checkin_date.slice(0,7)===repMonth).length})).sort((a,b)=>b.c-a.c).slice(0,6)
    .map(({m,c})=>item(esc(m.name),`Last visit ${fmtD(lastVisit(m.id))}`,`<span class="pill">${c} visits</span>`)).join("")||empty("No attendance yet.")}</div></div>
