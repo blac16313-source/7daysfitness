@@ -8,7 +8,7 @@ const daysLeft=d=>d?Math.ceil((new Date(d+"T00:00:00")-new Date(today()+"T00:00:
 const fmtD=d=>d?new Date(d+"T00:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"}):"—";
 const DAYS=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
 let S={user:null,profile:null,role:"member",page:"overview",search:"",prefill:{},mustCompleteProfile:false,
- data:{members:[],staff:[],people:[],directory:[],plans:[],payments:[],attendance:[],classes:[],bookings:[],leads:[],notices:[],tasks:[],events:[],notifications:[],staffAttendance:[],salaryPayments:[],settings:{gym_name:"7DaysFitness",show_management_menu:true},websiteTrainers:[]}};
+ data:{members:[],staff:[],people:[],directory:[],plans:[],payments:[],attendance:[],classes:[],bookings:[],leads:[],notices:[],tasks:[],events:[],notifications:[],staffAttendance:[],salaryPayments:[],workoutPlans:[],dietPlans:[],bodyMeasurements:[],progressPhotos:[],settings:{gym_name:"7DaysFitness",show_management_menu:true},websiteTrainers:[]}};
 const isOwner=()=>S.role==="owner", isStaff=()=>["owner","staff"].includes(S.role);
 const myMember=()=>S.data.members.find(m=>m.user_id===S.user?.id)||null;
 const memberName=id=>S.data.members.find(m=>m.id===id)?.name||"Member";
@@ -122,7 +122,7 @@ function pageOverview(){
   const todayAtt=d.attendance.filter(a=>a.checkin_date===t);
   const recent=[...todayAtt].sort((a,b)=>String(b.checked_in_at||"").localeCompare(String(a.checked_in_at||""))).slice(0,10);
   const canEnq=hasPerm("can_manage_enquiries"),canMembers=hasPerm("can_manage_members"),canFees=hasPerm("can_collect_fees"),canScan=hasPerm("can_scan_attendance"),canTrain=hasPerm("can_assign_plans");
-  const shiftPayments=canFees&&st?d.payments.filter(p=>p.recorded_by===st.id&&p.paid_on===t):[];
+  const shiftPayments=canFees&&st?d.payments.filter(p=>p.recorded_by===S.user?.id&&p.paid_on===t):[];
   const actions=`<div class="row">${canMembers?addBtn("member","New Member"):""}${canEnq?addBtn("lead","Add Enquiry"):""}${canFees?addBtn("payment","Collect Fee / Due"):""}${canScan?'<button class="btn orange" data-nav="checkin">Open QR Scanner</button>':""}</div>`;
   const frontDesk=canEnq||canMembers||canFees;
   const frontDeskList=frontDesk?`<div class="card"><div class="card-head"><div><h2>Front Desk · Today's work</h2><p>Follow-ups, renewals and dues that need attention.</p></div>${canEnq?'<button class="btn small" data-nav="leads">Open enquiries</button>':""}</div><div class="list">${[...dueLeads.slice(0,5).map(l=>item(esc(l.name),esc(l.phone)+" · "+esc(l.interest||"Enquiry"),`<a class="btn small" href="tel:${esc(l.phone)}">Call</a><button class="btn small" data-convert-lead="${l.id}">Convert</button>`,statusPill(l.status))),...expiring.slice(0,5).map(m=>item(esc(m.name),esc(m.phone)+" · "+planName(m)+" · expires "+fmtD(m.expiry_date),`<a class="btn small" target="_blank" rel="noopener" href="${waLink(m.phone,"Hi "+m.name+", your membership expires on "+fmtD(m.expiry_date)+". Please contact 7 Days Fitness for renewal.")}">WhatsApp</a>`,expiryPill(m)))].join("")||empty("No follow-ups or renewals due right now.")}</div></div>`:"";
@@ -939,7 +939,7 @@ document.addEventListener("submit",async e=>{
 async function loadAll(show=true){
  if(S.role==="gate"){if(show)render();return}
  const q=(t,order="created_at")=>sb.from(t).select("*").order(order,{ascending:true});
- const jobs={plans:q("plans"),classes:q("classes"),notices:q("notices"),settings:sb.from("settings").select("*").eq("id",1).maybeSingle(),
+ const jobs={plans:q("plans"),classes:q("classes"),notices:q("notices"),workoutPlans:q("workout_plans"),dietPlans:q("diet_plans"),bodyMeasurements:q("body_measurements","measured_on"),progressPhotos:q("progress_photos","taken_on"),settings:sb.from("settings").select("*").eq("id",1).maybeSingle(),
   directory:sb.from("staff_directory").select("*")};
  if(isOwner())jobs.people=sb.from("profiles").select("*").order("created_at",{ascending:false});
  if(isStaff())Object.assign(jobs,{members:q("members"),payments:q("payments","paid_on"),attendance:q("attendance","checkin_date"),
