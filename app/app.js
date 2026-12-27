@@ -1177,6 +1177,11 @@ async function loadAll(show=true){
  const errors=[];
  entries.forEach(([k],i)=>{const r=results[i];if(r.error){errors.push(k+": "+r.error.message);return}
   S.data[k]=k==="settings"?(r.data||{gym_name:"7DaysFitness"}):k==="staff"&&S.role==="staff"?(r.data?[r.data]:[]):(r.data||[])});
+ if(S.role==="staff"&&hasPerm("can_view_salary")&&S.data.staff[0]){
+  const {data:ownSalary,error:salaryError}=await sb.rpc("my_staff_salary");
+  if(!salaryError)S.data.staff[0].salary=ownSalary;
+  else errors.push("salary permission: "+salaryError.message);
+ }
  if(isOwner()){S.data.directory=S.data.staff;S.data.people=S.data.people||[]}
  if(S.role==="staff"&&hasPerm("website")){const wt=await sb.rpc("list_website_trainers");if(!wt.error)S.data.websiteTrainers=wt.data||[]}
  if(errors.length){$("setupBanner").innerHTML="<b>Database setup incomplete.</b> Run <code>supabase/schema.sql</code> in Supabase SQL Editor, then sign in again.<br>"+esc(errors.join(" · "));
