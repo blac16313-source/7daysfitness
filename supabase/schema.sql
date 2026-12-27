@@ -1625,3 +1625,38 @@ language sql stable security definer set search_path=public as $$
 $$;
 revoke all on function public.member_assigned_trainer() from public,anon;
 grant execute on function public.member_assigned_trainer() to authenticated;
+
+
+-- Authenticated users may read only public-safe staff columns directly.
+drop view if exists public.staff_self;
+revoke select on public.staff from authenticated;
+grant select(id,name,role,specialty,is_trainer,status,photo_url,bio,is_public,website_sort) on public.staff to authenticated;
+
+create or replace function public.my_staff_profile() returns jsonb
+language sql stable security definer set search_path=public as $$
+ select jsonb_build_object(
+  'id',s.id,'name',s.name,'phone',s.phone,'email',s.email,'role',s.role,
+  'is_trainer',s.is_trainer,'specialty',s.specialty,'bio',s.bio,'is_public',s.is_public,
+  'status',s.status,'photo_url',s.photo_url,'date_of_birth',s.date_of_birth,
+  'joining_date',s.joining_date,'address',s.address,'emergency_name',s.emergency_name,
+  'emergency_phone',s.emergency_phone,'salary',null,'salary_day',s.salary_day,
+  'permissions',s.permissions,'branch_id',s.branch_id,'username',s.username,
+  'website_sort',s.website_sort,'user_id',s.user_id,'created_at',s.created_at
+ )
+ from public.staff s where s.user_id=auth.uid() and public.current_app_role()='staff' limit 1
+$$;
+revoke all on function public.my_staff_profile() from public,anon;
+grant execute on function public.my_staff_profile() to authenticated;
+
+create or replace function public.staff_directory_for_app()
+returns table(id uuid,name text,role text,specialty text,is_trainer boolean,status text)
+language plpgsql stable security definer set search_path=public as $$
+begin
+ if not public.is_owner() and not public.staff_permission('classes') then
+  raise exception 'Classes permission is required to view the staff directory.';
+ end if;
+ return query select s.id,s.name,s.role,s.specialty,s.is_trainer,s.status
+  from public.staff s where s.status='Active' order by s.name;
+end $$;
+revoke all on function public.staff_directory_for_app() from public,anon;
+grant execute on function public.staff_directory_for_app() to authenticated;
