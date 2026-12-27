@@ -31,7 +31,7 @@ Real authentication only — no demo bypass or public self-registration.
 - Owner: Google sign-in.
 - Staff: owner creates staff record, assigns role/permissions, then issues a random 4-digit PIN. The PIN is displayed once with Copy and WhatsApp-share actions.
 - Member: front desk creates the member record first, then issues a random 4-digit PIN from the member directory.
-- PINs are never stored in plaintext. The server stores a salted PBKDF2 hash, uses the server-only Supabase service key as a pepper, and temporarily locks login after five failed attempts.
+- PINs are never stored in plaintext. The server stores a salted PBKDF2 hash, uses the server-only Supabase service key as a pepper, and temporarily locks login after five failed attempts. If the Supabase service-role key is rotated, reissue staff/member PINs so their hashes use the new key.
 - PIN reset replaces the previous credential. Staff can issue/reset member PINs only with the Members permission; only the owner can issue staff PINs.
 - Staff/member Google sessions are rejected by the app; the database trigger blocks new non-owner Google sign-ups.
 
@@ -54,6 +54,10 @@ Real authentication only — no demo bypass or public self-registration.
 | Trainer (public) | `staff` via `public_trainers` view | Website Trainers page |
 | Notice | `notices` | Member/staff app, website if public |
 | Task | `tasks` | Staff tasks |
+| Operating expense | `expenses` | Owner finance reports; staff read only with Financials permission |
+| Inventory item | `inventory_items` | Owner stock management; POS staff see active products only |
+| POS checkout | `pos_sales` + `pos_sale_items` via `record_pos_sale()` | Stock-safe counter invoice and own staff sales |
+| GGMS CSV import | `members` + optional `payments` | Existing members and payment balances migrated from CSV |
 | Gym settings | `settings` via `public_settings` view | Website contact/hours, app header |
 | Member profile update | `members` | Owner/authorised staff edit; member portal is view-only for protected details |
 
