@@ -1449,7 +1449,7 @@ begin
   raise exception 'Attendance for this member is already completed today.';
  end if;
  if (v_member.status<>'Active' or (v_member.expiry_date is not null and v_member.expiry_date<p_checkin_date))
-    and not (v_is_staff and p_allow_override) then
+    and not (v_is_staff and p_allow_override and (public.is_owner() or public.staff_permission('can_override_attendance'))) then
   raise exception 'Membership is inactive or expired. Owner/staff must confirm an override.';
  end if;
  if v_member.status='Frozen' and not (v_is_staff and p_allow_override) then
