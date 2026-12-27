@@ -45,7 +45,7 @@ Real authentication only — no demo bypass or public self-registration.
 | Payment / partial / refund | `payments` | Receipt, pending fees, daily/monthly collection, reports |
 | QR / manual check-in/out | `attendance` | Today present, history, monthly report, last visit |
 | Staff check-in/out | `staff_attendance` | Staff page, staff profile, CSV |
-| Salary payment | `salary_payments` | Owner salary records, staff own records |
+| Salary payment | `salary_payments` | Owner salary records; staff can see their own only if the owner enables salary permission |
 | Staff role/permissions | `staff.permissions` | Staff navigation/access (owner-controlled) |
 | Reminder queued/sent | `notifications` | Notification queue/log, member notifications |
 | Class + trainer | `classes` | Website schedule, member booking |
@@ -55,10 +55,9 @@ Real authentication only — no demo bypass or public self-registration.
 | Notice | `notices` | Member/staff app, website if public |
 | Task | `tasks` | Staff tasks |
 | Gym settings | `settings` via `public_settings` view | Website contact/hours, app header |
-| Member profile edit | `members` via RPC | Member profile, staff lookup |
+| Member profile update | `members` | Owner/authorised staff edit; member portal is view-only for protected details |
 
-Public views expose only safe columns — salaries, member data and staff
-phone/email are never readable by the public or by members.
+Public views use invoker rights, column-level grants and RLS. Public visitors cannot read staff salaries, member records or private staff contact details.
 
 ## Current boundaries
 
@@ -74,4 +73,4 @@ Owner → Settings → **Public website Menu button** can show/hide the Menu but
 
 
 ## Website Editor
-Owner login → **Website Editor**: edit plans (price/features/Popular/order), trainers (name/role/bio/photo upload), classes, notices, hero headline/subtext/image, trial text, contact/address/hours and Menu visibility. Staff can use it only if owner enables **Website Editor** permission for them. Run updated `supabase/schema.sql` (or `supabase/20261226_website_editor.sql`) once — it creates the public `website-images` Storage bucket + policies. Public pages read live Supabase views and fall back to built-in content until data/SQL is ready.
+Owner login → **Website Editor**: edit plans (price/features/Popular/order), trainers (name/role/bio/photo upload), classes, notices, hero headline/subtext/image, trial text, contact/address/hours and Menu visibility. Staff can use it only if owner enables **Website Editor** permission for them. Run updated `supabase/schema.sql` once — it creates the public `website-images` Storage bucket + policies. Public pages read live Supabase views and fall back to built-in content until data/SQL is ready.
