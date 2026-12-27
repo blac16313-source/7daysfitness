@@ -1536,3 +1536,9 @@ begin
 end $$;
 revoke all on function public.update_my_member_contact(text,text,text) from public,anon;
 grant execute on function public.update_my_member_contact(text,text,text) to authenticated;
+
+
+-- Disable legacy broad member self-edit RPCs; the scoped contact/photo RPC above
+-- is the only member self-edit path.
+revoke all on function public.update_my_member_profile(text,text,text,text,text) from public,anon,authenticated;
+revoke all on function public.update_my_member_profile_v2(text,text,text,text,text,text,date,integer,text,text) from public,anon,authenticated;
