@@ -1046,3 +1046,162 @@ begin
   end if;
   return new;
 end $$;
+
+
+-- 2026-12-27: complete schema for expenses, inventory and counter POS.
+create table if not exists public.expenses (
+ id uuid primary key default gen_random_uuid(),
+ category text not null,
+ description text,
+ vendor text,
+ amount numeric not null check(amount>0),
+ payment_method text not null default 'Cash',
+ expense_date date not null default current_date,
+ receipt_url text,
+ notes text,
+ created_by uuid references auth.users(id) on delete set null,
+ created_at timestamptz not null default now()
+);
+create table if not exists public.inventory_items (
+ id uuid primary key default gen_random_uuid(),
+ name text not null,
+ sku text unique,
+ category text not null default 'Supplements',
+ purchase_price numeric not null default 0 check(purchase_price>=0),
+ selling_price numeric not null check(selling_price>=0),
+ stock_qty integer not null default 0 check(stock_qty>=0),
+ low_stock_at integer not null default 5 check(low_stock_at>=0),
+ is_active boolean not null default true,
+ created_at timestamptz not null default now(),
+ updated_at timestamptz not null default now()
+);
+create table if not exists public.pos_sales (
+ id uuid primary key default gen_random_uuid(),
+ invoice_no text not null unique,
+ member_id uuid references public.members(id) on delete set null,
+ sold_by uuid references auth.users(id) on delete set null,
+ subtotal numeric not null check(subtotal>=0),
+ discount numeric not null default 0 check(discount>=0),
+ total numeric not null check(total>=0),
+ payment_method text not null default 'Cash',
+ created_at timestamptz not null default now()
+);
+create table if not exists public.pos_sale_items (
+ id uuid primary key default gen_random_uuid(),
+ sale_id uuid not null references public.pos_sales(id) on delete cascade,
+ inventory_item_id uuid references public.inventory_items(id) on delete set null,
+ item_name text not null,
+ quantity integer not null check(quantity>0),
+ unit_price numeric not null check(unit_price>=0),
+ line_total numeric not null check(line_total>=0)
+);
+create index if not exists expenses_date_idx on public.expenses(expense_date);
+create index if not exists inventory_active_name_idx on public.inventory_items(is_active,name);
+create index if not exists pos_sales_created_idx on public.pos_sales(created_at desc);
+create index if not exists pos_sales_sold_by_idx on public.pos_sales(sold_by,created_at desc);
+create index if not exists pos_sale_items_sale_idx on public.pos_sale_items(sale_id);
+
+alter table public.expenses enable row level security;
+alter table public.inventory_items enable row level security;
+alter table public.pos_sales enable row level security;
+alter table public.pos_sale_items enable row level security;
+drop policy if exists expenses_owner_all on public.expenses;
+create policy expenses_owner_all on public.expenses for all to authenticated
+ using(public.is_owner()) with check(public.is_owner());
+drop policy if exists expenses_finance_read on public.expenses;
+create policy expenses_finance_read on public.expenses for select to authenticated
+ using(public.staff_permission('can_view_financials'));
+drop policy if exists inventory_owner_all on public.inventory_items;
+create policy inventory_owner_all on public.inventory_items for all to authenticated
+ using(public.is_owner()) with check(public.is_owner());
+drop policy if exists inventory_pos_read on public.inventory_items;
+create policy inventory_pos_read on public.inventory_items for select to authenticated
+ using(public.staff_permission('can_use_pos') and is_active);
+drop policy if exists pos_sales_owner_all on public.pos_sales;
+create policy pos_sales_owner_all on public.pos_sales for all to authenticated
+ using(public.is_owner()) with check(public.is_owner());
+drop policy if exists pos_sales_staff_read on public.pos_sales;
+create policy pos_sales_staff_read on public.pos_sales for select to authenticated
+ using(public.staff_permission('can_use_pos') and sold_by=auth.uid());
+drop policy if exists pos_items_owner_all on public.pos_sale_items;
+create policy pos_items_owner_all on public.pos_sale_items for all to authenticated
+ using(public.is_owner()) with check(public.is_owner());
+drop policy if exists pos_items_staff_read on public.pos_sale_items;
+create policy pos_items_staff_read on public.pos_sale_items for select to authenticated
+ using(public.staff_permission('can_use_pos') and exists(
+   select 1 from public.pos_sales s where s.id=pos_sale_items.sale_id and s.sold_by=auth.uid()
+ ));
+grant select,insert,update,delete on public.expenses,public.inventory_items,
+ public.pos_sales,public.pos_sale_items to authenticated;
+
+-- Server-side POS checkout: aggregate duplicate SKU lines, lock stock, validate,
+-- write the invoice and decrement inventory in one transaction.
+create or replace function public.record_pos_sale(
+ p_items jsonb,p_payment_method text default 'Cash',
+ p_member_id uuid default null,p_discount numeric default 0
+) returns jsonb language plpgsql security definer set search_path=public as $$
+declare
+ v_line record;
+ v_item public.inventory_items%rowtype;
+ v_subtotal numeric:=0;
+ v_sale_id uuid;
+ v_invoice text;
+ v_discount numeric:=coalesce(p_discount,0);
+begin
+ if auth.uid() is null or not public.staff_permission('can_use_pos') then
+  raise exception 'Store POS permission required';
+ end if;
+ if jsonb_typeof(p_items) is distinct from 'array' or jsonb_array_length(p_items)=0 then
+  raise exception 'Add at least one product to the bill';
+ end if;
+ if v_discount<0 then raise exception 'Discount cannot be negative'; end if;
+ if p_payment_method not in ('Cash','UPI','Card','Online','Bank transfer') then
+  raise exception 'Invalid payment method';
+ end if;
+ if p_member_id is not null then
+  if not public.is_owner() and not public.staff_permission('can_manage_members') then
+   raise exception 'Members permission required to attach a member to this bill';
+  end if;
+  if not exists(select 1 from public.members where id=p_member_id) then
+   raise exception 'Member not found';
+  end if;
+ end if;
+
+ for v_line in
+  select (x.value->>'item_id')::uuid as item_id,
+         sum((x.value->>'quantity')::integer)::integer as qty
+  from jsonb_array_elements(p_items) as x(value)
+  group by (x.value->>'item_id')::uuid
+ loop
+  if v_line.qty<=0 then raise exception 'Product quantity must be at least one'; end if;
+  select * into v_item from public.inventory_items
+   where id=v_line.item_id and is_active for update;
+  if not found then raise exception 'A selected product is unavailable'; end if;
+  if v_item.stock_qty<v_line.qty then
+   raise exception 'Insufficient stock for % (available %)',v_item.name,v_item.stock_qty;
+  end if;
+  v_subtotal:=v_subtotal+(v_item.selling_price*v_line.qty);
+ end loop;
+ if v_discount>v_subtotal then raise exception 'Discount cannot exceed subtotal'; end if;
+
+ v_invoice:='7DF-POS-'||to_char(now(),'YYMMDD')||'-'||upper(substr(replace(gen_random_uuid()::text,'-',''),1,6));
+ insert into public.pos_sales(invoice_no,member_id,sold_by,subtotal,discount,total,payment_method)
+  values(v_invoice,p_member_id,auth.uid(),v_subtotal,v_discount,v_subtotal-v_discount,p_payment_method)
+  returning id into v_sale_id;
+
+ for v_line in
+  select (x.value->>'item_id')::uuid as item_id,
+         sum((x.value->>'quantity')::integer)::integer as qty
+  from jsonb_array_elements(p_items) as x(value)
+  group by (x.value->>'item_id')::uuid
+ loop
+  select * into v_item from public.inventory_items where id=v_line.item_id for update;
+  update public.inventory_items set stock_qty=stock_qty-v_line.qty,updated_at=now() where id=v_item.id;
+  insert into public.pos_sale_items(sale_id,inventory_item_id,item_name,quantity,unit_price,line_total)
+   values(v_sale_id,v_item.id,v_item.name,v_line.qty,v_item.selling_price,v_item.selling_price*v_line.qty);
+ end loop;
+ return jsonb_build_object('sale_id',v_sale_id,'invoice_no',v_invoice,'subtotal',v_subtotal,
+  'discount',v_discount,'total',v_subtotal-v_discount,'payment_method',p_payment_method);
+end $$;
+revoke all on function public.record_pos_sale(jsonb,text,uuid,numeric) from public,anon;
+grant execute on function public.record_pos_sale(jsonb,text,uuid,numeric) to authenticated;
