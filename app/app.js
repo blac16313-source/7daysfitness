@@ -814,13 +814,13 @@ async function saveForm(e,type){
  try{
    if(type==="payment"&&!editing)values.recorded_by=S.user?.id||null;
  if(type==="expense"&&!editing)values.created_by=S.user?.id||null;
- const q=editing?sb.from(cfg.table).update(values).eq("id",editing.id).select().single()
-                  :sb.from(cfg.table).insert(values).select().single();
+ const q=editing?sb.from(cfg.table).update(values).eq("id",editing.id).select(type==="staff"?"id":"*").single()
+                  :sb.from(cfg.table).insert(values).select(type==="staff"?"id":"*").single();
    const {data,error}=await q;if(error)throw error;
-   if(editing){const i=S.data[col].findIndex(x=>x.id===editing.id);S.data[col][i]=data}
+   if(type==="staff"){const {data:all,error:allError}=await sb.rpc("owner_list_staff");if(allError)throw allError;S.data.staff=all||[];S.data.directory=S.data.staff}
+   else if(editing){const i=S.data[col].findIndex(x=>x.id===editing.id);S.data[col][i]=data}
    else S.data[col].push(data);
-   if(type==="staff")S.data.directory=S.data.staff;
-  const savedId=editing?.id||S.data[col][S.data[col].length-1]?.id;
+  const savedId=editing?.id||data?.id||S.data[col][S.data[col].length-1]?.id;
   if(type==="member"&&!editing)await insertRow("membership_events",{member_id:savedId,event_type:"Joined",plan_id:values.plan_id,plan_name:values.plan,start_date:values.start_date,expiry_date:values.expiry_date},"events").catch(()=>{});
   closeModal();render();toast(cfg.label+" saved ✓");
   if(type==="payment")showReceipt(savedId);
