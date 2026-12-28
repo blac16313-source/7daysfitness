@@ -8,20 +8,21 @@ const daysLeft=d=>d?Math.ceil((new Date(d+"T00:00:00")-new Date(today()+"T00:00:
 const fmtD=d=>d?new Date(d+"T00:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"}):"—";
 const DAYS=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
 let S={user:null,profile:null,role:"member",page:"overview",search:"",prefill:{},mustCompleteProfile:false,
- data:{members:[],staff:[],people:[],directory:[],plans:[],payments:[],attendance:[],classes:[],bookings:[],leads:[],notices:[],tasks:[],events:[],notifications:[],staffAttendance:[],salaryPayments:[],settings:{gym_name:"7DaysFitness",show_management_menu:true},websiteTrainers:[]}};
+ data:{members:[],staff:[],people:[],directory:[],plans:[],payments:[],attendance:[],classes:[],bookings:[],leads:[],notices:[],tasks:[],events:[],notifications:[],staffAttendance:[],salaryPayments:[],expenses:[],inventoryItems:[],posSales:[],posSaleItems:[],workoutPlans:[],dietPlans:[],bodyMeasurements:[],progressPhotos:[],freezeRequests:[],settings:{gym_name:"7DaysFitness",show_management_menu:true},websiteTrainers:[]}};
 const isOwner=()=>S.role==="owner", isStaff=()=>["owner","staff"].includes(S.role);
+S.posCart=[];
 const myMember=()=>S.data.members.find(m=>m.user_id===S.user?.id)||null;
 const memberName=id=>S.data.members.find(m=>m.id===id)?.name||"Member";
 const staffName=id=>(S.data.staff.find(s=>s.id===id)||S.data.directory.find(s=>s.id===id))?.name||"—";
-const PERMS=[["members","Members: view/edit"],["payments","Payments & dues"],["attendance","Member attendance / QR"],["plans","Membership plans"],["classes","Classes"],["leads","Leads / trials"],["notices","Notices"],["notifications","Expiry reminders"],["tasks","Assigned tasks"],["reports","Reports & analytics"],["website","Website Editor: plans/trainers/pages"]];
-const LOGIN_DOMAIN="7daysfitness.local";
-const cleanUsername=v=>String(v||"").trim().toLowerCase().replace(/\s+/g,"");
-const usernameToEmail=v=>{const u=cleanUsername(v);if(!u)return "";if(!u.includes("@"))return u+"@"+LOGIN_DOMAIN;if(u.endsWith("@7daysfitness"))return u+".local";return u};
-const displayUsername=v=>{const u=cleanUsername(v);return u.endsWith("@"+LOGIN_DOMAIN)?u.slice(0,-6):u};
-const recordUsername=r=>displayUsername(r?.username||r?.email||"");
+const PERMS=[["can_manage_enquiries","Enquiries & CRM"],["can_manage_members","Members directory"],["can_collect_fees","Fee collection & receipts"],["can_scan_attendance","QR gate scanner & attendance logs"],["can_override_attendance","Override expired/frozen entry"],["can_assign_plans","Workout & diet builder"],["can_use_pos","Supplement store & POS"],["classes","Classes & bookings"],["notices","Notices"],["notifications","Expiry reminders"],["tasks","Assigned tasks"],["can_view_financials","Financial reports & cash flow (sensitive)"],["can_view_salary","View own salary details (sensitive)"],["website","Website editor"]];
 const myStaff=()=>S.data.staff.find(x=>x.user_id===S.user?.id)||null;
-const PAGE_PERM={members:"members",checkin:"attendance",attendance:"attendance",payments:"payments",memberships:"plans",classes:"classes",leads:"leads",notices:"notices",notifications:"notifications",tasks:"tasks",reports:"reports",website:"website"};
-const hasPerm=k=>isOwner()||(S.role==="staff"&&myStaff()?.permissions?.[k]===true);
+const PAGE_PERM={members:"can_manage_members",checkin:"can_scan_attendance",attendance:"can_scan_attendance",payments:"can_collect_fees",memberships:"can_assign_plans",store:"can_use_pos",classes:"classes",leads:"can_manage_enquiries",notices:"notices",notifications:"notifications",tasks:"tasks",reports:"can_view_financials",website:"website"};
+const hasPerm=k=>{
+ if(isOwner())return true;
+ const p=myStaff()?.permissions||{};
+ const aliases={members:["can_manage_members","members"],checkin:["can_scan_attendance","attendance"],attendance:["can_scan_attendance","attendance"],payments:["can_collect_fees","payments"],memberships:["can_assign_plans","plans"],leads:["can_manage_enquiries","leads"],pos:["can_use_pos","pos"],reports:["can_view_financials","reports"]};
+ return (aliases[k]||[k]).some(key=>p[key]===true);
+};
 const canPage=pg=>S.role!=="staff"||["overview","staffprofile"].includes(pg)||hasPerm(PAGE_PERM[pg]||pg);
 const assignedMembers=id=>S.data.members.filter(m=>m.trainer_id===id);
 const staffToday=id=>S.data.staffAttendance.find(a=>a.staff_id===id&&a.attendance_date===today());
@@ -37,8 +38,25 @@ const isActiveMember=m=>m.status==="Active"&&!isExpired(m);
 const lastVisit=id=>S.data.attendance.filter(a=>a.member_id===id).sort((a,b)=>b.checkin_date.localeCompare(a.checkin_date))[0]?.checkin_date||null;
 const payNet=p=>(p.payment_type==="Refund"?-1:1)*Number(p.amount||0);
 const collection=list=>list.reduce((sum,p)=>sum+payNet(p),0);
-const pendingOf=m=>S.data.payments.filter(p=>p.member_id===m.id&&p.payment_type!=="Refund").reduce((sum,p)=>sum+Number(p.due_amount||0),0);
-const totalPending=()=>S.data.payments.filter(p=>p.payment_type!=="Refund").reduce((sum,p)=>sum+Number(p.due_amount||0),0);
+function latestDuePayments(list){
+ const byPeriod=new Map();
+ for(const p of list||[]){
+  if(p.payment_type==="Refund")continue;
+  const key=String(p.member_id||"")+"|"+String(p.period_start||"")+"|"+String(p.period_end||"");
+  const stamp=String(p.created_at||p.paid_on||"");
+  const prior=byPeriod.get(key);
+  if(!prior||stamp>=prior.stamp)byPeriod.set(key,{row:p,stamp});
+ }
+ return [...byPeriod.values()].map(x=>x.row);
+}
+const pendingOf=m=>{
+ if(S.role==="staff"&&m.due_amount!==undefined&&m.due_amount!==null)return Number(m.due_amount||0);
+ return latestDuePayments(S.data.payments.filter(p=>p.member_id===m.id)).reduce((sum,p)=>sum+Number(p.due_amount||0),0);
+};
+const totalPending=()=>{
+ if(S.role==="staff"&&(hasPerm("payments")||hasPerm("reports")))return S.data.members.reduce((sum,m)=>sum+Number(m.due_amount||0),0);
+ return latestDuePayments(S.data.payments).reduce((sum,p)=>sum+Number(p.due_amount||0),0);
+};
 const phoneDigits=v=>String(v||"").replace(/\D/g,"").replace(/^0/,"");
 const waLink=(phone,msg)=>"https://wa.me/"+(phoneDigits(phone).length===10?"91"+phoneDigits(phone):phoneDigits(phone))+"?text="+encodeURIComponent(msg);
 const smsLink=(phone,msg)=>"sms:"+(phoneDigits(phone).length===10?"+91"+phoneDigits(phone):phoneDigits(phone))+"?&body="+encodeURIComponent(msg);
@@ -50,29 +68,36 @@ function expiryPill(m){const d=daysLeft(m.expiry_date);if(d===null)return status
 
 /* ---------- Entity form definitions ---------- */
 const memberOpts=()=>S.data.members.map(m=>({v:m.id,l:m.name+" · "+m.phone}));
+const trainingMemberOpts=()=> (isOwner()?S.data.members:assignedMembers(myStaff()?.id)).map(m=>({v:m.id,l:m.name+" · "+m.phone}));
 const staffOpts=()=>S.data.staff.concat(S.data.directory.filter(d=>!S.data.staff.find(s=>s.id===d.id))).map(s=>({v:s.id,l:s.name+(s.role?" · "+s.role:"")}));
 const planOpts=()=>S.data.plans.map(p=>({v:p.id,l:`${p.name} — ${money(p.price)} / ${p.duration}d`}));
 const ENT={
- member:{table:"members",label:"Member",fields:[["name","Member name","text",1],["phone","Mobile number","tel",1],["photo_url","Member photo","photo",0,null,"wide"],["member_code","Member ID (blank = auto)","text"],["username","Member login username (e.g. kabir@7daysfitness)","text"],["email","Login email / contact email","email"],["date_of_birth","Date of birth (birthday wishes)","date"],["age","Age","number"],["gender","Gender","select",0,()=>["Female","Male","Other","Prefer not to say"].map(v=>({v,l:v}))],["address","Address","textarea",0,null,"wide"],["plan_id","Membership plan","select",0,planOpts],["trainer_id","Trainer","select",0,staffOpts],["join_date","Joining date","date"],["start_date","Membership start date","date"],["expiry_date","Membership expiry date","date"],["status","Active / Inactive status","select",0,()=>["Active","Frozen","Expired","Inactive"].map(v=>({v,l:v}))],["goal","Goal","text"],["emergency_name","Emergency contact name","text"],["emergency_phone","Emergency contact number","tel"],["notes","Notes","textarea",0,null,"wide"]]},
- staff:{table:"staff",label:"Staff / Trainer",fields:[["name","Full name","text",1],["phone","Mobile number","tel",1],["photo_url","Photo","photo",0,null,"wide"],["username","Staff login username (e.g. z@7daysfitness)","text"],["email","Login email / contact email","email"],["role","Staff role","select",1,()=>["Owner","Manager","Trainer","Front Desk","Cleaner","Other"].map(v=>({v,l:v}))],["date_of_birth","Date of birth","date"],["joining_date","Joining date","date"],["address","Address","textarea",0,null,"wide"],["emergency_name","Emergency contact","text"],["emergency_phone","Emergency phone","tel"],["salary","Monthly salary (₹) — owner only","number"],["salary_day","Salary day of month","number"],["specialty","Specialty (trainers)","text"],["bio","Trainer profile bio (website)","textarea",0,null,"wide"],["is_trainer","Is a trainer","checkbox"],["is_public","Show trainer on website","checkbox"],["status","Status","select",0,()=>["Active","Inactive"].map(v=>({v,l:v}))],
- ["perm_members","Permission: Members","checkbox"],["perm_payments","Permission: Payments","checkbox"],["perm_attendance","Permission: Attendance","checkbox"],["perm_classes","Permission: Classes","checkbox"],["perm_leads","Permission: Leads","checkbox"],["perm_notices","Permission: Notices","checkbox"],["perm_notifications","Permission: Notifications","checkbox"],["perm_plans","Permission: Membership plans","checkbox"],["perm_tasks","Permission: Assigned tasks","checkbox"],["perm_reports","Permission: Reports & analytics","checkbox"],["perm_website","Permission: Website Editor","checkbox"]]},
+ member:{table:"members",label:"Member",fields:[["name","Member name","text",1],["phone","Mobile number","tel",1],["photo_url","Member photo","photo",0,null,"wide"],["member_code","Member ID (blank = auto)","text"],["email","Contact email (optional)","email"],["date_of_birth","Date of birth (birthday wishes)","date"],["age","Age","number"],["gender","Gender","select",0,()=>["Female","Male","Other","Prefer not to say"].map(v=>({v,l:v}))],["address","Address","textarea",0,null,"wide"],["plan_id","Membership plan","select",0,planOpts],["trainer_id","Trainer","select",0,staffOpts],["join_date","Joining date","date"],["start_date","Membership start date","date"],["expiry_date","Membership expiry date","date"],["status","Active / Inactive status","select",0,()=>["Active","Frozen","Expired","Inactive"].map(v=>({v,l:v}))],["goal","Goal","text"],["emergency_name","Emergency contact name","text"],["emergency_phone","Emergency contact number","tel"],["notes","Notes","textarea",0,null,"wide"],["initial_total_fee","Initial membership fee (₹)","number"],["initial_paid_amount","Paid today (₹)","number"],["initial_payment_method","Payment method","select",0,()=>["Cash","UPI","Card","Bank transfer"].map(v=>({v,l:v}))]]},
+ staff:{table:"staff",label:"Staff / Trainer",fields:[["name","Full name","text",1],["phone","Mobile number","tel",1],["photo_url","Photo","photo",0,null,"wide"],["email","Contact email (optional)","email"],["role","Staff role","select",1,()=>["Owner","Manager","Trainer","Front Desk","Cleaner","Other"].map(v=>({v,l:v}))],["date_of_birth","Date of birth","date"],["joining_date","Joining date","date"],["address","Address","textarea",0,null,"wide"],["emergency_name","Emergency contact","text"],["emergency_phone","Emergency phone","tel"],["salary","Monthly salary (₹) — owner only","number"],["salary_day","Salary day of month","number"],["specialty","Specialty (trainers)","text"],["bio","Trainer profile bio (website)","textarea",0,null,"wide"],["is_trainer","Is a trainer","checkbox"],["is_public","Show trainer on website","checkbox"],["status","Status","select",0,()=>["Active","Inactive"].map(v=>({v,l:v}))],
+ ["perm_can_manage_enquiries","Permission: Enquiries & CRM","checkbox"],["perm_can_manage_members","Permission: Members directory","checkbox"],["perm_can_collect_fees","Permission: Fee collection & receipts","checkbox"],["perm_can_scan_attendance","Permission: QR scanner & attendance","checkbox"],["perm_can_override_attendance","Permission: Override expired/frozen entry","checkbox"],["perm_can_assign_plans","Permission: Workout & diet builder","checkbox"],["perm_can_use_pos","Permission: Store POS","checkbox"],["perm_can_view_financials","Permission: Financial reports & cash flow (sensitive)","checkbox"],["perm_can_view_salary","Permission: View own salary details (sensitive)","checkbox"],["perm_classes","Permission: Classes","checkbox"],["perm_notices","Permission: Notices","checkbox"],["perm_notifications","Permission: Expiry reminders","checkbox"],["perm_tasks","Permission: Assigned tasks","checkbox"],["perm_website","Permission: Website Editor","checkbox"]]},
+ expense:{table:"expenses",label:"Operating Expense",fields:[["category","Expense category","select",1,()=>["Rent","Electricity","Equipment","Maintenance","Cleaning","Staff welfare","Marketing","Other"].map(v=>({v,l:v}))],["description","Description","text",1],["vendor","Vendor / paid to","text"],["amount","Amount (₹)","number",1],["payment_method","Payment method","select",1,()=>["Cash","UPI","Card","Bank transfer","Online","Other"].map(v=>({v,l:v}))],["expense_date","Expense date","date",1],["notes","Notes","textarea",0,null,"wide"]]},
+ inventory:{table:"inventory_items",label:"Inventory Item",fields:[["name","Product name","text",1],["sku","SKU / barcode","text"],["category","Category","select",1,()=>["Supplements","Protein","Accessories","Apparel","Drinks","Other"].map(v=>({v,l:v}))],["purchase_price","Purchase price (₹)","number",1],["selling_price","Selling price (₹)","number",1],["stock_qty","Opening / current stock","number",1],["low_stock_at","Low-stock alert at","number"],["is_active","Available for sale","checkbox"]]},
  salary:{table:"salary_payments",label:"Salary Payment",fields:[["staff_id","Staff / Trainer","select",1,staffOpts],["amount","Salary amount (₹)","number",1],["salary_month","Salary month (YYYY-MM)","text",1],["method","Method","select",0,()=>["Bank transfer","UPI","Cash","Online","Other"].map(v=>({v,l:v}))],["paid_on","Paid on","date"],["status","Status","select",0,()=>["Paid","Pending"].map(v=>({v,l:v}))],["gross_amount","Gross salary (₹)","number"],["deduction_amount","Half-day / absent deduction (₹)","number"],["half_days","Half days","number"],["absent_days","Absent days","number"],["note","Note","text",0,null,"wide"]]},
  plan:{table:"plans",label:"Plan",fields:[["name","Plan name","text",1],["plan_type","Plan type","select",1,()=>["Monthly","3 Months","6 Months","Yearly","Custom"].map(v=>({v,l:v}))],["price","Plan price (₹)","number",1],["duration","Duration (days) — Monthly 30 · 3M 90 · 6M 180 · Yearly 365","number",1],["description","Description","text",0,null,"wide"],["features","Features (comma separated)","textarea",0,null,"wide"],["is_public","Show on website","checkbox"],["is_active","Active","checkbox"],["is_popular","Popular plan badge","checkbox"],["sort_order","Website order (1 first)","number"]]},
  payment:{table:"payments",label:"Payment",fields:[["member_id","Member","select",1,memberOpts],["payment_type","Payment type","select",1,()=>["Membership fee","Refund","Other"].map(v=>({v,l:v}))],["total_fee","Total fee (₹)","number"],["amount","Amount paid / refunded (₹)","number",1],["method","Method","select",0,()=>["Cash","UPI","Online","Card","Bank transfer","Other"].map(v=>({v,l:v}))],["paid_on","Paid on","date"],["period_start","Membership period start","date"],["period_end","Membership period end / expiry","date"],["note","Note","text",0,null,"wide"]]},
  class:{table:"classes",label:"Class",fields:[["name","Class name","text",1],["image_url","Class image (upload or leave blank)","photo",0,null,"wide"],["weekday","Day","select",1,()=>DAYS.map((l,v)=>({v,l}))],["starts_at","Starts","time",1],["ends_at","Ends","time"],["trainer_id","Trainer","select",0,staffOpts],["capacity","Capacity","number"],["description","Description","textarea",0,null,"wide"],["is_public","Show on website","checkbox"],["is_active","Active","checkbox"]]},
- lead:{table:"leads",label:"Lead",fields:[["name","Name","text",1],["phone","Phone","tel",1],["email","Email","email"],["interest","Interested in","text"],["preferred_date","Preferred trial date","date"],["status","Status","select",0,()=>["New","Contacted","Trial booked","Converted","Lost"].map(v=>({v,l:v}))],["message","Message","textarea",0,null,"wide"]]},
+ lead:{table:"leads",label:"Enquiry",fields:[["name","Name","text",1],["phone","Phone","tel",1],["email","Email","email"],["interest","Goal / Interested in","text"],["preferred_date","Preferred trial date","date"],["follow_up_date","Next follow-up date","date"],["assigned_to","Assigned staff member","select",0,staffOpts],["source","Enquiry source","select",0,()=>["Walk-in","Phone","Instagram","Google","Referral","Website","Other"].map(v=>({v,l:v}))],["status","Lead temperature / status","select",0,()=>["New","Hot","Warm","Cold","Contacted","Trial booked","Converted","Lost"].map(v=>({v,l:v}))],["message","Notes","textarea",0,null,"wide"]]},
  notice:{table:"notices",label:"Notice",fields:[["title","Title","text",1, null,"wide"],["body","Message","textarea",1,null,"wide"],["audience","Audience","select",0,()=>[{v:"all",l:"Everyone"},{v:"member",l:"Members"},{v:"staff",l:"Staff"},{v:"owner",l:"Owner"}]],["is_public","Show on website","checkbox"],["published","Published","checkbox"]]},
- task:{table:"tasks",label:"Task",fields:[["title","Task","text",1,null,"wide"],["details","Details","textarea",0,null,"wide"],["assigned_to","Assign to","select",0,staffOpts],["due_date","Due date","date"],["status","Status","select",0,()=>["Open","Done"].map(v=>({v,l:v}))]]}
+ task:{table:"tasks",label:"Task",fields:[["title","Task","text",1,null,"wide"],["details","Details","textarea",0,null,"wide"],["assigned_to","Assign to","select",0,staffOpts],["due_date","Due date","date"],["status","Status","select",0,()=>["Open","Done"].map(v=>({v,l:v}))]]},
+ workout:{table:"workout_plans",label:"Workout Plan",fields:[["member_id","Assigned member","select",1,trainingMemberOpts],["title","Programme title","text",1],["details","Workout details · days, exercises, sets, reps and notes","textarea",0,null,"wide"],["starts_on","Start date","date"],["ends_on","End date","date"]]},
+ diet:{table:"diet_plans",label:"Diet Plan",fields:[["member_id","Assigned member","select",1,trainingMemberOpts],["title","Nutrition plan title","text",1],["details","Meal-wise diet · breakfast, lunch, dinner, snacks and notes","textarea",0,null,"wide"],["calories","Daily calories (kcal)","number"],["starts_on","Start date","date"],["ends_on","End date","date"]]},
+ measurement:{table:"body_measurements",label:"Body Progress",fields:[["member_id","Member","select",1,trainingMemberOpts],["measured_on","Measurement date","date",1],["weight_kg","Weight (kg)","number"],["height_cm","Height (cm)","number"],["body_fat_pct","Body fat (%)","number"],["chest_cm","Chest (cm)","number"],["waist_cm","Waist (cm)","number"],["hips_cm","Hips (cm)","number"],["biceps_cm","Biceps (cm)","number"],["thighs_cm","Thighs (cm)","number"],["arms_cm","Arms (cm)","number"],["notes","Trainer notes","textarea",0,null,"wide"]]},
+ progressPhoto:{table:"progress_photos",label:"Progress Photo",fields:[["member_id","Member","select",1,trainingMemberOpts],["photo_url","Photo","photo",1,null,"wide"],["photo_type","Photo type","select",1,()=>["Front","Side","Back","Other"].map(v=>({v,l:v}))],["taken_on","Photo date","date",1]]}
 };
 
 /* ---------- Navigation by role ---------- */
 const NAV={
  gate:[["overview","◫","Management access"]],
- owner:[["people","♙","People & Access"],["overview","◫","Dashboard"],["members","♙","Members"],["memberships","▤","Plans"],["checkin","✓","Attendance"],["payments","₹","Payments"],["notifications","🔔","Expiry Reminders"],["reports","📊","Reports & Analytics"],["staff","♟","Trainer & Staff"],["classes","◷","Classes"],["leads","✉","Leads / Trials"],["notices","📣","Notices"],["tasks","☑","Tasks"],["website","✎","Website Editor"],["settings","⚙","Settings"]],
- staff:[["members","♙","Members"],["overview","◫","Dashboard"],["memberships","▤","Plans"],["checkin","✓","Attendance"],["payments","₹","Payments"],["notifications","🔔","Expiry Reminders"],["reports","📊","Reports"],["staffprofile","♟","My Trainer/Staff Profile"],["classes","◷","Classes"],["leads","✉","Leads / Trials"],["notices","📣","Notices"],["tasks","☑","My tasks"],["website","✎","Website Editor"]],
- member:[["overview","◫","My gym"],["classes","◷","Classes"],["payments","₹","My payments"],["attendance","✓","My attendance / QR"],["notices","📣","Notices"],["notifications","🔔","My notifications"],["profile","♙","My profile"]]
+ owner:[["overview","◫","Dashboard"],["leads","✉","Enquiries"],["members","♙","Members"],["checkin","✓","Attendance & QR"],["memberships","▤","Plans & Training"],["store","▣","Store & POS"],["payments","₹","Finance & Reports"],["staff","♟","Staff & Permissions"],["settings","⚙","Settings & Migration"]],
+ staff:[["overview","◫","My Dashboard"],["store","▣","Store POS"],["leads","✉","Enquiries"],["members","♙","Members Directory"],["checkin","✓","QR Gate & Attendance"],["memberships","▤","Plans"],["payments","₹","Fee Collection"],["classes","◷","Classes"],["reports","📊","Financial Reports"],["tasks","☑","My Tasks"],["staffprofile","♟","My Profile"],["notices","📣","Notices"]],
+ member:[["overview","◫","Home"],["training","♜","My Training"],["payments","₹","Payments & Dues"],["profile","♙","My Profile"]]
 };
-const TITLES={overview:"Overview",checkin:"Attendance",members:"Members",payments:"Payments",classes:"Classes",staff:"Staff & Trainers",memberships:"Membership Plans",leads:"Leads / Free Trials",notices:"Notices",tasks:"Tasks",reports:"Reports & Analytics",settings:"Settings",attendance:"Attendance",notifications:"Expiry Reminders",staffprofile:"My Staff Profile",profile:"My Profile",website:"Website Editor",people:"People & Access"};
+const TITLES={overview:"Overview",store:"Store & POS",checkin:"Attendance",members:"Members",payments:"Finance & Reports",classes:"Classes",staff:"Staff & Permissions",memberships:"Plans & Training",leads:"Leads / Free Trials",notices:"Notices",tasks:"Tasks",reports:"Reports & Analytics",settings:"Settings & Migration",attendance:"Attendance",training:"My Training",notifications:"Expiry Reminders",staffprofile:"My Staff Profile",profile:"My Profile",website:"Website Editor",store:"Store & POS",people:"People & Access"};
 function renderNav(){
  $("nav").innerHTML=`<div class="nav-label">${S.role.toUpperCase()} WORKSPACE</div>`+
   NAV[S.role].filter(([p])=>canPage(p)).map(([p,i,l])=>`<button class="nav-btn ${S.page===p?"active":""}" data-nav="${p}" aria-current="${S.page===p?"page":"false"}"><span class="nav-icon">${i}</span>${l}</button>`).join("");
@@ -95,56 +120,69 @@ function searchBox(ph){return `<input class="search" id="search" placeholder="${
 const match=(...vals)=>!S.search||vals.join(" ").toLowerCase().includes(S.search.toLowerCase());
 
 function pageOverview(){
- if(S.role==="gate")return head("Welcome to 7 Days Fitness","Shared management access is active.")+`<div class="hero-card"><span class="pill">ENTRY ACCESS</span><h2>You’re inside the management portal.</h2><p>This is the shared entry stage. No owner, staff or member profile has been created, and no individual role has been assigned yet. The gym will set up individual profiles and permissions in a later step.</p><p class="muted">For now, everyone entering with the shared login sees this same access screen.</p></div>`;
+ if(S.role==="gate")return head("Welcome to 7 Days Fitness","Shared management access is active.")+`<div class="hero-card"><span class="pill">ENTRY ACCESS</span><h2>Management portal</h2><p>Sign in with your individual account to open your authorised workspace.</p></div>`;
  const d=S.data,t=today();
  if(S.role==="member"){const m=myMember();
-  if(!m)return head("My gym","Your member record is not linked yet.")+`<div class="card">${empty("Ask the gym to add your email to your member record, then sign in again. Your plan, payments and attendance will appear here.")}</div>`;
+  if(!m)return head("My gym","Your member record is not linked to this phone number yet.")+`<div class="card">${empty("Ask the front desk to link your registered phone number to your member record. Your membership, attendance and training will appear here.")}</div>`;
   const dl=daysLeft(m.expiry_date),att=d.attendance.filter(a=>a.member_id===m.id);
-  return head("Namaste, "+esc(m.name.split(" ")[0])+" 👋","Your membership at a glance.")+
-  `<div class="hero-card"><span class="pill">${esc(planName(m))} plan</span><h2>${m.status==="Frozen"?"Membership frozen / on hold":dl===null?"Membership active":dl<0?"Membership expired":dl+" days left"}</h2>
-   <p>Member ID <b>${esc(memberCode(m))}</b> · Valid ${fmtD(m.start_date||m.join_date)} to <b>${fmtD(m.expiry_date)}</b> · Trainer: <b>${esc(staffName(m.trainer_id))}</b>${pendingOf(m)?` · <b>Pending fees ${money(pendingOf(m))}</b>`:""}</p>
-   <div class="row"><button class="btn primary" data-nav="attendance">My QR attendance</button><button class="btn" data-nav="classes">Book a class</button><button class="btn" data-self-checkin>Check in today</button></div></div>
-   <div class="stats">${stat("Visits (30 days)",att.filter(a=>a.checkin_date>=addDays(t,-30)).length,"Last visit "+fmtD(lastVisit(m.id)),"lime")}
-   ${stat("Pending fees",money(pendingOf(m)),pendingOf(m)?"Please clear at front desk":"All clear")}
-   ${stat("Booked classes",d.bookings.filter(b=>b.member_id===m.id&&b.booking_date>=t&&b.status==="Booked").length,"Upcoming bookings")}
-   ${stat("Notifications",d.notifications.filter(n=>n.member_id===m.id).length,"Expiry / payment / birthday","orange")}</div>
-   <div class="card"><div class="card-head"><div><h2>Latest notices</h2></div><button class="btn small" data-nav="notices">View all</button></div>
-   <div class="list">${d.notices.slice(0,3).map(n=>item(esc(n.title),esc(n.body))).join("")||empty("No notices yet.")}</div></div>`;
+  return head("Namaste, "+esc(m.name.split(" ")[0])+" 👋","Your membership and training at a glance.")+
+  `<div class="hero-card"><span class="pill">${esc(planName(m))}</span><h2>${m.status==="Frozen"?"Membership on hold":dl===null?"Membership active":dl<0?"Membership expired":dl+" days remaining"}</h2>
+   <p>Member ID <b>${esc(memberCode(m))}</b> · ${fmtD(m.start_date||m.join_date)} – <b>${fmtD(m.expiry_date)}</b></p>
+   <div class="row"><button class="btn primary" data-nav="training">My training</button><button class="btn" data-nav="payments">Payment history</button></div><div class="qr-box" style="max-width:220px;margin-top:18px">${qrSVG(m,170)}<small>${esc(memberCode(m))} · Entry QR</small></div></div>
+   <div class="stats">${stat("Visits this month",att.filter(a=>a.checkin_date.slice(0,7)===t.slice(0,7)).length,"Your attendance","lime")}
+   ${stat("Days remaining",dl===null?"—":Math.max(0,dl),"Membership validity")}
+   ${stat("Pending dues",money(pendingOf(m)),pendingOf(m)?"Please contact front desk":"No outstanding dues","orange")}</div>
+   <div class="grid2"><div class="card"><div class="card-head"><div><h2>My workout plan</h2><p>Latest trainer-assigned programme</p></div></div><div class="list">${d.workoutPlans.filter(x=>x.member_id===m.id).slice(-3).reverse().map(x=>item(esc(x.title),esc(x.details||"Your trainer has added a workout plan."), "", x.ends_on?"Until "+fmtD(x.ends_on):"")).join("")||empty("Your trainer has not assigned a workout plan yet.")}</div></div><div class="card"><div class="card-head"><div><h2>My diet plan</h2><p>Nutrition guidance from your trainer</p></div></div><div class="list">${d.dietPlans.filter(x=>x.member_id===m.id).slice(-3).reverse().map(x=>item(esc(x.title),esc(x.details||"Diet details will appear here."), "", x.calories?x.calories+" kcal":"")).join("")||empty("Your diet plan will appear here when assigned.")}</div></div></div><div class="card"><div class="card-head"><div><h2>Body progress</h2><p>Your latest recorded measurements</p></div></div><div class="list">${d.bodyMeasurements.filter(x=>x.member_id===m.id).slice(-5).reverse().map(x=>item(fmtD(x.measured_on),[x.weight_kg?x.weight_kg+" kg":"",x.height_cm?x.height_cm+" cm":"",x.body_fat_pct?x.body_fat_pct+"% body fat":"",x.waist_cm?"Waist "+x.waist_cm+" cm":""].filter(Boolean).join(" · ")||"Measurement saved")).join("")||empty("Your trainer can add your first body-progress record.")}</div></div><div class="card"><div class="card-head"><div><h2>Latest notices</h2></div><button class="btn small" data-nav="notices">View all</button></div><div class="list">${d.notices.slice(0,3).map(n=>item(esc(n.title),esc(n.body))).join("")||empty("No notices yet.")}</div></div>`;
  }
- const active=d.members.filter(isActiveMember),expired=d.members.filter(isExpired);
- const upcoming=d.members.filter(m=>{const x=daysLeft(m.expiry_date);return x!==null&&x>=0&&x<=30}).sort((a,b)=>a.expiry_date.localeCompare(b.expiry_date));
- const todayAtt=d.attendance.filter(a=>a.checkin_date===t);
- const newToday=d.members.filter(m=>(m.join_date||String(m.created_at||"").slice(0,10))===t);
- const todayColl=collection(d.payments.filter(p=>p.paid_on===t));
- const monthRev=collection(d.payments.filter(p=>(p.paid_on||"").slice(0,7)===t.slice(0,7)));
- return head(isOwner()?"Welcome back, Owner.":"Front desk, ready.","Total, active, expired, attendance, collection and pending — live from records.",
-   `<div class="row"><button class="btn orange" data-nav="checkin">✓ QR Attendance</button>${addBtn("member","Add Member")}</div>`)+
- `<div class="stats">
-  ${stat("Total members",d.members.length,"Complete member records","lime")}
-  ${stat("Active members",active.length,d.members.filter(m=>m.status==="Frozen").length+" frozen / on hold")}
-  ${stat("Expired members",expired.length,"Renewal tracking","orange")}
-  ${stat("Today's attendance",todayAtt.length,todayAtt.filter(a=>!a.checked_out_at).length+" present now")}
-  ${stat("Today's new registrations",newToday.length,fmtD(t))}
-  ${stat("Today's collection",money(todayColl),"Cash + UPI + online − refunds","lime")}
-  ${stat("Monthly revenue",money(monthRev),"Current month collection")}
-  ${stat("Pending payments",money(totalPending()),d.payments.filter(p=>Number(p.due_amount||0)>0).length+" partial / pending fees","orange")}
- </div>
-  <div class="card"><div class="card-head"><div><h2>Quick actions</h2><p>Daily gym work, one tap away.</p></div></div>
-   <div class="quick-grid">
-    <button class="quick" data-nav="checkin"><span>▦</span><strong>QR attendance</strong><small>Scan member QR or manual check-in.</small></button>
-    <button class="quick" data-add="payment"><span>₹</span><strong>Record payment</strong><small>Cash / UPI / online, partial + receipt.</small></button>
-    <button class="quick" data-add="member"><span>♙</span><strong>Add member</strong><small>Photo, ID, plan, emergency contact.</small></button>
-    <button class="quick" data-nav="notifications"><span>🔔</span><strong>Notifications</strong><small>Expiry, due, renewal, birthday.</small></button>
-    <button class="quick" data-nav="leads"><span>✉</span><strong>Free-trial leads</strong><small>${d.leads.filter(l=>l.status==="New").length} new enquiries waiting.</small></button>
-    <button class="quick" data-add="notice"><span>📣</span><strong>Send notice</strong><small>Members, staff or website.</small></button>
-   </div></div>
-  <div class="grid2"><div class="card"><div class="card-head"><div><h2>Upcoming membership expiry</h2><p>Next 30 days — call / WhatsApp first.</p></div><button class="btn small" data-nav="notifications">Remind</button></div>
-   <div class="list">${upcoming.slice(0,8).map(m=>item(esc(m.name),`${esc(memberCode(m))} · ${esc(m.phone)} · ${esc(planName(m))} · till ${fmtD(m.expiry_date)}`,`<button class="btn small" data-renew="${m.id}">Renew</button>`,expiryPill(m))).join("")||empty("No memberships expiring in 30 days. 🎉")}</div></div>
-  <div class="card"><div class="card-head"><div><h2>Today present members</h2><p>${todayAtt.length} check-ins today</p></div><button class="btn small" data-nav="checkin">Open attendance</button></div>
-   <div class="list">${todayAtt.slice(0,8).map(a=>item(esc(memberName(a.member_id)),"Checked in · "+esc(a.source||"Manual")+(a.checked_out_at?" · Checked out":" · Present now"))).join("")||empty("No check-ins yet today.")}</div></div></div>`;
+ if(S.role==="staff"){
+  const st=myStaff(),name=st?.name||S.profile?.full_name||"Team member",role=st?.role||"Staff";
+  const sa=st?staffToday(st.id):null,leads=d.leads.filter(l=>l.status!=="Converted"&&l.status!=="Lost");
+  const dueLeads=leads.filter(l=>!l.follow_up_date||l.follow_up_date<=t);
+  const expiring=d.members.filter(m=>{const x=daysLeft(m.expiry_date);return x!==null&&x>=0&&x<=7});
+  const canScan=hasPerm("can_scan_attendance");
+  const todayAtt=canScan?d.attendance.filter(a=>a.checkin_date===t):[];
+  const recent=[...todayAtt].sort((a,b)=>String(b.checked_in_at||"").localeCompare(String(a.checked_in_at||""))).slice(0,10);
+  const canEnq=hasPerm("can_manage_enquiries"),canMembers=hasPerm("can_manage_members"),canFees=hasPerm("can_collect_fees"),canTrain=hasPerm("can_assign_plans");
+  const shiftPayments=canFees&&st?d.payments.filter(p=>p.recorded_by===S.user?.id&&p.paid_on===t):[];
+  const actionButtons=`${canMembers?addBtn("member","New Member"):""}${canEnq?addBtn("lead","Add Enquiry"):""}${canFees?addBtn("payment","Collect Fee / Due"):""}${canScan?'<button class="btn orange" data-nav="checkin">Open QR Scanner</button>':""}`;
+  const frontDesk=canEnq||canMembers||canFees;
+  const frontDeskList=frontDesk?`<div class="card"><div class="card-head"><div><h2>Front Desk · Today's work</h2><p>Follow-ups, renewals and dues that need attention.</p></div>${canEnq?'<button class="btn small" data-nav="leads">Open enquiries</button>':""}</div><div class="list">${[...dueLeads.slice(0,5).map(l=>item(esc(l.name),esc(l.phone)+" · "+esc(l.interest||"Enquiry"),`<a class="btn small" href="tel:${esc(l.phone)}">Call</a>${hasPerm("members")?`<button class="btn small" data-convert-lead="${l.id}">Convert</button>`:""}`,statusPill(l.status))),...expiring.slice(0,5).map(m=>item(esc(m.name),esc(m.phone)+" · "+planName(m)+" · expires "+fmtD(m.expiry_date),`<a class="btn small" target="_blank" rel="noopener" href="${waLink(m.phone,"Hi "+m.name+", your membership expires on "+fmtD(m.expiry_date)+". Please contact 7 Days Fitness for renewal.")}">WhatsApp</a>`,expiryPill(m)))].join("")||empty("No follow-ups or renewals due right now.")}</div></div>`:"";
+  const trainerList=canTrain&&st?`<div class="card"><div class="card-head"><div><h2>My assigned members</h2><p>Training floor · ${assignedMembers(st.id).length} assigned</p></div></div><div class="list">${assignedMembers(st.id).slice(0,10).map(m=>item(esc(m.name),esc(memberCode(m))+" · "+planName(m),`<button class="btn small" data-member-detail="${m.id}">Profile</button><button class="btn small" data-add="workout" data-member="${m.id}">Workout</button><button class="btn small" data-add="diet" data-member="${m.id}">Diet</button><button class="btn small" data-add="measurement" data-member="${m.id}">Measure</button>`,expiryPill(m))).join("")||empty("No members assigned to you yet.")}</div></div>`:"";
+  return head("Welcome, "+esc(name),"Your shift workspace · "+esc(role),`<div class="row"><span class="pill ${sa&&!sa.checked_out_at?"lime":"grey"}">${sa&&!sa.checked_out_at?"ON DUTY":sa?"SHIFT COMPLETED":"NOT CLOCKED IN"}</span>${sa&&!sa.checked_out_at?`<button class="btn orange" data-staff-checkout="${sa.id}">Clock out</button>`:`<button class="btn primary" data-staff-checkin="${st?.id||""}" ${!st?"disabled":""}>Clock in</button>`}</div>`)+
+  `<div class="card"><div class="card-head"><div><h2>Quick actions</h2><p>Only actions enabled by your owner are shown.</p></div></div>${actionButtons?`<div class="row">${actionButtons}</div>`:'<p class="muted">No quick actions are enabled for this account. Contact the owner.</p>'}</div>
+  <div class="stats">${canScan?stat("Checked in today",todayAtt.length,todayAtt.filter(a=>!a.checked_out_at).length+" currently inside","lime"):stat("Attendance","—","Scanner permission not enabled")}${stat("Follow-ups due",canEnq?dueLeads.length:"—",canEnq?"Leads requiring contact":"Permission not enabled")}${stat("Expiring in 7 days",canMembers?expiring.length:"—",canMembers?"Membership renewals":"Member access not enabled")}${canFees?stat("Your shift collection",money(collection(shiftPayments)), "Payments recorded by you today","orange"):""}</div>
+  ${frontDeskList}${trainerList}
+  ${canScan?`<div class="card"><div class="card-head"><div><h2>Live gate activity</h2><p>Latest member check-ins today</p></div><button class="btn small" data-nav="checkin">Open scanner</button></div><div class="list">${recent.map(a=>{const m=d.members.find(x=>x.id===a.member_id);if(!m)return "";const expired=isExpired(m),due=pendingOf(m)>0;return item(esc(m.name),fmtD(a.checkin_date)+" · "+esc(a.source||"Manual"),"",expired?'<span class="pill red">Expired · renew</span>':due?'<span class="pill orange">Active · balance due '+money(pendingOf(m))+'</span>':'<span class="pill lime">Active · access granted</span>')}).join("")||empty("No scans recorded today.")}</div></div>`:""}`;
+ }
+ const active=d.members.filter(isActiveMember),expired=d.members.filter(isExpired),todayAtt=d.attendance.filter(a=>a.checkin_date===t),newToday=d.members.filter(m=>(m.join_date||String(m.created_at||"").slice(0,10))===t);
+ const todayPayments=d.payments.filter(p=>p.paid_on===t),monthKey=t.slice(0,7),monthColl=collection(d.payments.filter(p=>(p.paid_on||"").slice(0,7)===monthKey)),monthExpenses=(Array.isArray(d.expenses)?d.expenses:[]).filter(e=>(e.expense_date||"").slice(0,7)===monthKey).reduce((sum,e)=>sum+Number(e.amount||0),0);
+ const pending=latestDuePayments(d.payments).filter(p=>Number(p.due_amount||0)>0);
+ const overdueMembers=d.members.map(m=>({m,amount:pendingOf(m)})).filter(x=>x.amount>0).sort((a,b)=>b.amount-a.amount);
+ const pulse=[...Array(6)].map((_,i)=>{const dt=new Date();dt.setMonth(dt.getMonth()-(5-i));const key=dt.toISOString().slice(0,7),collections=collection(d.payments.filter(p=>(p.paid_on||"").slice(0,7)===key)),expenses=(Array.isArray(d.expenses)?d.expenses:[]).filter(e=>(e.expense_date||e.paid_on||"").slice(0,7)===key).reduce((sum,e)=>sum+Number(e.amount||0),0);return{key,label:new Date(key+"-02T00:00:00").toLocaleDateString("en-IN",{month:"short"}),collections,expenses}});
+ const pulseMax=Math.max(1,...pulse.flatMap(x=>[x.collections,x.expenses]));
+ const expiring=d.members.filter(m=>{const x=daysLeft(m.expiry_date);return x!==null&&x>=0&&x<=7}).sort((a,b)=>a.expiry_date.localeCompare(b.expiry_date));
+ const followups=d.leads.filter(l=>l.status!=="Converted"&&l.status!=="Lost"&&(!l.follow_up_date||l.follow_up_date<=t));
+ const present=todayAtt.filter(a=>!a.checked_out_at);
+ const methods=["Cash","UPI","Card","Online","Bank transfer"].map(method=>({method,total:collection(todayPayments.filter(p=>p.method===method))})).filter(x=>x.total);
+ return head("Today's Overview","A live operational cockpit for 7 Days Fitness.",`<div class="row"><button class="btn primary" data-add="member">+ New Member</button><button class="btn" data-add="lead">+ Add Enquiry</button><button class="btn" data-add="payment">+ Collect Fee</button><button class="btn orange" data-nav="checkin">Open Gate Scanner</button></div>`)+
+ `<div class="stats">${stat("Today's collection",money(collection(todayPayments)),methods.map(x=>x.method+" "+money(x.total)).join(" · ")||"No payments recorded","lime")}${stat("Month collections",money(monthColl),"Expenses "+money(monthExpenses)+" · cash movement") }${stat("Pending dues",money(totalPending()),pending.length+" outstanding payment records","orange")}${stat("Active members",active.length,"+"+newToday.length+" new joins today","lime")}</div>
+ <div class="card"><div class="card-head"><div><h2>Action needed today</h2><p>Prioritised follow-ups and renewals.</p></div></div><div class="grid3"><div><h3 class="section-title">Expiring within 7 days</h3><div class="list">${expiring.slice(0,6).map(m=>item(esc(m.name),esc(m.phone)+" · "+daysLeft(m.expiry_date)+" days left",`<a class="btn small" target="_blank" rel="noopener" href="${waLink(m.phone,"Hi "+m.name+", your membership expires on "+fmtD(m.expiry_date)+". Please contact us to renew.")}">WhatsApp</a>`,expiryPill(m))).join("")||empty("No memberships expiring this week.")}</div></div><div><h3 class="section-title">Overdue fees</h3><div class="list">${overdueMembers.slice(0,6).map(({m,amount})=>item(esc(m.name),esc(m.phone)+" · Pending "+money(amount),`<a class="btn small" target="_blank" rel="noopener" href="${waLink(m.phone,"Hi "+m.name+", our records show pending gym fees of "+money(amount)+". Please contact the front desk to clear the balance.")}">Remind</a>`,'<span class="pill warn">Due</span>')).join("")||empty("No pending dues. 🎉")}</div></div><div><h3 class="section-title">Enquiry follow-ups</h3><div class="list">${followups.slice(0,6).map(l=>item(esc(l.name),esc(l.phone)+" · "+esc(l.interest||"Enquiry"),`<a class="btn small" href="tel:${esc(l.phone)}">Call</a><button class="btn small" data-convert-lead="${l.id}">Convert</button>`,statusPill(l.status))).join("")||empty("No enquiry follow-ups due.")}</div></div></div></div>
+ <div class="grid2"><div class="card"><div class="card-head"><div><h2>Live gym floor</h2><p>${present.length} members currently inside · ${todayAtt.length} visits today</p></div><button class="btn small" data-nav="checkin">Attendance</button></div><div class="list">${[...todayAtt].sort((a,b)=>String(b.checked_in_at||"").localeCompare(String(a.checked_in_at||""))).slice(0,8).map(a=>item(esc(memberName(a.member_id)),fmtD(a.checkin_date)+" · "+(a.checked_out_at?"Checked out":"Currently inside"))).join("")||empty("No check-ins yet today.")}</div></div>
+ <div class="card"><div class="card-head"><div><h2>Membership health</h2><p>Member status snapshot</p></div><button class="btn small" data-nav="members">Open directory</button></div><div class="stats">${stat("Active",active.length,"Current members","lime")}${stat("Expired",expired.length,"Renewal needed","orange")}${stat("Frozen",d.members.filter(m=>m.status==="Frozen").length,"On hold")}${stat("New today",newToday.length,"Registrations")}</div></div></div>
+ <div class="card"><div class="card-head"><div><h2>Six-month collections vs expenses</h2><p>Cash movement view · collections are not accrual revenue.</p></div><button class="btn small" data-nav="reports">Full reports</button></div><div class="pulse-chart">${pulse.map(x=>`<div class="pulse-month"><div class="pulse-bars"><span class="pulse-collection" style="height:${Math.max(3,Math.round(x.collections/pulseMax*100))}%" title="Collections ${money(x.collections)}"></span><span class="pulse-expense" style="height:${Math.max(3,Math.round(x.expenses/pulseMax*100))}%" title="Expenses ${money(x.expenses)}"></span></div><small>${x.label}</small><b>${money(x.collections)}</b><small class="muted">Exp. ${money(x.expenses)}</small></div>`).join("")}</div><div class="pulse-legend"><span><i class="pulse-collection"></i> Collections</span><span><i class="pulse-expense"></i> Expenses</span></div></div>`;
 }
-
-let attMonth=today().slice(0,7);
+function pageTraining(){
+ const m=myMember();if(!m)return head("My Training","Your trainer-assigned workouts and nutrition plans.")+`<div class="card">${empty("Your member account is not linked yet.")}</div>`;
+ const d=S.data,workouts=d.workoutPlans.filter(x=>x.member_id===m.id).sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||"")));
+ const diets=d.dietPlans.filter(x=>x.member_id===m.id).sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||"")));
+ const measures=d.bodyMeasurements.filter(x=>x.member_id===m.id).sort((a,b)=>String(b.measured_on||"").localeCompare(String(a.measured_on||"")));
+ const photos=d.progressPhotos.filter(x=>x.member_id===m.id).sort((a,b)=>String(b.taken_on||"").localeCompare(String(a.taken_on||"")));
+ return head("My Training","Your workout programme, diet guidance and fitness progress.")+
+ `<div class="grid2"><div class="card"><div class="card-head"><div><h2>Workout programme</h2><p>Assigned by your trainer</p></div></div><div class="list">${workouts.map(x=>item(esc(x.title),esc(x.details||"No exercise details added yet.")+(x.starts_on?"<br>Starts "+fmtD(x.starts_on):"")+(x.ends_on?" · Ends "+fmtD(x.ends_on):""))).join("")||empty("No workout plan assigned yet.")}</div></div>
+ <div class="card"><div class="card-head"><div><h2>Diet & nutrition</h2><p>Meal guidance</p></div></div><div class="list">${diets.map(x=>item(esc(x.title),esc(x.details||"No meal details added yet."), "",x.calories?x.calories+" kcal":"")).join("")||empty("No diet plan assigned yet.")}</div></div></div>
+ <div class="card"><div class="card-head"><div><h2>Body progress history</h2><p>Track changes over time with your trainer</p></div></div><div class="list">${measures.map(x=>item(fmtD(x.measured_on),[x.weight_kg?x.weight_kg+" kg":"",x.height_cm?x.height_cm+" cm":"",x.weight_kg&&x.height_cm?"BMI "+(Number(x.weight_kg)/Math.pow(Number(x.height_cm)/100,2)).toFixed(1):"",x.body_fat_pct?x.body_fat_pct+"% body fat":"",x.chest_cm?"Chest "+x.chest_cm+" cm":"",x.waist_cm?"Waist "+x.waist_cm+" cm":"",x.hips_cm?"Hips "+x.hips_cm+" cm":"",x.biceps_cm?"Biceps "+x.biceps_cm+" cm":"",x.thighs_cm?"Thighs "+x.thighs_cm+" cm":"",x.arms_cm?"Arms "+x.arms_cm+" cm":""].filter(Boolean).join(" · ")||"Measurement saved", "",x.notes?esc(x.notes):"")).join("")||empty("No body measurements recorded yet.")}</div></div>
+ <div class="card"><div class="card-head"><div><h2>Progress photos</h2><p>Photo timeline shared by your trainer</p></div></div><div class="progress-photo-grid">${photos.map(x=>`<figure class="progress-photo"><img src="${esc(x.photo_url)}" alt="Progress photo"><figcaption>${fmtD(x.taken_on)} · ${esc(x.photo_type||"Progress")}</figcaption></figure>`).join("")||empty("No progress photos added yet.")}</div></div>`;
+}
 function pageCheckin(){
  const t=today(),done=new Map(S.data.attendance.filter(a=>a.checkin_date===t).map(a=>[a.member_id,a]));
  const list=S.data.members.filter(m=>match(m.name,m.phone,m.email,memberCode(m),planName(m),m.status));
@@ -171,14 +209,15 @@ function pageCheckin(){
 function pageMembers(){
  const list=S.data.members.filter(m=>match(m.name,m.phone,m.email,memberCode(m),planName(m),m.status,m.gender,m.address));
  const f=S.search.toLowerCase();
- return head("Members",isOwner()?"Complete record + member login username. Members see own plan/dues/attendance view-only.":"Authorised staff: look up and edit members as permitted.",`<div class="row">${isOwner()?`<button class="btn" data-account="member">Create member login</button>`:""}${hasPerm("members")?addBtn("member","Add Member"):""}</div>`)+
+ return head("Members",isOwner()?"Complete member record, membership and phone/PIN access. Members see their own plan, dues and attendance.":"Authorised staff: look up and edit members as permitted.",`<div class="row">${hasPerm("members")?addBtn("member","Add Member"):""}</div>`)+
  `<div class="stats">${stat("Total",S.data.members.length,"Member records","lime")}${stat("Active",S.data.members.filter(isActiveMember).length,"Currently valid")}
  ${stat("Expired",S.data.members.filter(isExpired).length,"Need renewal","orange")}${stat("Inactive / Frozen",S.data.members.filter(m=>["Inactive","Frozen"].includes(m.status)).length,"On hold or inactive")}</div>
  <div class="card"><div class="card-head"><div><h2>All members</h2><p>Tap Profile for full history, QR, renewal, freeze, payments and notifications.</p></div>${searchBox("Search name, phone, Member ID, plan…")}</div>
  <div class="row" style="margin-bottom:12px"><button class="btn small" data-member-filter="">All</button><button class="btn small" data-member-filter="Active">Active</button><button class="btn small" data-member-filter="Expired">Expired</button><button class="btn small" data-member-filter="Frozen">Frozen</button><button class="btn small" data-member-filter="Inactive">Inactive</button><button class="btn small" data-export="members">⬇ CSV</button></div>
  <div class="list">${list.map(m=>`<div class="item">${memberAvatar(m,52)}<div class="item-main"><strong>${esc(m.name)} ${expiryPill(m)} ${m.status==="Frozen"?'<span class="pill warn">Frozen</span>':""}</strong>
   <small>${esc(memberCode(m))} · ${esc(m.phone)}${ageOf(m)!==null?" · Age "+ageOf(m):""}${m.gender?" · "+esc(m.gender):""}<br>${esc(planName(m))} · ${fmtD(m.start_date||m.join_date)} → ${fmtD(m.expiry_date)} · Last visit ${fmtD(lastVisit(m.id))}${pendingOf(m)?` · <b>Pending ${money(pendingOf(m))}</b>`:""}</small></div>
-  <div class="item-actions"><button class="btn small primary" data-member-detail="${m.id}">Profile</button><button class="btn small" data-renew="${m.id}">Renew</button><button class="btn small" data-add="payment" data-member="${m.id}">₹ Pay</button>${isOwner()?`<button class="btn small" data-account="member" data-id="${m.id}">${m.user_id?"Reset login":"Create login"}</button>`:""}${hasPerm("members")?editBtn("member",m.id):""}${delBtn("member",m.id,m.name)}</div></div>`).join("")||empty("No members found. Tap + Add Member to register the first one.")}</div></div>`;
+  <div class="item-actions"><button class="btn small primary" data-member-detail="${m.id}">Profile</button><button class="btn small" data-renew="${m.id}">Renew</button>${hasPerm("payments")?`<button class="btn small" data-add="payment" data-member="${m.id}">₹ Pay</button>`:""}${hasPerm("can_assign_plans")?`<button class="btn small" data-add="workout" data-member="${m.id}">Workout</button><button class="btn small" data-add="diet" data-member="${m.id}">Diet</button><button class="btn small" data-add="measurement" data-member="${m.id}">Measure</button><button class="btn small" data-add="progressPhoto" data-member="${m.id}">Photo</button>`:""}${isOwner()||hasPerm("members")?`<button class="btn small" data-account="member" data-id="${m.id}">${m.user_id?"Reset PIN":"Issue PIN"}</button>`:""}${hasPerm("members")?editBtn("member",m.id):""}${delBtn("member",m.id,m.name)}</div></div>`).join("")||empty("No members found. Tap + Add Member to register the first one.")}</div></div>
+ ${isOwner()||hasPerm("members")?`<div class="card"><div class="card-head"><div><h2>Member freeze requests</h2><p>Review requests before a membership is placed on hold.</p></div></div><div class="list">${S.data.freezeRequests.filter(x=>x.status==="Pending").map(x=>item(esc(memberName(x.member_id)),fmtD(x.requested_start)+" – "+fmtD(x.requested_end)+" · "+esc(x.reason||"No reason provided"),`<button class="btn small primary" data-freeze-review="${x.id}" data-approved="true">Approve</button><button class="btn small danger" data-freeze-review="${x.id}" data-approved="false">Reject</button>`,statusPill(x.status))).join("")||empty("No pending freeze requests.")}</div></div>`:""}`;
 }
 
 function permPills(st){return `<div class="perm-grid">${PERMS.map(([k,l])=>`<span class="perm ${st.permissions?.[k]===true?"on":""}">${st.permissions?.[k]===true?"✓":"✕"} ${l}</span>`).join("")}</div>`}
@@ -194,21 +233,21 @@ function staffDetail(id){
  ${st.bio?"<br>"+esc(st.bio):""}</p></div></div>
  <div class="row" style="margin:14px 0">
   ${staffToday(id)?(staffToday(id).checked_out_at?`<span class="pill grey">Attendance done today</span>`:`<button class="btn small" data-staff-checkout="${staffToday(id).id}">Check out</button>`):`<button class="btn primary small" data-staff-checkin="${id}">Check in</button>`}
-  ${isOwner()?`<button class="btn small" data-staff-day="${id}" data-day-type="Half day">Mark half day</button><button class="btn small" data-staff-day="${id}" data-day-type="Absent">Mark absent</button><button class="btn small" data-account="staff" data-id="${id}">${st.user_id?"Reset login password":"Create login"}</button><button class="btn small" data-add="salary" data-staff="${id}">Pay salary</button><button class="btn small" data-edit="staff" data-id="${id}">Edit role / permissions</button>`:""}
+  ${isOwner()?`<button class="btn small" data-staff-day="${id}" data-day-type="Half day">Mark half day</button><button class="btn small" data-staff-day="${id}" data-day-type="Absent">Mark absent</button><button class="btn small" data-account="staff" data-id="${id}">${st.user_id?"Reset PIN":"Issue PIN"}</button><button class="btn small" data-add="salary" data-staff="${id}">Pay salary</button><button class="btn small" data-edit="staff" data-id="${id}">Edit role / permissions</button>`:""}
  </div>
- <h3 class="section-title">Login & salary this month</h3><p class="muted">Username <b>${esc(recordUsername(st)||"not created")}</b> · Full ${salaryCalc(st).full} · Half ${salaryCalc(st).half} · Absent ${salaryCalc(st).absent} · Leave ${salaryCalc(st).leave}<br>Gross ${money(salaryCalc(st).gross)} − deduction ${money(salaryCalc(st).deduction)} = <b>payable ${money(salaryCalc(st).net)}</b></p><h3 class="section-title">Roles & permissions (owner-controlled)</h3>${permPills(st)}
+ <h3 class="section-title">Login</h3><p class="muted">Login phone <b>${esc(st.phone||"not set")}</b></p>${isOwner()||hasPerm("can_view_salary")?`<h3 class="section-title">Salary this month</h3><p class="muted">Full ${salaryCalc(st).full} · Half ${salaryCalc(st).half} · Absent ${salaryCalc(st).absent} · Leave ${salaryCalc(st).leave}<br>Gross ${money(salaryCalc(st).gross)} − deduction ${money(salaryCalc(st).deduction)} = <b>payable ${money(salaryCalc(st).net)}</b></p>`:""}<h3 class="section-title">Roles & permissions (owner-controlled)</h3>${permPills(st)}
  <h3 class="section-title">Assigned members (${assigned.length})</h3>
  <div class="list">${assigned.map(m=>item(esc(m.name),`${esc(memberCode(m))} · ${esc(planName(m))} · till ${fmtD(m.expiry_date)} · Last visit ${fmtD(lastVisit(m.id))}`,`<button class="btn small" data-member-detail="${m.id}">Profile</button>`,expiryPill(m))).join("")||empty(st.is_trainer?"No members assigned yet. Assign trainer from member Edit.":"Not a trainer / no assigned members.")}</div>
  <h3 class="section-title">Staff attendance history (${att.length})</h3>
  <div class="list">${att.slice(0,20).map(a=>item(fmtD(a.attendance_date),esc(a.day_type||"Full day")+" · "+esc(a.source||"Manual")+(a.checked_out_at?" · Checked out":" · Present"))).join("")||empty("No staff attendance yet.")}</div>
- ${isOwner()||myStaff()?.id===id?`<h3 class="section-title">Salary records</h3>
+ ${isOwner()||(myStaff()?.id===id&&hasPerm("can_view_salary"))?`<h3 class="section-title">Salary records</h3>
  <div class="list">${sal.map(x=>item(money(x.amount)+" · "+esc(x.salary_month),`${fmtD(x.paid_on)} · ${esc(x.method)} · ${esc(x.receipt_no||"")}${x.note?" · "+esc(x.note):""}`,isOwner()?`${editBtn("salary",x.id)}${delBtn("salary",x.id,"salary record")}`:"",statusPill(x.status))).join("")||empty("No salary payments recorded yet.")}</div>`:""}`);
 }
 function pageStaff(){
  const list=S.data.staff.filter(st=>match(st.name,st.phone,st.email,st.role,st.specialty,st.status));
  const t=today(),month=t.slice(0,7);
- return head("Trainer & Staff Management","Add trainers/staff, profiles, attendance, assigned members, salary records, roles & permissions — owner-controlled.",
-  `<div class="row"><button class="btn" data-export="staff">⬇ Staff CSV</button><button class="btn primary" data-account="staff">Create staff login</button><button class="btn" data-add="salary">Pay Salary</button>${addBtn("staff","Add Trainer / Staff")}</div>`)+
+ return head("Staff & Permissions","Manage staff profiles, attendance, assigned members, salary records and owner-controlled permissions.",
+  `<div class="row"><button class="btn" data-nav="people">People & Access</button><button class="btn" data-nav="tasks">Team Tasks</button><button class="btn" data-export="staff">⬇ Staff CSV</button><button class="btn primary" data-account="staff">Issue staff PIN</button><button class="btn" data-add="salary">Pay Salary</button>${addBtn("staff","Add Trainer / Staff")}</div>`)+
  `<div class="stats">${stat("Team members",S.data.staff.length,"Staff records","lime")}${stat("Trainers",S.data.staff.filter(x=>x.is_trainer).length,"Coaches on the floor")}
  ${stat("Present today",S.data.staffAttendance.filter(a=>a.attendance_date===t&&!a.checked_out_at).length,"Staff checked in now")}
  ${stat("Salary paid this month",money(S.data.salaryPayments.filter(x=>x.salary_month===month&&x.status==="Paid").reduce((a,x)=>a+Number(x.amount||0),0)),"Monthly salary records","orange")}</div>
@@ -216,10 +255,10 @@ function pageStaff(){
  <div class="list">${list.map(st=>{const a=staffToday(st.id);return `<div class="item">${memberAvatar(st,52)}<div class="item-main">
   <strong>${esc(st.name)} ${st.is_trainer?`<span class="pill">${st.is_public?"Trainer · Website":"Trainer"}</span>`:statusPill(st.status)}</strong>
   <small>${esc(st.role||"Staff")}${st.specialty?" · "+esc(st.specialty):""} · ${esc(st.phone)}${st.email?" · "+esc(st.email):""}<br>
-  Login: <b>${esc(recordUsername(st)||"not created")}</b> · Assigned: ${assignedMembers(st.id).length} · Salary ${money(st.salary)} · Half days ${salaryCalc(st).half} · Absent ${salaryCalc(st).absent} · Payable ${money(salaryCalc(st).net)}<br>Today: ${a?esc(a.day_type||"Full day")+(a.checked_out_at?" · Checked out":" · Present"):"Not checked in"}</small></div>
+  Phone: <b>${esc(st.phone||"not set")}</b> · Assigned: ${assignedMembers(st.id).length} · Salary ${money(st.salary)} · Half days ${salaryCalc(st).half} · Absent ${salaryCalc(st).absent} · Payable ${money(salaryCalc(st).net)}<br>Today: ${a?esc(a.day_type||"Full day")+(a.checked_out_at?" · Checked out":" · Present"):"Not checked in"}</small></div>
   <div class="item-actions"><button class="btn small primary" data-staff-detail="${st.id}">Profile</button>
   ${a?(a.checked_out_at?`<span class="pill grey">Done</span>`:`<button class="btn small" data-staff-checkout="${a.id}">Check out</button>`):`<button class="btn small" data-staff-checkin="${st.id}">Check in</button>`}
-  <button class="btn small" data-staff-day="${st.id}" data-day-type="Half day">Half day</button><button class="btn small" data-staff-day="${st.id}" data-day-type="Absent">Absent</button><button class="btn small" data-account="staff" data-id="${st.id}">${st.user_id?"Reset login":"Create login"}</button><button class="btn small" data-add="salary" data-staff="${st.id}">₹ Salary</button>${editBtn("staff",st.id)}${delBtn("staff",st.id,st.name)}</div></div>`}).join("")||empty("No staff yet. Tap + Add Trainer / Staff.")}</div></div>
+  <button class="btn small" data-staff-day="${st.id}" data-day-type="Half day">Half day</button><button class="btn small" data-staff-day="${st.id}" data-day-type="Absent">Absent</button><button class="btn small" data-account="staff" data-id="${st.id}">${st.user_id?"Reset PIN":"Issue PIN"}</button><button class="btn small" data-add="salary" data-staff="${st.id}">₹ Salary</button>${editBtn("staff",st.id)}${delBtn("staff",st.id,st.name)}</div></div>`}).join("")||empty("No staff yet. Tap + Add Trainer / Staff.")}</div></div>
  <div class="grid2"><div class="card"><div class="card-head"><div><h2>Staff attendance history</h2><p>Latest 30 records</p></div><button class="btn small" data-export="staffAttendance">⬇ CSV</button></div>
   <div class="list">${[...S.data.staffAttendance].sort((a,b)=>b.attendance_date.localeCompare(a.attendance_date)).slice(0,30)
    .map(a=>item(esc(staffName(a.staff_id)),`${fmtD(a.attendance_date)} · ${esc(a.source||"Manual")}${a.checked_out_at?" · Checked out":" · Present"}`)).join("")||empty("No staff attendance yet.")}</div></div>
@@ -232,26 +271,26 @@ function pageStaffProfile(){
  const st=myStaff();
  if(!st)return head("My Staff Profile","")+`<div class="card">${empty("No staff record linked to this login yet. Owner: add staff with same email as login.")}</div>`;
  const a=staffToday(st.id),att=S.data.staffAttendance.filter(x=>x.staff_id===st.id).sort((x,y)=>y.attendance_date.localeCompare(x.attendance_date));
- const sal=S.data.salaryPayments.filter(x=>x.staff_id===st.id);
- return head("My Staff Profile","Your profile, attendance, assigned members and salary records.",
+ return head("My Staff Profile","Your profile, duty attendance and assigned members.",
   a?(a.checked_out_at?`<span class="pill grey">Attendance done today</span>`:`<button class="btn orange" data-staff-checkout="${a.id}">Check out</button>`):`<button class="btn primary" data-staff-checkin="${st.id}">Check in today</button>`)+
  `<div class="hero-card"><div class="row" style="align-items:center">${memberAvatar(st,64)}<div><span class="pill">${esc(st.role||"Staff")}</span><h2>${esc(st.name)}</h2>
  <p>${esc(st.specialty||"")} ${st.joining_date?"· Joined "+fmtD(st.joining_date):""} · Assigned members ${assignedMembers(st.id).length}</p></div></div></div>
  <div class="stats">${stat("Attendance this month",att.filter(x=>x.attendance_date.slice(0,7)===today().slice(0,7)).length,"Days present","lime")}
- ${stat("Assigned members",assignedMembers(st.id).length,"Trainer members")}${stat("Half days / absent",salaryCalc(st).half+" / "+salaryCalc(st).absent,"This month","orange")}${stat("Payable this month",money(salaryCalc(st).net),"Gross "+money(salaryCalc(st).gross)+" − "+money(salaryCalc(st).deduction))}
- ${stat("Today",a?(a.checked_out_at?"Checked out":"Present"):"Not checked in","Staff attendance","orange")}</div>
+ ${stat("Assigned members",assignedMembers(st.id).length,"Trainer members")}${stat("Half days / absent",salaryCalc(st).half+" / "+salaryCalc(st).absent,"This month","orange")}
+ ${stat("Today",a?(a.checked_out_at?"Checked out":"Present"):"Not checked in","Staff attendance","orange")}${hasPerm("can_view_salary")?stat("Monthly salary",money(st.salary),"Owner-enabled visibility"):""}</div>
  <div class="card"><div class="card-head"><div><h2>My permissions (set by owner)</h2></div></div>${permPills(st)}</div>
  <div class="grid2"><div class="card"><div class="card-head"><div><h2>Assigned members</h2></div></div>
   <div class="list">${assignedMembers(st.id).map(m=>item(esc(m.name),`${esc(memberCode(m))} · ${esc(planName(m))} · till ${fmtD(m.expiry_date)}`,`<button class="btn small" data-member-detail="${m.id}">Profile</button>`,expiryPill(m))).join("")||empty("No assigned members.")}</div></div>
  <div class="card"><div class="card-head"><div><h2>My attendance history</h2></div></div>
   <div class="list">${att.slice(0,20).map(x=>item(fmtD(x.attendance_date),esc(x.source||"Manual")+(x.checked_out_at?" · Checked out":" · Present"))).join("")||empty("No attendance yet.")}</div></div></div>
- <div class="card"><div class="card-head"><div><h2>My salary records</h2></div></div>
-  <div class="list">${sal.map(x=>item(money(x.amount)+" · "+esc(x.salary_month),`${fmtD(x.paid_on)} · ${esc(x.method)} · ${esc(x.receipt_no||"")}`,"",statusPill(x.status))).join("")||empty("No salary records yet.")}</div></div>`;
+ ${hasPerm("can_view_salary")?`<div class="card"><div class="card-head"><div><h2>My salary details</h2><p>Visible because the owner enabled this permission.</p></div></div><div class="stats">${stat("Gross",money(salaryCalc(st).gross),"Monthly base")}${stat("Deductions",money(salaryCalc(st).deduction),"Half-day / absent")}${stat("Estimated payable",money(salaryCalc(st).net),"This month","lime")}</div><div class="list">${S.data.salaryPayments.filter(x=>x.staff_id===st.id).sort((x,y)=>String(y.paid_on||"").localeCompare(String(x.paid_on||""))).map(x=>item(money(x.amount)+" · "+esc(x.salary_month),fmtD(x.paid_on)+" · "+esc(x.method)+" · "+esc(x.receipt_no||""), "",statusPill(x.status))).join("")||empty("No salary payments recorded yet.")}</div></div>`:""}
+ <div class="card"><div class="card-head"><div><h2>Edit my staff profile</h2><p>Your role, phone and permissions remain owner-managed.</p></div></div><form id="staffProfileForm" class="form-grid"><label class="field wide"><span>Profile photo</span><input name="photo_file" type="file" accept="image/*"></label><label class="field"><span>Emergency contact name</span><input name="emergency_name" value="${esc(st.emergency_name||"")}"></label><label class="field"><span>Emergency contact phone</span><input name="emergency_phone" type="tel" value="${esc(st.emergency_phone||"")}"></label><label class="field wide"><span>Address</span><textarea name="address" rows="2">${esc(st.address||"")}</textarea></label><div class="form-actions"><button class="btn primary" type="submit">Save my profile</button></div></form></div><div class="card"><div class="card-head"><div><h2>Change login PIN</h2><p>Choose a new 4-digit PIN. Keep it private.</p></div></div><form id="changePinForm" class="form-grid"><label class="field"><span>Current PIN</span><input name="old_pin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required></label><label class="field"><span>New PIN</span><input name="new_pin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required></label><label class="field"><span>Confirm new PIN</span><input name="confirm_pin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required></label><div class="form-actions"><button class="btn primary" type="submit">Update PIN</button></div></form></div>
+`;
 }
 
 function pagePlans(){
  const presets=[["Monthly",30],["3 Months",90],["6 Months",180],["Yearly",365],["Custom",45]];
- return head("Membership Plans","Monthly, 3 / 6 months, yearly and custom plans. Public plans appear on website + member forms.",hasPerm("plans")?addBtn("plan","Add Plan"):"")+
+ return head("Plans & Training","Membership packages, trainer assignments, workout/diet programmes and member progress.",`<div class="row"><button class="btn" data-nav="classes">Classes</button><button class="btn" data-nav="notices">Notices</button><button class="btn" data-nav="notifications">Reminders</button>${hasPerm("plans")?addBtn("plan","Add Plan"):""}</div>`)+
  `<div class="card"><div class="card-head"><div><h2>Quick add plan type</h2><p>Price set kar do, duration auto-filled.</p></div></div>
  <div class="row">${presets.map(([n,d])=>`<button class="btn" data-plan-preset="${n}" data-days="${d}">+ ${n} (${d} days)</button>`).join("")}</div></div>
  <div class="card"><div class="card-head"><div><h2>Plans</h2><p>${S.data.plans.length} plans · ${S.data.members.filter(isActiveMember).length} active members</p></div></div>
@@ -260,20 +299,51 @@ function pagePlans(){
  <div class="card"><div class="card-head"><div><h2>Expired membership tracking</h2><p>${S.data.members.filter(isExpired).length} expired · ${S.data.members.filter(m=>m.status==="Frozen").length} frozen / on hold</p></div><button class="btn small" data-nav="notifications">Send reminders</button></div>
  <div class="list">${S.data.members.filter(m=>isExpired(m)||m.status==="Frozen").map(m=>item(esc(m.name),`${esc(memberCode(m))} · ${esc(planName(m))} · till ${fmtD(m.expiry_date)} · ${esc(m.phone)}`,`<button class="btn small" data-renew="${m.id}">Renew</button>`,expiryPill(m))).join("")||empty("No expired or frozen memberships.")}</div></div>`;
 }
+
+function pageStore(){
+ const products=[...S.data.inventoryItems].filter(x=>x.is_active!==false).sort((a,b)=>a.name.localeCompare(b.name));
+ const low=products.filter(x=>Number(x.stock_qty||0)<=Number(x.low_stock_at||0));
+ const sales=[...S.data.posSales].sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||"")));
+ const shiftSales=sales.filter(x=>(x.created_at||"").slice(0,10)===today());
+ const cart=S.posCart||[],subtotal=cart.reduce((sum,x)=>sum+x.unit_price*x.quantity,0);
+ const canEdit=isOwner(),members=S.data.members||[];
+ return head("Store & POS","Supplement inventory, stock alerts and quick counter billing.",canEdit?addBtn("inventory","Add Product"):"")+
+ `<div class="stats">${stat("Products",products.length,"Active inventory","lime")}${stat("Low stock",low.length,"Reorder attention",low.length?"orange":"")}${stat("Bills today",shiftSales.length,"Your recorded sales")}${stat("Cart total",money(subtotal),"Before discount")}</div>
+ <div class="grid2"><div class="card"><div class="card-head"><div><h2>Products & inventory</h2><p>Live stock levels · low-stock threshold alerts</p></div>${canEdit?addBtn("inventory","Add Product"):""}</div>
+ <div class="list">${products.map(p=>item(esc(p.name),`${esc(p.category||"Product")} · SKU ${esc(p.sku||"—")} · Stock ${p.stock_qty} · Sell ${money(p.selling_price)}`,`${canEdit?editBtn("inventory",p.id):""}<button class="btn small primary" data-pos-add="${p.id}" ${Number(p.stock_qty)<=0?"disabled":""}>Add to bill</button>`,Number(p.stock_qty)<=Number(p.low_stock_at||0)?'<span class="pill warn">Low stock</span>':'<span class="pill">In stock</span>')).join("")||empty("No products added yet. Owner can add supplements and retail items here.")}</div></div>
+ <div class="card"><div class="card-head"><div><h2>Quick counter bill</h2><p>Stock is reduced only after the sale is confirmed by the server.</p></div></div>
+ <div class="list">${cart.map(x=>item(esc(x.name),money(x.unit_price)+" each · "+money(x.unit_price*x.quantity),`<button class="btn small" data-pos-qty="-1" data-item-id="${x.item_id}">−</button><span class="pill">${x.quantity}</span><button class="btn small" data-pos-qty="1" data-item-id="${x.item_id}">+</button><button class="btn small danger" data-pos-remove="${x.item_id}">Remove</button>`)).join("")||empty("Add a product from inventory to start a bill.")}</div>
+ <form id="posCheckoutForm" class="form-grid" style="margin-top:16px">
+ <label class="field"><span>Payment method</span><select name="payment_method"><option>Cash</option><option>UPI</option><option>Card</option><option>Online</option><option>Bank transfer</option></select></label>
+ <label class="field"><span>Discount (₹)</span><input name="discount" type="number" min="0" max="${subtotal}" step="0.01" value="0"></label>
+ ${hasPerm("can_manage_members")||canEdit?`<label class="field wide"><span>Member (optional)</span><select name="member_id"><option value="">Walk-in customer</option>${members.map(m=>`<option value="${m.id}">${esc(m.name)} · ${esc(m.phone)}</option>`).join("")}</select></label>`:""}
+ <div class="wide row" style="justify-content:space-between"><strong>Subtotal: ${money(subtotal)}</strong><button class="btn primary" type="submit" ${cart.length?"":"disabled"}>Complete sale · ${money(subtotal)}</button></div>
+ </form></div></div>
+ ${canEdit?`<div class="card"><div class="card-head"><div><h2>Stock attention</h2><p>Products at or below their reorder threshold.</p></div></div><div class="list">${low.map(p=>item(esc(p.name),`Only ${p.stock_qty} left · Alert at ${p.low_stock_at}`,editBtn("inventory",p.id),'<span class="pill warn">Reorder</span>')).join("")||empty("All products are above their low-stock thresholds.")}</div></div>`:""}
+ <div class="card"><div class="card-head"><div><h2>Recent POS bills</h2><p>${canEdit?"All recorded sales":"Your own counter sales"} · latest 20</p></div></div><div class="list">${sales.slice(0,20).map(x=>item(esc(x.invoice_no),`${fmtD(String(x.created_at||"").slice(0,10))} · ${esc(x.payment_method)} · ${money(x.total)}`,`<span class="pill">${money(x.total)}</span>`)).join("")||empty("No counter sales yet.")}</div></div>`;
+}
+
 function pagePayments(){
- const mine=S.role==="member"?S.data.payments.filter(p=>p.member_id===myMember()?.id):S.data.payments;
+ const mine=S.role==="member"?S.data.payments.filter(p=>p.member_id===myMember()?.id):S.role==="staff"&&!hasPerm("can_view_financials")?S.data.payments.filter(p=>p.recorded_by===S.user?.id):S.data.payments;
  const list=[...mine].sort((a,b)=>(b.paid_on||"").localeCompare(a.paid_on||"")).filter(p=>match(memberName(p.member_id),p.method,p.note,p.payment_type,p.payment_status,p.receipt_no));
- const t=today(),pending=mine.filter(p=>p.payment_type!=="Refund"&&Number(p.due_amount||0)>0);
- return head(S.role==="member"?"My Payments":"Payments",S.role==="member"?"Your payment history, pending fees and downloadable receipts.":"Membership fee collection — cash / UPI / online, full or partial, pending fees, refunds and auto receipts.",
-  `<div class="row"><button class="btn" data-export="payments">⬇ CSV</button>${S.role!=="member"&&hasPerm("payments")?addBtn("payment","Record Payment"):""}</div>`)+
+ const t=today(),pending=latestDuePayments(mine).filter(p=>Number(p.due_amount||0)>0);
+ const isStaffCollector=S.role==="staff"&&hasPerm("payments");
+ const dueMembers=isStaffCollector?S.data.members.map(m=>({m,amount:pendingOf(m)})).filter(x=>x.amount>0):[];
+ const pendingCount=isStaffCollector?dueMembers.length:pending.length;
+ const pendingTotal=isStaffCollector?dueMembers.reduce((sum,x)=>sum+x.amount,0):pending.reduce((sum,p)=>sum+Number(p.due_amount||0),0);
+ const pendingList=isStaffCollector
+  ?dueMembers.map(({m,amount})=>item(esc(m.name),"Outstanding balance "+money(amount),'<button class="btn small" data-add="payment" data-member="'+m.id+'">Collect fee</button>','<span class="pill orange">Due</span>')).join("")
+  :pending.map(p=>item(esc(memberName(p.member_id)),"Due "+money(p.due_amount)+" of "+money(p.total_fee)+" · Paid "+money(p.amount)+" · "+fmtD(p.paid_on),'<button class="btn small" data-receipt="'+p.id+'">Receipt</button>',statusPill(p.payment_status))).join("");
+ const pendingCard=pendingCount?'<div class="card"><div class="card-head"><div><h2>Pending fees</h2><p>'+(isStaffCollector?"Member balances awaiting collection":"Latest balance per membership period")+'</p></div>${hasPerm("notifications")?`<button class="btn small" data-nav="notifications">Payment reminders</button>`:""}</div><div class="list">'+pendingList+'</div></div>':"";
+ return head(S.role==="member"?"My Payments":S.role==="staff"?"My Fee Collections":"Finance & Reports",S.role==="member"?"Your payment history, pending fees and downloadable receipts.":S.role==="staff"&&!hasPerm("can_view_financials")?"Only the collections recorded by your staff login are shown here. Company-wide revenue and P&L are owner-controlled.":"Membership fee collection — cash / UPI / online, full or partial, pending fees, refunds and auto receipts.",
+  `<div class="row">${S.role==="owner"?'<button class="btn" data-nav="reports">Reports & Analytics</button>':""}<button class="btn" data-export="payments">⬇ CSV</button>${S.role!=="member"&&hasPerm("payments")?addBtn("payment","Record Payment"):""}</div>`)+
  `<div class="stats">${stat("Today collection",money(collection(mine.filter(p=>p.paid_on===t))),"Daily collection report","lime")}
  ${stat("Monthly collection",money(collection(mine.filter(p=>(p.paid_on||"").slice(0,7)===t.slice(0,7)))),"Monthly collection report")}
- ${stat("Pending fees",money(pending.reduce((s,p)=>s+Number(p.due_amount||0),0)),pending.length+" partial / pending","orange")}
+ ${stat("Pending fees",money(pendingTotal),pendingCount+" member balances","orange")}
  ${stat("Refunds",money(mine.filter(p=>p.payment_type==="Refund").reduce((s,p)=>s+Number(p.amount||0),0)),mine.filter(p=>p.payment_type==="Refund").length+" refund records")}</div>
  <div class="stats">${stat("Cash",money(collection(mine.filter(p=>p.method==="Cash"))),"Cash collection")}${stat("UPI",money(collection(mine.filter(p=>p.method==="UPI"))),"UPI collection","lime")}
  ${stat("Online",money(collection(mine.filter(p=>["Online","Card","Bank transfer"].includes(p.method)))),"Online / card / bank")}${stat("Total collected",money(collection(mine)),mine.length+" records")}</div>
- ${pending.length?`<div class="card"><div class="card-head"><div><h2>Pending fees</h2><p>Partial payments still due</p></div><button class="btn small" data-nav="notifications">Payment reminders</button></div>
- <div class="list">${pending.map(p=>item(esc(memberName(p.member_id)),`Due <b>${money(p.due_amount)}</b> of ${money(p.total_fee)} · Paid ${money(p.amount)} · ${fmtD(p.paid_on)}`,`<button class="btn small" data-receipt="${p.id}">Receipt</button>`,statusPill(p.payment_status))).join("")}</div></div>`:""}
+ ${pendingCard}
  <div class="card"><div class="card-head"><div><h2>Payment history & receipts</h2></div>${searchBox("Search member, method, receipt…")}</div>
  <div class="list">${list.map(p=>item((p.payment_type==="Refund"?"Refund ":"")+money(p.amount)+" · "+esc(memberName(p.member_id)),
   `${esc(p.receipt_no||"Receipt")} · ${fmtD(p.paid_on)} · ${esc(p.method||"Cash")} · ${esc(p.payment_type||"Membership fee")}${p.total_fee?` · Total ${money(p.total_fee)}`:""}${Number(p.due_amount||0)?` · <b>Due ${money(p.due_amount)}</b>`:""}${p.note?" · "+esc(p.note):""}${p.period_end?" · Covers till "+fmtD(p.period_end):""}`,
@@ -301,11 +371,11 @@ function pageClasses(){
    .map(b=>item(esc(d.classes.find(c=>c.id===b.class_id)?.name||"Class"),fmtD(b.booking_date),`<button class="btn small danger" data-cancel-booking="${b.id}">Cancel</button>`,statusPill(b.status))).join("")||empty("No upcoming bookings. Book a class above.")}</div></div>`:"");
 }
 function pageLeads(){
- const list=[...S.data.leads].sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||""))).filter(l=>match(l.name,l.phone,l.interest,l.status));
+ const list=[...S.data.leads].sort((a,b)=>(a.follow_up_date||"9999-12-31").localeCompare(b.follow_up_date||"9999-12-31")||String(b.created_at||"").localeCompare(String(a.created_at||""))).filter(l=>match(l.name,l.phone,l.interest,l.status,l.source,staffName(l.assigned_to)));
  return head("Leads / Free Trials","Website trial requests land here automatically. Call, book, convert.",hasPerm("leads")?addBtn("lead","Add Lead"):"")+
  `<div class="stats">${stat("New leads",S.data.leads.filter(l=>l.status==="New").length,"Waiting for a call","orange")}${stat("Trial booked",S.data.leads.filter(l=>l.status==="Trial booked").length,"Coming to visit")}${stat("Converted",S.data.leads.filter(l=>l.status==="Converted").length,"Became members","lime")}${stat("Total leads",S.data.leads.length,"All enquiries")}</div>
  <div class="card"><div class="card-head"><div><h2>Enquiries</h2></div>${searchBox("Search leads…")}</div>
- <div class="list">${list.map(l=>item(esc(l.name),`${esc(l.phone)}${l.interest?" · "+esc(l.interest):""}${l.preferred_date?" · Trial "+fmtD(l.preferred_date):""}${l.message?"<br>"+esc(l.message):""}<br>Source: ${esc(l.source||"Website")}`,
+ <div class="list">${list.map(l=>item(esc(l.name),`${esc(l.phone)}${l.interest?" · "+esc(l.interest):""}${l.preferred_date?" · Trial "+fmtD(l.preferred_date):""}${l.message?"<br>"+esc(l.message):""}<br>Source: ${esc(l.source||"Website")} · Assigned: ${esc(staffName(l.assigned_to))}<br>${l.follow_up_date?"Follow-up: "+fmtD(l.follow_up_date):"No follow-up scheduled"}`,
   `<a class="btn small" href="tel:${esc(l.phone)}">Call</a><button class="btn small" data-convert-lead="${l.id}">Convert</button>${hasPerm("leads")?editBtn("lead",l.id):""}${delBtn("lead",l.id,l.name)}`,statusPill(l.status))).join("")||empty("No leads yet. Free-trial requests from the website will appear here.")}</div></div>`;
 }
 function pageNotices(){
@@ -323,7 +393,7 @@ function pageTasks(){
 }
 let repMonth=today().slice(0,7);
 function pageReports(){
- const d=S.data,t=today();
+ const d=S.data,t=today(),canSeeAttendance=isOwner()||hasPerm("can_scan_attendance");
  const monthKeys=[...Array(6)].map((_,i)=>{const dt=new Date();dt.setMonth(dt.getMonth()-(5-i));return dt.toISOString().slice(0,7)});
  const months=monthKeys.map(key=>({key,label:new Date(key+"-02T00:00:00").toLocaleDateString("en-IN",{month:"short",year:"2-digit"}),
   revenue:collection(d.payments.filter(p=>(p.paid_on||"").slice(0,7)===key)),
@@ -333,6 +403,7 @@ function pageReports(){
  const sel=months.find(m=>m.key===repMonth)||{revenue:collection(d.payments.filter(p=>(p.paid_on||"").slice(0,7)===repMonth)),
   newMembers:d.members.filter(m=>(m.join_date||"").slice(0,7)===repMonth).length,
   attendance:d.attendance.filter(a=>a.checkin_date.slice(0,7)===repMonth).length};
+ const monthExpenses=(d.expenses||[]).filter(x=>(x.expense_date||"").slice(0,7)===repMonth).reduce((sum,x)=>sum+Number(x.amount||0),0);
  const maxRev=Math.max(1,...months.map(m=>Math.abs(m.revenue))),maxNew=Math.max(1,...months.map(m=>m.newMembers)),
   maxAtt=Math.max(1,...months.map(m=>m.attendance)),maxGrowth=Math.max(1,...months.map(m=>m.growth));
  const pending=d.payments.filter(p=>p.payment_type!=="Refund"&&Number(p.due_amount||0)>0);
@@ -344,22 +415,23 @@ function pageReports(){
  const methods=["Cash","UPI","Online","Card","Bank transfer"].map(mth=>({mth,value:collection(d.payments.filter(p=>p.method===mth&&(p.paid_on||"").slice(0,7)===repMonth))}));
  const planCounts=d.plans.map(p=>({name:p.name,count:d.members.filter(m=>m.plan_id===p.id||m.plan===p.name).length}));
  const bar=(label,value,max,display)=>`<div class="bar-row"><span>${label}</span><div class="bar"><i style="width:${Math.round(Math.abs(value)/max*100)}%"></i></div><b>${display}</b></div>`;
- return head("Reports & Analytics","Monthly revenue, new members, expiry, attendance, collection, pending fees and member growth — all exportable.",
+ return head("Reports & Analytics","Monthly collections received, expenses, new members, expiry, attendance, pending fees and member growth — all exportable.",
   `<div class="row"><input class="search" type="month" id="repMonth" value="${repMonth}" style="max-width:170px">
    <button class="btn" data-export="members">⬇ Members CSV</button><button class="btn" data-export="payments">⬇ Payments CSV</button>
    <button class="btn" data-export="attendance">⬇ Attendance CSV</button><button class="btn" data-export="analytics">⬇ Analytics CSV</button></div>`)+
- `<div class="stats">${stat("Monthly revenue",money(sel.revenue),repMonth+" collection","lime")}
- ${stat("New members",sel.newMembers,"Joined in "+repMonth)}${stat("Attendance",sel.attendance,"Visits in "+repMonth)}
+ `<div class="stats">${stat("Monthly collections",money(sel.revenue),repMonth+" · cash received, net of refunds","lime")}
+ ${stat("New members",sel.newMembers,"Joined in "+repMonth)}${canSeeAttendance?stat("Attendance",sel.attendance,"Visits in "+repMonth):stat("Attendance","—","Scanner permission not enabled")}
  ${stat("Pending fees",money(totalPending()),pending.length+" partial payments","orange")}
+ ${stat("Operating expenses",money(monthExpenses),repMonth+" recorded expenses")}${stat("Cash surplus",money(sel.revenue-monthExpenses),"Collections received minus expenses; not accrual P&L","orange")}
  ${stat("Total members",d.members.length,d.members.filter(isActiveMember).length+" active · "+expired.length+" expired","lime")}
  ${stat("Expiry next 30 days",expiry30.length,"Renewal pipeline")}${stat("Today collection",money(collection(d.payments.filter(p=>p.paid_on===t))),"Daily collection")}
  ${stat("Member growth",months[5].growth+" total","+"+months.reduce((a,m)=>a+m.newMembers,0)+" in 6 months","orange")}</div>
- <div class="grid2"><div class="card"><div class="card-head"><div><h2>Monthly revenue</h2><p>Last 6 months, net of refunds</p></div></div>
+ <div class="grid2"><div class="card"><div class="card-head"><div><h2>Monthly collections</h2><p>Last 6 months, cash received net of refunds</p></div></div>
   ${months.map(m=>bar(m.label,m.revenue,maxRev,money(m.revenue))).join("")}</div>
  <div class="card"><div class="card-head"><div><h2>New members + growth analytics</h2><p>New joins and cumulative members</p></div></div>
   ${months.map(m=>bar(m.label,m.newMembers,maxNew,"+"+m.newMembers+" · "+m.growth+" total")).join("")}
   <p class="muted">Active ${d.members.filter(isActiveMember).length} · Expired ${expired.length} · Frozen ${d.members.filter(m=>m.status==="Frozen").length} · Inactive ${d.members.filter(m=>m.status==="Inactive").length}</p></div></div>
- <div class="grid2"><div class="card"><div class="card-head"><div><h2>Attendance analytics</h2><p>Visits per month</p></div></div>
+ <div class="grid2"><div class="card"><div class="card-head"><div><h2>Attendance analytics</h2><p>${canSeeAttendance?"Visits per month":"Scanner permission not enabled — attendance details hidden"}</p></div></div>
   ${months.map(m=>bar(m.label,m.attendance,maxAtt,m.attendance+" visits")).join("")}
   <h3 class="section-title">Top members (${repMonth})</h3><div class="list">${d.members.map(m=>({m,c:d.attendance.filter(a=>a.member_id===m.id&&a.checkin_date.slice(0,7)===repMonth).length})).sort((a,b)=>b.c-a.c).slice(0,6)
    .map(({m,c})=>item(esc(m.name),`Last visit ${fmtD(lastVisit(m.id))}`,`<span class="pill">${c} visits</span>`)).join("")||empty("No attendance yet.")}</div></div>
@@ -371,7 +443,8 @@ function pageReports(){
  <div class="card"><div class="card-head"><div><h2>Pending fees</h2><p>Partial payments due</p></div><button class="btn small" data-nav="notifications">Payment reminders</button></div>
   <div class="list">${pending.map(p=>item(esc(memberName(p.member_id)),`Due <b>${money(p.due_amount)}</b> of ${money(p.total_fee)} · Paid ${money(p.amount)} · ${fmtD(p.paid_on)}`,`<button class="btn small" data-receipt="${p.id}">Receipt</button>`,statusPill(p.payment_status))).join("")||empty("No pending fees. 🎉")}</div>
   <h3 class="section-title">Members by plan</h3>${planCounts.map(p=>bar(esc(p.name),p.count,Math.max(1,d.members.length),p.count)).join("")||empty("No plans yet.")}
-  <h3 class="section-title">Trainer assigned members</h3><div class="list">${d.staff.filter(x=>x.is_trainer).map(x=>item(esc(x.name),esc(x.specialty||"Trainer"),`<span class="pill">${assignedMembers(x.id).length} members</span>`)).join("")||empty("No trainers yet.")}</div></div></div>`;
+  <h3 class="section-title">Trainer assigned members</h3><div class="list">${d.staff.filter(x=>x.is_trainer).map(x=>item(esc(x.name),esc(x.specialty||"Trainer"),`<span class="pill">${assignedMembers(x.id).length} members</span>`)).join("")||empty("No trainers yet.")}</div></div></div>
+ <div class="card"><div class="card-head"><div><h2>Operating expenses</h2><p>Owner-managed expense ledger · visible to staff only when financial reporting is explicitly granted.</p></div>${isOwner()?addBtn("expense","Record Expense"):""}</div><div class="list">${[...(d.expenses||[])].sort((a,b)=>String(b.expense_date||"").localeCompare(String(a.expense_date||""))).slice(0,25).map(x=>item(esc(x.category)+" · "+money(x.amount),`${fmtD(x.expense_date)} · ${esc(x.description||"")}${x.vendor?" · "+esc(x.vendor):""} · ${esc(x.payment_method||"Cash")}`,isOwner()?editBtn("expense",x.id)+delBtn("expense",x.id,x.description||x.category):"")).join("")||empty("No operating expenses recorded yet.")}</div></div>`;
 }
 
 function pageAttendance(){
@@ -394,7 +467,7 @@ function pageProfileSetup(){
   <label class="field"><span>Phone number</span><input name="phone" type="tel" required maxlength="20" autocomplete="tel" value="${esc(p.phone||"")}" placeholder="Mobile number"></label>
   <label class="field"><span>Date of birth</span><input name="date_of_birth" type="date" value="${esc(p.date_of_birth||"")}"></label>
   <label class="field"><span>Gender</span><select name="gender"><option value="">Prefer not to say</option><option ${p.gender==="Male"?"selected":""}>Male</option><option ${p.gender==="Female"?"selected":""}>Female</option><option ${p.gender==="Other"?"selected":""}>Other</option></select></label>
-  <label class="field"><span>Google account</span><input value="${esc(S.user?.email||"")}" disabled></label>
+  <label class="field"><span>Account identifier</span><input value="${esc(S.user?.email||"")}" disabled></label>
   <label class="field wide"><span>Address</span><textarea name="address" rows="2" maxlength="300" placeholder="Your area / city">${esc(p.address||"")}</textarea></label>
   <label class="field wide"><span>Profile photo</span><input name="photo_file" type="file" accept="image/*"><small class="muted">Optional · a clear face photo helps the owner recognise you.</small></label>
   ${p.photo_url?`<div class="wide row">${memberAvatar({name:p.full_name||"You",photo_url:p.photo_url},64)}<small class="muted">Current profile photo</small></div>`:""}
@@ -402,15 +475,16 @@ function pageProfileSetup(){
  </form></div>`;
 }
 function pageProfile(){
- const m=myMember();if(!m)return head("My Profile","")+`<div class="card">${empty("No member record linked to this login yet. Ask the gym to add your email to your member record.")}</div>`;
+ const m=myMember();if(!m)return head("My Profile","")+`<div class="card">${empty("No member record linked to this phone number yet. Ask the front desk to link your number to your member record.")}</div>`;
+ const month=attMonth||today().slice(0,7),[calYear,calMonth]=month.split("-").map(Number),daysInMonth=new Date(calYear,calMonth,0).getDate(),monthOffset=new Date(calYear,calMonth-1,1).getDay(),visitDays=new Set(S.data.attendance.filter(x=>x.member_id===m.id&&(x.checkin_date||"").slice(0,7)===month).map(x=>Number(x.checkin_date.slice(8,10)))),calendarCells=[...Array(monthOffset).fill("<span class=\"calendar-blank\"></span>"),...Array.from({length:daysInMonth},(_,i)=>{const day=i+1;return `<span class="calendar-day ${visitDays.has(day)?"present":""}">${day}</span>`})].join("");
  return head("My Profile","Your details. Plan, expiry and Member ID are managed by the gym.")+
  `<div class="hero-card"><div class="row" style="align-items:center">${memberAvatar(m,64)}<div><span class="pill">${esc(planName(m))}</span><h2>${esc(m.name)}</h2>
  <p>${esc(memberCode(m))} · ${fmtD(m.start_date||m.join_date)} → ${fmtD(m.expiry_date)} · Trainer ${esc(staffName(m.trainer_id))} · Last visit ${fmtD(lastVisit(m.id))}</p></div></div></div>
  <div class="card"><div class="card-head"><div><h2>My details (view only)</h2><p>Only owner / authorised staff can change member details. Tell front desk if anything is wrong.</p></div></div>
- <div class="list">${item("Mobile",esc(m.phone))}${item("Login username",esc(recordUsername(m)||S.user?.email||"—"))}
+ <div class="list">${item("Mobile / login phone",esc(m.phone||"—"))}
  ${item("Age / Gender",esc((ageOf(m)??"—")+" · "+(m.gender||"—")))}${item("Address",esc(m.address||"—"))}
  ${item("Emergency contact",esc((m.emergency_name||"—")+" "+(m.emergency_phone||"")))}
- ${item("Goal",esc(m.goal||"—"))}${item("Pending fees",money(pendingOf(m)))}</div></div>`;
+ ${item("Goal",esc(m.goal||"—"))}${item("Pending fees",money(pendingOf(m)))}</div></div><div class="card"><div class="card-head"><div><h2>Request membership freeze</h2><p>Send a request for the gym team to review. Your membership changes only after approval.</p></div></div><form id="freezeRequestForm" class="form-grid"><label class="field"><span>Start date</span><input name="requested_start" type="date" min="${today()}" required></label><label class="field"><span>End date</span><input name="requested_end" type="date" min="${today()}" required></label><label class="field wide"><span>Reason (optional)</span><textarea name="reason" rows="2"></textarea></label><div class="form-actions"><button class="btn primary" type="submit">Submit freeze request</button></div></form><div class="list">${S.data.freezeRequests.filter(x=>x.member_id===m.id).sort((x,y)=>String(y.created_at||"").localeCompare(String(x.created_at||""))).slice(0,5).map(x=>item(fmtD(x.requested_start)+" – "+fmtD(x.requested_end),esc(x.reason||"No reason provided"),"",statusPill(x.status))).join("")||empty("No freeze requests yet.")}</div></div><div class="card"><div class="card-head"><div><h2>Edit emergency contact & photo</h2><p>Your name, phone, membership and health records remain gym-managed.</p></div></div><form id="memberContactForm" class="form-grid"><label class="field"><span>Emergency contact name</span><input name="emergency_name" value="${esc(m.emergency_name||"")}"></label><label class="field"><span>Emergency contact phone</span><input name="emergency_phone" type="tel" value="${esc(m.emergency_phone||"")}"></label><label class="field wide"><span>Profile photo</span><input name="photo_file" type="file" accept="image/*"></label>${S.data.bodyMeasurements.some(x=>x.member_id===m.id)?"":`<label class="field"><span>Initial height (cm, optional)</span><input name="height_cm" type="number" min="1" step="0.1"></label><label class="field"><span>Initial weight (kg, optional)</span><input name="weight_kg" type="number" min="1" step="0.1"></label>`}<div class="form-actions"><button class="btn primary" type="submit">Save contact & photo</button></div></form></div><div class="card"><div class="card-head"><div><h2>Change login PIN</h2><p>Choose a new 4-digit PIN. Keep it private.</p></div></div><form id="changePinForm" class="form-grid"><label class="field"><span>Current PIN</span><input name="old_pin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required></label><label class="field"><span>New PIN</span><input name="new_pin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required></label><label class="field"><span>Confirm new PIN</span><input name="confirm_pin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required></label><div class="form-actions"><button class="btn primary" type="submit">Update PIN</button></div></form></div><div class="card"><div class="card-head"><div><h2>Monthly attendance</h2><p>${visitDays.size} visits in ${month}</p></div><input type="month" id="attMonth" value="${month}"></div><div class="attendance-calendar">${["Su","Mo","Tu","We","Th","Fr","Sa"].map(x=>`<span class="calendar-weekday">${x}</span>`).join("")}${calendarCells}</div><p class="muted"><span class="calendar-legend"></span> Checked-in days</p></div><div class="card"><div class="card-head"><div><h2>Recent attendance</h2><p>Latest gym visits</p></div></div><div class="list">${S.data.attendance.filter(a=>a.member_id===m.id).sort((a,b)=>b.checkin_date.localeCompare(a.checkin_date)).slice(0,15).map(a=>item(fmtD(a.checkin_date),esc(a.source||"Gym entry")+(a.checked_out_at?" · Checked out":" · Checked in"))).join("")||empty("Your visits will appear here after your first check-in.")}</div></div>`;
 }
 function notifSuggestions(){
  const t=today(),out=[],gym=S.data.settings.gym_name||"7DaysFitness";
@@ -501,7 +575,7 @@ function websiteTrainerForm(id){
 function pageSettings(){
  const g=S.data.settings;
  const f=(n,l,v="",type="text")=>`<label class="field"><span>${l}</span><input name="${n}" type="${type}" value="${esc(v||"")}"></label>`;
- return head("Settings","Gym details shown on the website and in this app. Owner only.")+
+ return head("Settings & Migration","Gym configuration, public website controls, people access and data migration.",`<div class="row"><button class="btn" data-nav="website">Website Editor</button><button class="btn" data-nav="people">People & Access</button><button class="btn" data-nav="notices">Notices</button><button class="btn" data-nav="tasks">Team Tasks</button></div>`)+
  `<div class="card"><div class="card-head"><div><h2>Gym information</h2><p>Saved here → shown on website Visit page and app header.</p></div></div>
  <form id="settingsForm" class="form-grid">
   ${f("gym_name","Gym name",g.gym_name)}${f("phone","Phone",g.phone,"tel")}
@@ -514,37 +588,133 @@ function pageSettings(){
   <label class="check wide"><input type="checkbox" name="show_management_menu" ${g.show_management_menu===false?"":"checked"}> <span><b>Show Gym Management option in public menu</b><br><small class="muted">Turn off to hide the management entry. Turn on when staff or members need to sign in from the website.</small></span></label>
   <div class="form-actions"><button class="btn primary" type="submit">${g.show_management_menu===false?"Menu is hidden — save":"Menu is visible — save"}</button></div>
  </form></div>
- <div class="card"><h2 style="font-size:16px">Accounts & roles</h2><p class="muted">
-  <b>Owner login:</b> create your Auth user once, run schema, then make owner in SQL Editor:<br><code>update public.profiles set role='owner' where lower(email)=lower('owner@example.com');</code><br>
-  <b>Staff/member logins:</b> use <b>Create login</b> in Trainer & Staff / Members. Username like <b>z@7daysfitness</b> + password you decide. This needs the secure <code>create-gym-user</code> Edge Function deployed once (README) — service-role key stays server-side, never in this app.<br>
-  Staff see only tasks you permit; staff can edit members only with Members permission and can never edit other staff, salaries or settings. Members are view-only for their own plan, dues, attendance and bookings.</p></div>
- <div class="card"><h2 style="font-size:16px">Later phase roadmap (coming later)</h2><p class="muted">
-  Diet/workout plans · body measurements · before/after photos · WhatsApp automation (provider needed) ·
-  biometric attendance · multiple branches. Database hooks are ready; these are <b>not active yet</b> — QR attendance,
-  WhatsApp/SMS reminder links and single-gym management are the current working system.</p></div>`;
+ <div class="card"><h2 style="font-size:16px">Login & access model</h2><p class="muted">
+  <b>Owner:</b> Google sign-in using the approved owner account.<br>
+  <b>Staff:</b> owner issues a random 4-digit PIN and selects permissions. New staff start with no permissions until enabled.<br>
+  <b>Members:</b> front desk creates the member record first, then issues a one-time PIN from the Members directory.<br>
+  PINs are never stored in plaintext. Five incorrect attempts trigger a temporary lock. Staff can issue member PINs only with Members permission; only the owner can issue staff PINs.
+ </p></div>
+ <div class="card"><div class="card-head"><div><h2>GGMS / legacy member migration</h2><p>Import a CSV export. Name and mobile number are required; plan and trainer are matched by name where possible. Existing mobile numbers are skipped.</p></div></div>
+  <form id="ggmsImportForm" class="form-grid">
+   <label class="field wide"><span>Choose GGMS CSV file</span><input id="ggmsCsvFile" name="csv_file" type="file" accept=".csv,text/csv" required></label>
+   <p class="muted wide">Recognised columns include Name, Phone/Mobile, Email, Plan/Package, Joining Date, Start Date, Expiry/Valid Till, Status, Gender, DOB, Age, Address, Trainer, Total Fee, Paid Amount, Due Amount and Payment Method.</p>
+   <p id="ggmsImportStatus" class="muted wide">No file selected. Export members as CSV from your old gym software, then import it here.</p>
+   <div class="form-actions"><button class="btn primary" type="submit">Validate & Import Members</button></div>
+  </form>
+ </div>`;
 }
+
+function parseCsvRows(text){
+ const rows=[];let row=[],field="",quoted=false;
+ for(let i=0;i<text.length;i++){
+  const ch=text[i],next=text[i+1];
+  if(quoted){if(ch==='"'&&next==='"'){field+='"';i++}else if(ch==='"')quoted=false;else field+=ch}
+  else if(ch==='"')quoted=true;
+  else if(ch===","){row.push(field);field=""}
+  else if(ch==="\n"){row.push(field);rows.push(row);row=[];field=""}
+  else if(ch!=="\r")field+=ch;
+ }
+ if(field.length||row.length){row.push(field);rows.push(row)}
+ return rows.filter(r=>r.some(v=>String(v).trim()!==""));
+}
+function csvKey(v){return String(v||"").toLowerCase().replace(/[^a-z0-9]/g,"")}
+function csvGet(row,headers,names){
+ const keys=names.map(csvKey);
+ for(let i=0;i<headers.length;i++)if(keys.includes(csvKey(headers[i]))&&row[i]!==undefined)return String(row[i]).trim();
+ return "";
+}
+function csvDate(v){
+ const s=String(v||"").trim();if(!s)return null;
+ if(/^\d{4}-\d{2}-\d{2}$/.test(s))return s;
+ let m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);
+ if(m)return m[3]+"-"+m[2].padStart(2,"0")+"-"+m[1].padStart(2,"0");
+ return null;
+}
+function prepareGgmsImport(text){
+ const parsed=parseCsvRows(String(text||"").replace(/^\uFEFF/,""));
+ if(parsed.length<2)throw new Error("CSV must contain a header row and at least one member row.");
+ const headers=parsed[0],rows=[],invalid=[],duplicates=[];
+ const existing=new Set(S.data.members.map(m=>String(m.phone||"").replace(/\D/g,"").replace(/^91(?=\d{10}$)/,"").replace(/^0(?=\d{10}$)/,"")));
+ for(let i=1;i<parsed.length;i++){
+  const r=parsed[i],name=csvGet(r,headers,["name","member name","full name","customer name"]);
+  const rawPhone=csvGet(r,headers,["phone","mobile","mobile number","contact","contact number","phone number"]);
+  const phone=rawPhone.replace(/\D/g,"").replace(/^91(?=\d{10}$)/,"").replace(/^0(?=\d{10}$)/,"");
+  if(!name||!/^\d{10}$/.test(phone)){invalid.push(i+1);continue}
+  if(existing.has(phone)){duplicates.push(i+1);continue}
+  existing.add(phone);
+  const planLabel=csvGet(r,headers,["plan","package","membership","membership plan","package name"]);
+  const plan=S.data.plans.find(p=>String(p.name||"").trim().toLowerCase()===planLabel.toLowerCase());
+  const trainerLabel=csvGet(r,headers,["trainer","trainer name","coach"]);
+  const trainer=S.data.staff.find(p=>String(p.name||"").trim().toLowerCase()===trainerLabel.toLowerCase());
+  const joinDate=csvDate(csvGet(r,headers,["join date","joining date","date joined"]))||today();
+  const startDate=csvDate(csvGet(r,headers,["start date","membership start"]))||joinDate;
+  const expiryDate=csvDate(csvGet(r,headers,["expiry date","expiry","valid till","valid until","end date"]))||(plan?addDays(startDate,Number(plan.duration||30)):null);
+  const statusRaw=csvGet(r,headers,["status","membership status"]).toLowerCase();
+  const status=statusRaw.includes("freeze")?"Frozen":statusRaw.includes("inactive")?"Inactive":statusRaw.includes("expire")?"Expired":"Active";
+  const totalRaw=csvGet(r,headers,["total fee","total amount","fee","membership fee","package amount"]);
+  const paidRaw=csvGet(r,headers,["paid amount","paid","amount paid","received"]);
+  const dueRaw=csvGet(r,headers,["due amount","due","balance","pending"]);
+  const totalFee=totalRaw?Math.max(0,Number(totalRaw.replace(/[₹,\s]/g,""))||0):0;
+  const paidAmount=paidRaw?Math.max(0,Number(paidRaw.replace(/[₹,\s]/g,""))||0):0;
+  const dueAmount=dueRaw?Math.max(0,Number(dueRaw.replace(/[₹,\s]/g,""))||0):Math.max(0,totalFee-paidAmount);
+  const paymentMethod=csvGet(r,headers,["payment method","payment mode","mode"]).toLowerCase();
+  const method=paymentMethod.includes("upi")?"UPI":paymentMethod.includes("card")?"Card":paymentMethod.includes("bank")?"Bank transfer":paymentMethod.includes("online")?"Online":"Cash";
+  const code="7DF-"+joinDate.slice(0,4)+"-"+Math.random().toString(36).slice(2,8).toUpperCase();
+  rows.push({
+   member:{name,phone,email:csvGet(r,headers,["email","email address"])||null,plan:plan?.name||planLabel||null,plan_id:plan?.id||null,
+    join_date:joinDate,start_date:startDate,expiry_date:expiryDate,status,member_code:code,
+    qr_token:Math.random().toString(36).slice(2)+Date.now().toString(36),
+    gender:csvGet(r,headers,["gender"])||null,date_of_birth:csvDate(csvGet(r,headers,["dob","date of birth","birth date"])),
+    age:Number(csvGet(r,headers,["age"]))||null,address:csvGet(r,headers,["address","location"])||null,
+    goal:csvGet(r,headers,["goal","fitness goal"])||null,trainer_id:trainer?.id||null},
+   payment:totalFee>0||paidAmount>0||dueAmount>0?{total_fee:totalFee,amount:paidAmount,due_amount:dueAmount,method,payment_status:dueAmount>0?(paidAmount>0?"Partial":"Pending"):"Full",paid_on:csvDate(csvGet(r,headers,["paid on","payment date","date paid"]))||today(),period_start:startDate,period_end:expiryDate,note:"Imported from GGMS CSV"}:null
+  });
+ }
+ return {rows,invalid,duplicates,total:parsed.length-1};
+}
+async function importGgmsFile(file){
+ const text=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||""));reader.onerror=reject;reader.readAsText(file)});
+ const parsed=prepareGgmsImport(text);
+ if(!parsed.rows.length)throw new Error("No valid new members found. Check the Name and Phone columns.");
+ const summary="Ready to import "+parsed.rows.length+" members. Skipped "+parsed.duplicates.length+" duplicate phone numbers and "+parsed.invalid.length+" invalid rows. Continue?";
+ if(!confirm(summary))return {cancelled:true};
+ const memberRows=parsed.rows.map(x=>x.member);
+ const {data:inserted,error}=await sb.from("members").insert(memberRows).select("*");
+ if(error)throw error;
+ S.data.members.push(...(inserted||[]));
+ const payments=[];
+ for(const m of inserted||[]){
+  const source=parsed.rows.find(x=>x.member.phone===m.phone);
+  if(source?.payment)payments.push({...source.payment,member_id:m.id,payment_type:"Membership fee",recorded_by:S.user?.id||null,receipt_no:"7DF-IMP-"+Date.now().toString(36).toUpperCase()+"-"+Math.random().toString(36).slice(2,5).toUpperCase()});
+ }
+ let paymentError=null;
+ if(payments.length){const result=await sb.from("payments").insert(payments).select("*");if(result.error)paymentError=result.error;else S.data.payments.push(...(result.data||[]))}
+ await loadAll(false);
+ return {imported:(inserted||[]).length,duplicates:parsed.duplicates.length,invalid:parsed.invalid.length,payments:payments.length,paymentError};
+}
+
 function pagePeople(){
  const people=[...S.data.people].sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||"")));
  const pending=people.filter(p=>!p.profile_completed).length;
  const staff=people.filter(p=>p.role==="staff").length;
- return head("People & Access","Everyone who has signed in with Google. Appoint completed profiles as Staff.",
+ return head("People & Access","All provisioned owner, staff and member accounts. Manage who receives Staff access.",
   `<div class="row">${searchBox("Search name or Gmail…")}</div>`)+
- `<div class="stats">${stat("Registered people",people.length,"Google accounts","lime")}${stat("Profiles to complete",pending,"Waiting for details","orange")}${stat("Appointed staff",staff,"Team accounts")}</div>
- <div class="card"><div class="card-head"><div><h2>Registered people</h2><p>New Google sign-ins appear here after registration. Only an Owner can appoint Staff.</p></div></div>
+ `<div class="stats">${stat("Registered people",people.length,"Owner and PIN accounts","lime")}${stat("Profiles to complete",pending,"Waiting for details","orange")}${stat("Appointed staff",staff,"Team accounts")}</div>
+ <div class="card"><div class="card-head"><div><h2>Registered people</h2><p>Owner Google accounts and issued staff/member PIN accounts appear here. Only an Owner can appoint Staff.</p></div></div>
  <div class="list">${people.filter(p=>match(p.full_name,p.email,p.phone,p.role)).map(p=>{
   const photo=p.photo_url?`<img class="member-photo" style="width:48px;height:48px" src="${esc(p.photo_url)}" alt="">`:`<span class="member-photo fallback" style="width:48px;height:48px">${esc((p.full_name||p.email||"?")[0])}</span>`;
   const state=!p.profile_completed?"Profile incomplete":p.role==="owner"?"Owner":p.role==="staff"?"Staff":"Member";
   const action=p.role==="owner"?`<span class="pill">Protected Owner</span>`:p.role==="staff"?`<button class="btn small danger" data-revoke-staff="${p.id}">Remove Staff access</button>`:p.profile_completed?`<button class="btn small primary" data-appoint-staff="${p.id}">Appoint as Staff</button>`:`<span class="pill warn">Awaiting profile</span>`;
-  return `<div class="item">${photo}<div class="item-main"><strong>${esc(p.full_name||"Name not added")} ${statusPill(state)}</strong><small>${esc(p.email||"")} · ${esc(p.phone||"No phone added")}${p.date_of_birth?" · DOB "+fmtD(p.date_of_birth):""}${p.gender?" · "+esc(p.gender):""}<br>${esc(p.address||"Address not added")} · Joined ${fmtD((p.created_at||"").slice(0,10))}</small></div><div class="item-actions">${action}</div></div>`;
+  return `<div class="item">${photo}<div class="item-main"><strong>${esc(p.full_name||"Name not added")} ${statusPill(state)}</strong><small>${esc(p.phone||"No phone added")} · ${esc(p.role||"member")} account${p.date_of_birth?" · DOB "+fmtD(p.date_of_birth):""}${p.gender?" · "+esc(p.gender):""}<br>${esc(p.address||"Address not added")} · Joined ${fmtD((p.created_at||"").slice(0,10))}</small></div><div class="item-actions">${action}</div></div>`;
  }).join("")||empty("No registered profiles yet.")}</div></div>`;
 }
-const PAGES={overview:pageOverview,people:pagePeople,checkin:pageCheckin,members:pageMembers,staff:pageStaff,memberships:pagePlans,payments:pagePayments,classes:pageClasses,leads:pageLeads,notices:pageNotices,tasks:pageTasks,reports:pageReports,website:pageWebsite,settings:pageSettings,attendance:pageAttendance,notifications:pageNotifications,staffprofile:pageStaffProfile,profile:pageProfile};
+const PAGES={overview:pageOverview,training:pageTraining,store:pageStore,people:pagePeople,checkin:pageCheckin,members:pageMembers,staff:pageStaff,memberships:pagePlans,payments:pagePayments,classes:pageClasses,leads:pageLeads,notices:pageNotices,tasks:pageTasks,reports:pageReports,website:pageWebsite,settings:pageSettings,attendance:pageAttendance,notifications:pageNotifications,staffprofile:pageStaffProfile,profile:pageProfile};
 function render(){
  if(S.mustCompleteProfile){
   renderNav();const content=$("content");content.dataset.page="profile-setup";content.classList.remove("page-enter");
   content.innerHTML=pageProfileSetup();void content.offsetWidth;content.classList.add("page-enter");return;
  }
- if(!NAV[S.role].find(n=>n[0]===S.page)||!canPage(S.page))S.page="overview";
+ if(!PAGES[S.page]||!canPage(S.page)||(!NAV[S.role].some(n=>n[0]===S.page)&&S.role!=="owner"&&S.role!=="member"))S.page="overview";
  renderNav();
  const content=$("content");content.dataset.page=S.page;content.classList.remove("page-enter");
  content.innerHTML=(PAGES[S.page]||pageOverview)();
@@ -648,7 +818,9 @@ async function attendanceToggle(memberId,source="Manual"){
  const allowOverride=needsOverride&&source!=="Self";
  if(needsOverride){
   const reason=m.status==="Frozen"?"membership is frozen":isExpired(m)?"membership is expired":"membership is inactive";
-  if(source==="Self"||!confirm(m.name+"'s "+reason+". Record attendance anyway?"))return;
+  if(source==="Self")return;
+  if(!isOwner()&&!hasPerm("can_override_attendance"))throw new Error("Your account can scan attendance but cannot override inactive or expired memberships. Ask the owner to enable override permission.");
+  if(!confirm(m.name+"'s "+reason+". Record attendance anyway?"))return;
  }
  const {data,error}=await sb.rpc("attendance_toggle",{p_member_id:memberId,p_source:source,p_checkin_date:today(),p_allow_override:allowOverride});
  if(error)throw error;
@@ -678,46 +850,53 @@ async function startQrScan(){
 function stopQrScan(){if(qrTimer)clearInterval(qrTimer);qrTimer=null;if(qrStream)qrStream.getTracks().forEach(t=>t.stop());qrStream=null;$("qrScanner")?.classList.add("hidden")}
 
 
-/* ---------- Owner-created staff/member logins ---------- */
+/* ---------- Owner-issued staff/member PINs ---------- */
 function accountForm(kind,record=null){
- if(!isOwner())return toast("Only owner can create logins");
  const isStaffKind=kind==="staff";
- showModal((record?.user_id?"Reset password — ":"Create login — ")+(record?.name||(isStaffKind?"Staff":"Member")),`
- <form id="accountForm" class="form-grid">
-  <label class="field"><span>Full name</span><input name="name" required value="${esc(record?.name||"")}"></label>
-  <label class="field"><span>Mobile number</span><input name="phone" required value="${esc(record?.phone||"")}"></label>
-  <label class="field"><span>Username (owner decides)</span><input name="username" required placeholder="${isStaffKind?"z@7daysfitness":"kabir@7daysfitness"}" value="${esc(recordUsername(record||{}))}" autocapitalize="none"></label>
-  <label class="field"><span>Password (owner decides, min 8)</span><input name="password" type="text" required minlength="8" placeholder="Give this password to them"></label>
-  ${isStaffKind?`<label class="field"><span>Staff role</span><select name="staff_role">${["Manager","Trainer","Front Desk","Cleaner","Other"].map(r=>`<option ${record?.role===r?"selected":""}>${r}</option>`).join("")}</select></label>
-  <label class="field"><span>Monthly salary (₹)</span><input name="salary" type="number" min="0" value="${esc(record?.salary||"")}"></label>
-  <div class="field wide"><span>Permissions — owner appoints tasks</span><div class="perm-grid">${PERMS.map(([k,l])=>`<label class="check"><input type="checkbox" name="perm_${k}" ${record?record.permissions?.[k]===true:["members","attendance","tasks"].includes(k)?"checked":""}> ${l}</label>`).join("")}</div></div>`:""}
-  <p class="muted wide">Login will be <b>username@7daysfitness</b> style. Password is sent only to the secure server function; it is not saved in the gym database tables.</p>
-  <p id="accountError" class="error wide hidden"></p>
-  <div class="form-actions"><button type="button" class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" type="submit">${record?.user_id?"Reset password":"Create login"}</button></div>
- </form>`);
+ if(isStaffKind&&!isOwner())return toast("Only the owner can issue staff PINs.");
+ if(!isStaffKind&&!isOwner()&&!hasPerm("can_manage_members"))return toast("Member-management permission is required.");
+ if(!isStaffKind&&!record)return toast("Create the member record first, then issue their PIN from the directory.");
+ const permValue=k=>{
+  const legacy={can_manage_enquiries:"leads",can_manage_members:"members",can_collect_fees:"payments",can_scan_attendance:"attendance",can_assign_plans:"plans",can_use_pos:"pos",can_view_financials:"reports"};
+  return record?.permissions?.[k]===true||record?.permissions?.[legacy[k]]===true;
+ };
+ const staffFields=isStaffKind?('<label class="field"><span>Staff role</span><select name="staff_role">'+["Manager","Trainer","Front Desk","Cleaner","Other"].map(r=>'<option '+(record?.role===r?'selected':'')+'>'+r+'</option>').join("")+'</select></label>'+
+  '<label class="field"><span>Monthly salary (₹)</span><input name="salary" type="number" min="0" value="'+esc(record?.salary??"")+'"></label>'+
+  '<div class="field wide"><span>Staff permissions — owner controlled</span><div class="perm-grid">'+PERMS.map(([k,l])=>'<label class="check"><input type="checkbox" name="perm_'+k+'" '+(record?(permValue(k)?'checked':''):'')+'> '+l+'</label>').join("")+'</div></div>'):"";
+ const html='<form id="accountForm" class="form-grid">'+
+  '<label class="field"><span>Full name</span><input name="name" required value="'+esc(record?.name||"")+'"></label>'+
+  '<label class="field"><span>10-digit mobile number</span><input name="phone" type="tel" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" required value="'+esc(record?.phone||"")+'"></label>'+
+  staffFields+
+  '<p class="muted wide">A random 4-digit PIN will be generated securely. It is shown once after creation; only a salted server-side hash is stored.</p>'+
+  '<p id="accountError" class="error wide hidden"></p>'+
+  '<div class="form-actions"><button type="button" class="btn" id="cancelAccount">Cancel</button><button class="btn primary" type="submit">'+(record?.user_id?"Reset PIN":"Issue 4-digit PIN")+'</button></div></form>';
+ showModal((record?.user_id?"Reset PIN — ":"Issue login PIN — ")+(record?.name||(isStaffKind?"New staff member":"Member")),html);
+ $("cancelAccount").onclick=closeModal;
  $("accountForm").addEventListener("submit",async e=>{
   e.preventDefault();const v=Object.fromEntries(new FormData(e.target).entries());
   const permissions={};for(const [k] of PERMS)permissions[k]=!!e.target.elements["perm_"+k]?.checked;
-  const payload={action:record?.user_id?"reset_password":"create_user",kind,record_id:record?.id||null,
-   name:v.name,phone:v.phone,username:displayUsername(v.username),password:v.password,
-   staff_role:v.staff_role||null,salary:v.salary?Number(v.salary):null,permissions};
-  const btn=e.target.querySelector('[type=submit]');btn.disabled=true;btn.textContent="Creating securely…";
+  const payload={action:"issue_pin",kind,record_id:record?.id||null,name:v.name,phone:v.phone,
+   staff_role:v.staff_role||null,salary:v.salary===""?null:(v.salary?Number(v.salary):null),permissions};
+  const btn=e.target.querySelector('[type=submit]');btn.disabled=true;btn.textContent="Generating securely…";
   try{
    const {data,error}=await sb.functions.invoke("create-gym-user",{body:payload});
-   if(error)throw new Error(error.message+" — deploy supabase/functions/create-gym-user once (README), or create Auth user manually with email "+usernameToEmail(v.username)+" and same username in record.");
+   if(error)throw new Error(error.message+" — the secure PIN function must be deployed before logins can be issued.");
    if(data?.error)throw new Error(data.error);
-   await loadAll(false);closeModal();render();toast("Login ready: "+payload.username+" ✓ Give password to them privately.");
-  }catch(err){const el=$("accountError");el.textContent=err.message;el.classList.remove("hidden");btn.disabled=false;btn.textContent="Try again"}
+   await loadAll(false);closeModal();
+   const message="Hi "+data.name+", your 7 Days Fitness software login is ready. Open https://7daysfitness.vercel.app/app/ and sign in with your mobile number "+data.phone+" and PIN "+data.pin+". Please keep your PIN private.";
+   const success='<div class="hero-card"><span class="pill lime">LOGIN READY</span><h2 style="font-size:38px;letter-spacing:8px">'+esc(data.pin)+'</h2><p>'+esc(data.name)+' · '+esc(data.phone)+'</p><p class="muted">This PIN will not be shown again after you close this window. Share it privately.</p><div class="row"><button class="btn primary" data-copy-pin="'+esc(data.pin)+'">Copy PIN</button><a class="btn" target="_blank" rel="noopener" href="'+waLink(data.phone,message)+'">Share on WhatsApp</a></div></div>';
+   showModal("Your one-time login PIN",success);render();
+  }catch(err){const el=$("accountError");el.textContent=err.message;el.classList.remove("hidden");btn.disabled=false;btn.textContent=record?.user_id?"Try again":"Issue 4-digit PIN"}
  });
 }
-
 /* ---------- Forms / CRUD ---------- */
 let editing=null;
 function openForm(type,record=null,prefill={}){
  editing=record?{type,id:record.id}:null;
  const cfg=ENT[type];$("modalTitle").textContent=(record?"Edit ":"Add ")+cfg.label;
- const val=n=>n.startsWith("perm_")?(record?record.permissions?.[n.slice(5)]===true:["members","attendance","tasks"].includes(n.slice(5))):(record?.[n]??prefill[n]??"");
+ const val=n=>n.startsWith("perm_")?(record?(()=>{const k=n.slice(5),legacy={can_manage_enquiries:"leads",can_manage_members:"members",can_collect_fees:"payments",can_scan_attendance:"attendance",can_assign_plans:"plans",can_use_pos:"pos",can_view_financials:"reports",can_view_salary:"salary"};return record.permissions?.[k]===true||record.permissions?.[legacy[k]]===true})():false):(record?.[n]??prefill[n]??"");
  $("modalBody").innerHTML=`<form id="recordForm" class="form-grid">${cfg.fields.map(([n,l,t,req,opts,wide])=>{
+  if(type==="member"&&n.startsWith("initial_")&&(editing||(!isOwner()&&!hasPerm("payments"))))return "";
   if(t==="photo")return `<label class="field ${wide||""}"><span>${l}</span><input name="photo_file" type="file" accept="image/*"><input name="${n}" type="hidden" value="${esc(val(n))}">${val(n)?`<img class="member-photo" style="width:64px;height:64px" src="${esc(val(n))}" alt="">`:"<small class=muted>Photo saved with member profile</small>"}</label>`;
   if(t==="checkbox")return `<label class="check ${wide||""}"><input type="checkbox" name="${n}" ${val(n)===true||val(n)==="true"||(!record&&["is_public","is_active","published"].includes(n))?"checked":""}> ${l}</label>`;
   if(t==="select"){const os=(opts?opts():[]);return `<label class="field ${wide||""}"><span>${l}</span><select name="${n}" ${req?"required":""}><option value="">— Select —</option>${os.map(o=>`<option value="${esc(o.v)}" ${String(val(n))===String(o.v)?"selected":""}>${esc(o.l)}</option>`).join("")}</select></label>`}
@@ -742,19 +921,38 @@ function cleanValues(type,form){
   if(!out.member_code)out.member_code="7DF-"+out.join_date.slice(0,4)+"-"+Math.random().toString(36).slice(2,8).toUpperCase();
   if(!editing&&!out.qr_token)out.qr_token=Math.random().toString(36).slice(2)+Date.now().toString(36);
   if(p){out.plan=p.name;if(!out.expiry_date)out.expiry_date=addDays(out.start_date,Number(p.duration||30))}}
- if((type==="member"||type==="staff")&&out.username){out.username=displayUsername(out.username);if(!out.email||out.email.endsWith("@"+LOGIN_DOMAIN))out.email=usernameToEmail(out.username)}
  if(type==="staff"){out.permissions={};for(const [k] of PERMS){out.permissions[k]=!!out["perm_"+k];delete out["perm_"+k]}
   if(out.role==="Trainer")out.is_trainer=true}
  if(type==="salary"){if(!out.paid_on)out.paid_on=today();if(!out.salary_month)out.salary_month=today().slice(0,7);
   if(!editing)out.receipt_no="7DF-SAL-"+Date.now().toString(36).toUpperCase()}
- if(type==="payment"){if(!out.paid_on)out.paid_on=today();
-  if(out.total_fee===null||out.total_fee===undefined)out.total_fee=out.amount;
-  out.due_amount=out.payment_type==="Refund"?0:Math.max(0,Number(out.total_fee||0)-Number(out.amount||0));
-  out.payment_status=out.payment_type==="Refund"?"Full":Number(out.amount||0)<=0?"Pending":out.due_amount>0?"Partial":"Full";
-  if(!editing)out.receipt_no="7DF-R-"+Date.now().toString(36).toUpperCase()}
+ if(type==="expense"){if(!out.expense_date)out.expense_date=today()}
+ if(type==="inventory"){out.stock_qty=Math.max(0,Number(out.stock_qty||0));out.low_stock_at=Math.max(0,Number(out.low_stock_at??5))}
+ if(type==="payment"){
+  if(!out.paid_on)out.paid_on=today();
+  const member=S.data.members.find(m=>m.id===out.member_id);
+  if(!out.period_start)out.period_start=member?.start_date||member?.join_date||null;
+  if(!out.period_end)out.period_end=member?.expiry_date||null;
+  if(out.payment_type==="Refund"){out.due_amount=0;out.payment_status="Full"}
+  else if(out.payment_type==="Membership fee"){
+   const previous=S.data.payments.filter(p=>p.member_id===out.member_id&&p.payment_type==="Membership fee"
+    &&p.period_start===(out.period_start||null)&&p.period_end===(out.period_end||null)
+    &&(!editing||editing.type!=="payment"||p.id!==editing.id));
+   if(out.total_fee===null||out.total_fee===undefined||out.total_fee==="")
+    out.total_fee=Number(previous[0]?.total_fee||S.data.plans.find(p=>p.id===member?.plan_id)?.price||out.amount||0);
+   const previousPaid=S.role==="staff"&&member?.paid_amount!==null&&member?.paid_amount!==undefined
+    ?Math.max(0,Number(member.paid_amount)-Number(editing?.type==="payment"?S.data.payments.find(p=>p.id===editing.id)?.amount||0:0))
+    :previous.reduce((sum,p)=>sum+Number(p.amount||0),0);
+   out.due_amount=Math.max(0,Number(out.total_fee||0)-previousPaid-Number(out.amount||0));
+   out.payment_status=Number(out.amount||0)<=0?"Pending":out.due_amount>0?"Partial":"Full";
+  }else{
+   if(out.total_fee===null||out.total_fee===undefined)out.total_fee=out.amount;
+   out.due_amount=0;out.payment_status="Full";
+  }
+  if(!editing)out.receipt_no="7DF-R-"+Date.now().toString(36).toUpperCase();
+ }
  return out;
 }
-const COLLECTION={member:"members",staff:"staff",plan:"plans",payment:"payments",class:"classes",lead:"leads",notice:"notices",task:"tasks",salary:"salaryPayments",event:"events",notification:"notifications"};
+const COLLECTION={member:"members",staff:"staff",plan:"plans",payment:"payments",class:"classes",lead:"leads",notice:"notices",task:"tasks",salary:"salaryPayments",expense:"expenses",inventory:"inventoryItems",event:"events",notification:"notifications",workout:"workoutPlans",diet:"dietPlans",measurement:"bodyMeasurements",progressPhoto:"progressPhotos"};
 async function photoFromForm(form){
  const f=form.elements.photo_file?.files?.[0];if(!f)return null;
  const url=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(f)});
@@ -766,18 +964,30 @@ async function photoFromForm(form){
 async function saveForm(e,type){
  e.preventDefault();const btn=e.target.querySelector('[type=submit]');btn.disabled=true;btn.textContent="Saving…";
  const values=cleanValues(type,e.target),cfg=ENT[type],col=COLLECTION[type];
- if(type==="member"||type==="staff"){const ph=await photoFromForm(e.target);if(ph)values.photo_url=ph}
+ const initialPayment=type==="member"&&!editing&&(isOwner()||hasPerm("payments"))?{total_fee:Number(values.initial_total_fee||S.data.plans.find(p=>p.id===values.plan_id)?.price||0),amount:Number(values.initial_paid_amount||0),method:values.initial_payment_method||"Cash"}:null;
+ delete values.initial_total_fee;delete values.initial_paid_amount;delete values.initial_payment_method;
+ if(type==="member"||type==="staff"||type==="progressPhoto"){const ph=await photoFromForm(e.target);if(ph)values.photo_url=ph;if(type==="progressPhoto"&&!ph)throw new Error("Choose a progress photo to upload.");}
+  if(["workout","diet"].includes(type)&&!isOwner()){values.trainer_id=myStaff()?.id||null;if(!values.trainer_id)throw new Error("Your staff profile is not linked to a trainer record.")}
   if(type==="class"){const cf=e.target.elements.photo_file?.files?.[0];if(cf)values.image_url=await uploadWebsiteImage(cf,"classes")}
  try{
-   const q=editing?sb.from(cfg.table).update(values).eq("id",editing.id).select().single()
-                  :sb.from(cfg.table).insert(values).select().single();
+   if(type==="payment"&&!editing)values.recorded_by=S.user?.id||null;
+ if(type==="expense"&&!editing)values.created_by=S.user?.id||null;
+ const q=editing?sb.from(cfg.table).update(values).eq("id",editing.id).select(type==="staff"?"id":"*").single()
+                  :sb.from(cfg.table).insert(values).select(type==="staff"?"id":"*").single();
    const {data,error}=await q;if(error)throw error;
-   if(editing){const i=S.data[col].findIndex(x=>x.id===editing.id);S.data[col][i]=data}
+   if(type==="staff"){const {data:all,error:allError}=await sb.rpc("owner_list_staff");if(allError)throw allError;S.data.staff=all||[];S.data.directory=S.data.staff}
+   else if(editing){const i=S.data[col].findIndex(x=>x.id===editing.id);S.data[col][i]=data}
    else S.data[col].push(data);
-   if(type==="staff")S.data.directory=S.data.staff;
-  const savedId=editing?.id||S.data[col][S.data[col].length-1]?.id;
+  const savedId=editing?.id||data?.id||S.data[col][S.data[col].length-1]?.id;
   if(type==="member"&&!editing)await insertRow("membership_events",{member_id:savedId,event_type:"Joined",plan_id:values.plan_id,plan_name:values.plan,start_date:values.start_date,expiry_date:values.expiry_date},"events").catch(()=>{});
-  closeModal();render();toast(cfg.label+" saved ✓");
+  let initialPaymentError=null;
+  if(type==="member"&&!editing&&initialPayment&&initialPayment.total_fee>0){
+   const due=Math.max(0,initialPayment.total_fee-initialPayment.amount);
+   const {data:initialRow,error:initialError}=await sb.from("payments").insert({member_id:savedId,total_fee:initialPayment.total_fee,amount:initialPayment.amount,due_amount:due,method:initialPayment.method,payment_type:"Membership fee",payment_status:initialPayment.amount<=0?"Pending":due>0?"Partial":"Full",paid_on:today(),period_start:values.start_date||values.join_date,period_end:values.expiry_date,recorded_by:S.user?.id||null,receipt_no:"7DF-R-"+Date.now().toString(36).toUpperCase(),note:"Initial payment at member registration"}).select().single();
+   if(initialError)initialPaymentError=initialError;else S.data.payments.push(initialRow);
+  }
+  closeModal();render();toast(initialPaymentError?"Member saved; initial payment needs attention":"Member saved ✓");
+  if(initialPaymentError)alert("Member was saved, but the initial payment could not be recorded: "+initialPaymentError.message+". Open Fee Collection and record it separately.");
   if(type==="payment")showReceipt(savedId);
  }catch(err){alert("Could not save: "+err.message);btn.disabled=false;btn.textContent="Save "+cfg.label}
 }
@@ -798,7 +1008,7 @@ async function updateRow(table,id,patch,col){
 function exportCSV(kind){
  const rows=kind==="members"?[["Member ID","Name","Phone","Email","Age","Gender","Address","Plan","Joining","Start","Expiry","Status","Emergency","Last visit","Pending"],...S.data.members.map(m=>[memberCode(m),m.name,m.phone,m.email||"",ageOf(m)??"",m.gender||"",m.address||"",planName(m),m.join_date||"",m.start_date||"",m.expiry_date||"",m.status,(m.emergency_name||"")+" "+(m.emergency_phone||""),lastVisit(m.id)||"",pendingOf(m)])]
   :kind==="attendance"?[["Date","Member ID","Member","Source","Checked in","Checked out"],...S.data.attendance.map(a=>[a.checkin_date,memberCode(S.data.members.find(m=>m.id===a.member_id)||{id:a.member_id}),memberName(a.member_id),a.source||"",a.checked_in_at||"",a.checked_out_at||""])]
-  :kind==="analytics"?[["Month","Revenue","New members","Attendance","Cumulative members","Pending fees","Expired members"],
+  :kind==="analytics"?[["Month","Collections received","New members","Attendance","Cumulative members","Pending fees","Expired members"],
     ...[...Array(12)].map((_,i)=>{const dt=new Date();dt.setMonth(dt.getMonth()-(11-i));const k=dt.toISOString().slice(0,7);return[k,
      collection(S.data.payments.filter(p=>(p.paid_on||"").slice(0,7)===k)),
      S.data.members.filter(m=>(m.join_date||"").slice(0,7)===k).length,
@@ -813,6 +1023,28 @@ function exportCSV(kind){
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download=kind+".csv";a.click();
 }
 document.addEventListener("click",async e=>{
+ const freezeReview=e.target.closest("[data-freeze-review]");if(freezeReview){const approved=freezeReview.dataset.approved==="true";const note=prompt(approved?"Optional approval note":"Reason for rejecting this freeze request")||null;const {error}=await sb.rpc("review_member_freeze_request",{p_request_id:freezeReview.dataset.freezeReview,p_approved:approved,p_note:note});if(error)throw error;await loadAll(false);render();toast(approved?"Freeze request approved ✓":"Freeze request rejected");return}
+  const copyPin=e.target.closest("[data-copy-pin]");if(copyPin){try{await navigator.clipboard.writeText(copyPin.dataset.copyPin);toast("PIN copied ✓")}catch(_){prompt("Copy this one-time PIN",copyPin.dataset.copyPin)}return}
+ const posAdd=e.target.closest("[data-pos-add]");
+ if(posAdd){
+  const product=S.data.inventoryItems.find(x=>x.id===posAdd.dataset.posAdd);
+  if(!product)return;
+  const line=S.posCart.find(x=>x.item_id===product.id),next=(line?.quantity||0)+1;
+  if(next>Number(product.stock_qty||0))return toast("Not enough stock for "+product.name);
+  if(line)line.quantity=next;else S.posCart.push({item_id:product.id,name:product.name,unit_price:Number(product.selling_price||0),quantity:1});
+  render();return;
+ }
+ const posQty=e.target.closest("[data-pos-qty]");
+ if(posQty){
+  const line=S.posCart.find(x=>x.item_id===posQty.dataset.itemId);if(!line)return;
+  const next=line.quantity+Number(posQty.dataset.posQty),product=S.data.inventoryItems.find(x=>x.id===line.item_id);
+  if(next>Number(product?.stock_qty||0))return toast("Not enough stock");
+  if(next<=0)S.posCart=S.posCart.filter(x=>x.item_id!==line.item_id);else line.quantity=next;
+  render();return;
+ }
+ const posRemove=e.target.closest("[data-pos-remove]");
+ if(posRemove){S.posCart=S.posCart.filter(x=>x.item_id!==posRemove.dataset.posRemove);render();return}
+ if(e.target.closest("[data-close-sale]")){closeModal();return}
  const nav=e.target.closest("[data-nav]");if(nav){S.page=nav.dataset.nav;S.search="";render();window.scrollTo(0,0);return}
  const revoke=e.target.closest("[data-revoke-staff]");if(revoke){
   if(!confirm("Remove this person's Staff access? Their staff history will be retained, but their Staff permissions will be disabled."))return;
@@ -873,7 +1105,7 @@ document.addEventListener("click",async e=>{
    render();return toast("Class booked ✓")}
   const cb=e.target.closest("[data-cancel-booking]");if(cb){await updateRow("class_bookings",cb.dataset.cancelBooking,{status:"Cancelled"},"bookings");render();return toast("Booking cancelled")}
   const td=e.target.closest("[data-task-done]");if(td){await updateRow("tasks",td.dataset.taskDone,{status:"Done"},"tasks");render();return toast("Task done ✓")}
-  const cv=e.target.closest("[data-convert-lead]");if(cv){const l=S.data.leads.find(x=>x.id===cv.dataset.convertLead);
+  const cv=e.target.closest("[data-convert-lead]");if(cv){if(!hasPerm("members"))return toast("Member-management permission is required to convert an enquiry.");const l=S.data.leads.find(x=>x.id===cv.dataset.convertLead);
    S.prefill={name:l.name,phone:l.phone,email:l.email||"",goal:l.interest||"",join_date:today()};
    await updateRow("leads",l.id,{status:"Converted"},"leads");openForm("member",null,S.prefill);S.prefill={};return}
   if(e.target.closest("[data-queue-notifs]")){const sugg=notifSuggestions();
@@ -890,6 +1122,21 @@ $("modalClose").onclick=closeModal;
 $("modal").addEventListener("click",e=>{if(e.target.id==="modal")closeModal()});
 document.addEventListener("change",e=>{if(e.target.id==="attMonth"){attMonth=e.target.value;render()}if(e.target.id==="repMonth"){repMonth=e.target.value;render()}});
 document.addEventListener("submit",async e=>{
+ if(e.target.id==="posCheckoutForm"){
+  e.preventDefault();
+  if(!S.posCart.length)return toast("Add a product first");
+  const values=Object.fromEntries(new FormData(e.target).entries()),btn=e.target.querySelector('[type=submit]');
+  btn.disabled=true;btn.textContent="Processing sale…";
+  try{
+   const {data,error}=await sb.rpc("record_pos_sale",{p_items:S.posCart.map(x=>({item_id:x.item_id,quantity:x.quantity})),p_payment_method:values.payment_method||"Cash",p_member_id:values.member_id||null,p_discount:Number(values.discount||0)});
+   if(error)throw error;
+   S.posCart=[];await loadAll(false);render();
+   showModal("Sale completed",`<div class="hero-card"><span class="pill">PAID</span><h2>${esc(data.invoice_no)}</h2><p>Subtotal ${money(data.subtotal)} · Discount ${money(data.discount)} · <b>Total ${money(data.total)}</b></p><p>Payment: ${esc(data.payment_method)}</p></div><div class="form-actions"><button class="btn primary" type="button" data-close-sale>Done</button></div>`);
+   toast("Sale completed · "+money(data.total));
+  }catch(err){alert("Sale not completed: "+err.message);btn.disabled=false;btn.textContent="Complete sale"}
+  return;
+ }
+ if(e.target.id==="ggmsImportForm"){e.preventDefault();const status=$("ggmsImportStatus"),file=e.target.elements.csv_file.files?.[0];if(!file)return;status.textContent="Validating CSV and checking existing mobile numbers…";const btn=e.target.querySelector('[type="submit"]');btn.disabled=true;try{const result=await importGgmsFile(file);if(result.cancelled){status.textContent="Import cancelled.";return}status.textContent="Imported "+result.imported+" members · skipped "+result.duplicates+" duplicates · "+result.invalid+" invalid rows · "+result.payments+" payment records."+(result.paymentError?" Payment import error: "+result.paymentError.message:"");render();toast("Imported "+result.imported+" members · "+result.duplicates+" duplicates skipped"+(result.paymentError?" · payment import needs attention":" ✓"));if(result.paymentError)alert("Members were imported, but payment history import failed: "+result.paymentError.message)}catch(err){status.textContent="Import failed: "+err.message;alert(err.message)}finally{btn.disabled=false}return}
  if(e.target.id==="manualQrForm"){e.preventDefault();const code=new FormData(e.target).get("code");const m=findByCode(code);
   if(!m)return alert("No member found for code: "+code);
   try{await attendanceToggle(m.id,"QR");render()}catch(err){alert(err.message)}return}
@@ -926,6 +1173,10 @@ document.addEventListener("submit",async e=>{
   }catch(err){alert("Could not save your profile: "+err.message);btn.disabled=false;btn.textContent="Save my profile"}
   return;
  }
+ if(e.target.id==="freezeRequestForm"){e.preventDefault();const v=Object.fromEntries(new FormData(e.target).entries());if(v.requested_end<v.requested_start)return alert("End date must be on or after start date.");try{const {error}=await sb.rpc("request_member_freeze",{p_start:v.requested_start,p_end:v.requested_end,p_reason:v.reason||null});if(error)throw error;await loadAll(false);render();toast("Freeze request sent ✓")}catch(err){alert(err.message)}return}
+ if(e.target.id==="memberContactForm"){e.preventDefault();const v=Object.fromEntries(new FormData(e.target).entries()),btn=e.target.querySelector('[type="submit"]');btn.disabled=true;btn.textContent="Saving…";try{const photo=await photoFromForm(e.target);const {error}=await sb.rpc("update_my_member_contact_and_measurement",{p_emergency_name:v.emergency_name||null,p_emergency_phone:v.emergency_phone||null,p_photo_url:photo,p_height_cm:v.height_cm?Number(v.height_cm):null,p_weight_kg:v.weight_kg?Number(v.weight_kg):null});if(error)throw error;await loadAll(false);render();toast("Emergency contact and photo saved ✓")}catch(err){alert(err.message)}finally{btn.disabled=false;btn.textContent="Save contact & photo"}return}
+ if(e.target.id==="staffProfileForm"){e.preventDefault();const v=Object.fromEntries(new FormData(e.target).entries()),btn=e.target.querySelector('[type="submit"]');btn.disabled=true;btn.textContent="Saving…";try{const photo=await photoFromForm(e.target);const {error}=await sb.rpc("update_my_staff_profile",{p_photo_url:photo,p_emergency_name:v.emergency_name||null,p_emergency_phone:v.emergency_phone||null,p_address:v.address||null});if(error)throw error;await loadAll(false);render();toast("Staff profile saved ✓")}catch(err){alert(err.message)}finally{btn.disabled=false;btn.textContent="Save my profile"}return}
+ if(e.target.id==="changePinForm"){e.preventDefault();const v=Object.fromEntries(new FormData(e.target).entries()),btn=e.target.querySelector('[type="submit"]');if(v.new_pin!==v.confirm_pin){alert("The new PINs do not match.");return}btn.disabled=true;btn.textContent="Updating PIN…";try{const {data,error}=await sb.functions.invoke("create-gym-user",{body:{action:"change_pin",old_pin:v.old_pin,new_pin:v.new_pin}});if(error)throw new Error(error.message);if(data?.error)throw new Error(data.error);e.target.reset();toast("Login PIN changed ✓")}catch(err){alert(err.message)}finally{btn.disabled=false;btn.textContent="Update PIN"}return}
  if(e.target.id==="profileForm"){e.preventDefault();const v=Object.fromEntries(new FormData(e.target).entries());
   const ph=await photoFromForm(e.target);if(ph)v.photo_url=ph;
   try{
@@ -937,21 +1188,74 @@ document.addEventListener("submit",async e=>{
 async function loadAll(show=true){
  if(S.role==="gate"){if(show)render();return}
  const q=(t,order="created_at")=>sb.from(t).select("*").order(order,{ascending:true});
- const jobs={plans:q("plans"),classes:q("classes"),notices:q("notices"),settings:sb.from("settings").select("*").eq("id",1).maybeSingle(),
-  directory:sb.from("staff_directory").select("*")};
- if(isOwner())jobs.people=sb.from("profiles").select("*").order("created_at",{ascending:false});
- if(isStaff())Object.assign(jobs,{members:q("members"),payments:q("payments","paid_on"),attendance:q("attendance","checkin_date"),
-  bookings:q("class_bookings","booking_date"),leads:q("leads"),tasks:q("tasks"),events:q("membership_events"),notifications:q("notifications")});
- if(isStaff())Object.assign(jobs,{staffAttendance:q("staff_attendance","attendance_date"),salaryPayments:q("salary_payments","paid_on")});
- if(isOwner()||S.role==="staff")jobs.staff=q("staff");
- if(S.role==="member")Object.assign(jobs,{members:q("members"),payments:q("payments","paid_on"),
-  attendance:q("attendance","checkin_date"),bookings:q("class_bookings","booking_date"),events:q("membership_events"),notifications:q("notifications")});
+ const jobs={settings:sb.from("settings").select("*").eq("id",1).maybeSingle()};
+ if(isOwner()){
+  Object.assign(jobs,{
+   plans:q("plans"),classes:q("classes"),notices:q("notices"),
+   workoutPlans:q("workout_plans"),dietPlans:q("diet_plans"),
+   bodyMeasurements:q("body_measurements","measured_on"),progressPhotos:q("progress_photos","taken_on"),
+   people:sb.from("profiles").select("*").order("created_at",{ascending:false}),
+   directory:sb.rpc("member_assigned_trainer"),members:q("members"),payments:q("payments","paid_on"),attendance:q("attendance","checkin_date"),
+   bookings:q("class_bookings","booking_date"),leads:q("leads"),tasks:q("tasks"),
+   events:q("membership_events"),notifications:q("notifications"),freezeRequests:q("member_freeze_requests"),
+   staffAttendance:q("staff_attendance","attendance_date"),salaryPayments:q("salary_payments","paid_on"),
+   expenses:q("expenses","expense_date"),inventoryItems:q("inventory_items"),
+   posSales:q("pos_sales"),posSaleItems:sb.from("pos_sale_items").select("*"),
+   staff:sb.rpc("owner_list_staff")
+  });
+ }else if(S.role==="staff"){
+  jobs.staff=sb.rpc("my_staff_profile");
+  if(hasPerm("members"))jobs.members=q("members");
+  if(hasPerm("members"))jobs.freezeRequests=q("member_freeze_requests");
+  if(hasPerm("payments")||hasPerm("attendance")||hasPerm("notifications")||hasPerm("reports")||hasPerm("plans"))
+   jobs.memberSummary=sb.rpc("staff_visible_members");
+  if(hasPerm("payments")||hasPerm("reports"))jobs.payments=q("payments","paid_on");
+  if(hasPerm("attendance"))jobs.attendance=q("attendance","checkin_date");
+  if(hasPerm("classes")){jobs.classes=q("classes");jobs.bookings=q("class_bookings","booking_date")}
+  if(hasPerm("leads"))jobs.leads=q("leads");
+  if(hasPerm("tasks"))jobs.tasks=q("tasks");
+  if(hasPerm("members")||hasPerm("payments")||hasPerm("reports"))jobs.events=q("membership_events");
+  if(hasPerm("notifications"))jobs.notifications=q("notifications");
+  if(hasPerm("members")||hasPerm("plans"))jobs.plans=q("plans");
+  if(hasPerm("plans")){
+   jobs.workoutPlans=q("workout_plans");jobs.dietPlans=q("diet_plans");
+   jobs.bodyMeasurements=q("body_measurements","measured_on");jobs.progressPhotos=q("progress_photos","taken_on");
+  }
+  jobs.staffAttendance=q("staff_attendance","attendance_date");
+  if(hasPerm("can_view_salary"))jobs.salaryPayments=q("salary_payments","paid_on");
+  if(hasPerm("can_view_financials"))jobs.expenses=q("expenses","expense_date");
+  if(hasPerm("can_use_pos"))Object.assign(jobs,{inventoryItems:q("inventory_items"),posSales:q("pos_sales"),posSaleItems:sb.from("pos_sale_items").select("*")});
+  if(hasPerm("classes"))jobs.directory=sb.rpc("staff_directory_for_app");
+  if(hasPerm("website"))jobs.plans=q("plans");
+  if(hasPerm("notices"))jobs.notices=q("notices");
+ }else if(S.role==="member"){
+  Object.assign(jobs,{
+   plans:q("plans"),classes:q("classes"),notices:q("notices"),
+   workoutPlans:q("workout_plans"),dietPlans:q("diet_plans"),
+   bodyMeasurements:q("body_measurements","measured_on"),progressPhotos:q("progress_photos","taken_on"),
+   members:q("members"),payments:q("payments","paid_on"),
+   attendance:q("attendance","checkin_date"),bookings:q("class_bookings","booking_date"),
+   events:q("membership_events"),notifications:q("notifications")
+  });
+ }
  const entries=Object.entries(jobs),results=await Promise.all(entries.map(([,p])=>p));
  const errors=[];
  entries.forEach(([k],i)=>{const r=results[i];if(r.error){errors.push(k+": "+r.error.message);return}
-  S.data[k]=k==="settings"?(r.data||{gym_name:"7DaysFitness"}):(r.data||[])});
- if(isOwner())S.data.directory=S.data.staff;
- if(isOwner())S.data.people=S.data.people||[];
+  if(k==="memberSummary"){
+   const summaries=r.data||[];
+   if(S.data.members.length){
+    const byId=new Map(summaries.map(m=>[m.id,m]));
+    S.data.members=S.data.members.map(m=>({...m,total_fee:byId.get(m.id)?.total_fee??null,paid_amount:byId.get(m.id)?.paid_amount??null,due_amount:byId.get(m.id)?.due_amount??null}));
+   }else S.data.members=summaries;
+   return
+  }
+  S.data[k]=k==="settings"?(r.data||{gym_name:"7DaysFitness"}):k==="staff"&&S.role==="staff"?(r.data?[r.data]:[]):(r.data||[])});
+ if(S.role==="staff"&&hasPerm("can_view_salary")&&S.data.staff[0]){
+  const {data:ownSalary,error:salaryError}=await sb.rpc("my_staff_salary");
+  if(!salaryError)S.data.staff[0].salary=ownSalary;
+  else errors.push("salary permission: "+salaryError.message);
+ }
+ if(isOwner()){S.data.directory=S.data.staff;S.data.people=S.data.people||[]}
  if(S.role==="staff"&&hasPerm("website")){const wt=await sb.rpc("list_website_trainers");if(!wt.error)S.data.websiteTrainers=wt.data||[]}
  if(errors.length){$("setupBanner").innerHTML="<b>Database setup incomplete.</b> Run <code>supabase/schema.sql</code> in Supabase SQL Editor, then sign in again.<br>"+esc(errors.join(" · "));
   $("setupBanner").classList.remove("hidden")}else $("setupBanner").classList.add("hidden");
@@ -970,11 +1274,33 @@ async function init(){
  if(profileError||!profile){
   $("loginScreen").classList.remove("hidden");$("loginError").textContent=profileError?.message||"Your account profile was not created. Please contact the gym owner."; $("loginError").classList.remove("hidden");return;
  }
+ const providers=S.user.app_metadata?.providers||[];
+ const usedGoogle=S.user.app_metadata?.provider==="google"||providers.includes("google");
+ if(profile.role!=="owner"&&usedGoogle){
+  await sb.auth.signOut();
+  $("loginScreen").classList.remove("hidden");$("appShell").classList.add("hidden");
+  $("loginError").textContent="Staff and members must sign in with their registered phone number and 4-digit PIN. Google sign-in is for the gym owner.";
+  $("loginError").classList.remove("hidden");return;
+ }
  S.profile=profile;S.role=profile.role||"member";
- S.page=isOwner()?"people":S.role==="staff"?"members":"overview";
+ S.page="overview";
  S.mustCompleteProfile=!profile.profile_completed&&S.role!=="owner";
  await enterApp();await loadAll();
 }
+$("pinLoginForm").addEventListener("submit",async e=>{
+ e.preventDefault();const v=Object.fromEntries(new FormData(e.target).entries());
+ const btn=$("pinLoginBtn");btn.disabled=true;btn.textContent="Verifying PIN…";
+ $("loginError").classList.add("hidden");
+ try{
+  const {data,error}=await sb.functions.invoke("create-gym-user",{body:{action:"login",phone:v.phone,pin:v.pin}});
+  if(error)throw new Error(error.message);
+  if(data?.error)throw new Error(data.error);
+  if(!data?.token_hash)throw new Error("Secure login could not be created. Please try again.");
+  const {error:verifyError}=await sb.auth.verifyOtp({token_hash:data.token_hash,type:"magiclink"});
+  if(verifyError)throw verifyError;
+  await init();
+ }catch(err){$("loginError").textContent=err.message||"Login failed. Check your phone number and PIN.";$("loginError").classList.remove("hidden");btn.disabled=false;btn.textContent="Sign in as Staff / Member"}
+});
 $("googleLoginBtn").addEventListener("click",async()=>{
  const btn=$("googleLoginBtn");btn.disabled=true;btn.textContent="Connecting to Google…";
  $("loginError").classList.add("hidden");

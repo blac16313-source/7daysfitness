@@ -2,15 +2,21 @@
 <html lang="en"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>7DaysFitness — Gym Management</title>
-<link rel="stylesheet" href="app.css?v=20261226-lightmatrix1">
+<link rel="stylesheet" href="app.css?v=20261227build4">
 <link rel="manifest" href="../manifest.webmanifest"><meta name="theme-color" content="#f5f3ed"><link rel="apple-touch-icon" href="../icons/icon-192.png"></head><body>
 <div id="loginScreen" class="login-screen hidden">
   <div class="login-box">
     <div class="brand"><div class="brand-icon">7</div><div><strong id="loginGymName">7DaysFitness</strong><small>OWNER · STAFF · MEMBER</small></div></div>
     <h2>Welcome to your gym.</h2>
-    <p class="muted">Sign in with your own Google account. Your dashboard and access are based on your gym role.</p>
+    <p class="muted">Staff and members: sign in with your registered mobile number and 4-digit PIN.</p>
+    <form id="pinLoginForm" class="form-grid">
+      <label class="field wide"><span>Registered mobile number</span><input name="phone" type="tel" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" placeholder="10-digit mobile number" required></label>
+      <label class="field wide"><span>4-digit PIN</span><input name="pin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="••••" autocomplete="one-time-code" required></label>
+      <button class="btn primary big wide" id="pinLoginBtn" type="submit">Sign in as Staff / Member</button>
+    </form>
+    <p class="muted" style="text-align:center;margin:12px 0">Gym owner? Continue with Google.</p>
     <p id="loginError" class="error hidden"></p>
-    <button class="btn primary big" id="googleLoginBtn" type="button">Continue with Google</button>
+    <button class="btn ghost big" id="googleLoginBtn" type="button">Continue with Google (Owner)</button>
     <a class="btn ghost big" href="../index.html">← Back to gym website</a>
     </div>
 </div>
@@ -37,5 +43,5 @@
 <div id="toast" class="toast hidden"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
-<script src="config.js"></script><script src="app.js?v=20261226profileonboarding4"></script>
+<script src="config.js"></script><script src="app.js?v=20261227build4"></script>
 <script src="../pwa.js?v=20261226install1"></script></body></html>

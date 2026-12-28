@@ -6,72 +6,34 @@ Supabase. Static HTML/CSS/JS — deploy the repo as-is (e.g. Vercel / GitHub Pag
 
 ## What each role gets
 
-- **Owner:** dashboard (total/active/expired members, today's attendance,
-  today's new registrations, today's collection, monthly revenue, pending
-  payments, upcoming expiry), complete member management (photo, mobile,
-  age/DOB, gender, address, joining date, plan, emergency contact, Member ID,
-  active/inactive, profile & full history), monthly / 3 / 6 / yearly / custom
-  plans, renewal, freeze/hold, expired tracking, QR + manual attendance
-  (today present, history, monthly report, last visit), payments
-  (cash/UPI/online, full/partial/pending, auto receipt print/download,
-  refunds, daily/monthly collection), trainer & staff management (profiles,
-  staff attendance, assigned members, salary records/payments, owner-controlled
-  roles & permissions), classes, leads, notices, notifications, tasks,
-  reports + CSV downloads, gym settings.
-- **Staff:** QR/manual attendance, member lookup/add/edit, payments + receipts,
-  classes, leads, notices, notifications, tasks, own staff profile/attendance/
-  assigned members/salary records. Owner appoints each staff member's tasks/permissions
-  (members/payments/attendance/plans/classes/leads/notices/notifications/
-  tasks/reports), enforced in UI + RLS. Staff can edit members only with
-  Members permission; never other staff, salaries, settings, or deletes.
-  Owner marks half day/absent; salary payable auto-deducts (salary/30 ×
-  half-day 0.5 / absent 1).
-- **Member:** own plan + days left, Member ID + downloadable QR for attendance,
-  trainer, payments/pending/receipts, attendance history, class booking
-  (capacity-checked), notices, notifications, view-only profile details (owner/authorised staff edit).
-  Members can only ever read their own records (enforced by RLS, not just UI).
-- **Notifications:** membership expiry, payment due, renewal and birthday
-  reminders generated from real records, with ready WhatsApp (`wa.me`) and SMS
-  links plus a saved queue/log. Honest limit: automatic sending needs a
-  WhatsApp/SMS provider account — without one, staff tap WhatsApp/SMS to send
-  from their phone and mark sent in the log.
-- **Downloadable software (PWA):** only `/app/` is installable
-  (`manifest.webmanifest` scope `/app/`, install button on login/software,
-  not forced on the public website). Install once, persistent login, offline shell;
-  live gym data always loads from Supabase (never stale-cached). Members/
-  payments/attendance/staff/salary/notifications export as CSV; receipts and
-  member QR download/print.
-- **Public:** live plans/classes/trainers/notices/contact from the database;
-  the free-trial form saves a lead that appears in the app. Example content
-  stays only until real plans/trainers are added and marked public.
+- **Owner:** Google sign-in for the approved owner account; full gym cockpit, collections and expenses, member lifecycle, enquiries, attendance/QR, plans, training, store/POS, finance, staff, permissions, settings and migration.
+- **Staff:** phone + 4-digit PIN sign-in. The owner creates staff records and issues/resets PINs. Each staff dashboard and data query follows its permissions; salary, P&L and other sensitive figures stay hidden unless explicitly granted.
+- **Members:** phone + 4-digit PIN sign-in. Staff can issue/reset a PIN from an existing member record. Members see only their own membership, entry QR, training, body progress, payments, receipts, attendance and profile. They can update only their emergency contact/photo, add an initial height/weight baseline once, change their own PIN and request a membership freeze; protected identity and health fields remain gym-managed. Freeze requests require owner or authorised staff approval.
+- **Trainer workflows:** authorised trainers can assign workout plans, diet plans and body measurements only to members assigned to their trainer profile. Members see those records in My Training.
+- **Notifications:** expiry, payment due, renewal and birthday reminders use real records with ready WhatsApp/SMS links and a saved queue/log. Automatic sending needs a provider account; no automatic-send claim is made.
+- **PWA:** only `/app/` is installable. Live gym data loads from Supabase; member/payment/attendance exports and receipts are available.
+- **Public website:** plans, classes, trainers, notices and gym contact content are read from narrowly scoped public views.
 
-Real login only — no demo bypass in production.
+Real authentication only — no demo bypass or public self-registration.
 
 ## One-time setup
 
-1. **Database:** Supabase → SQL Editor → paste all of `supabase/schema.sql`
-   (same file as `supabase/20261225_roles_management.sql`) → Run.
-   It is idempotent — safe to re-run. It creates/extends tables, role
-   profiles, member photo/ID/QR/freeze fields, membership events, payments
-   (partial/pending/receipt/refund), QR attendance, classes/bookings, leads,
-   notices, notifications queue, tasks, staff attendance, salary payments,
-   public-safe views and RLS policies, and removes the old
-   "any signed-in user can do everything" policy.
-2. **Turn off public sign-up:** Authentication → Sign In / Providers →
-   turn off "Allow new users to sign up".
-3. **Deploy account-creation function (once):**
-   `supabase functions deploy create-gym-user`
-   (Supabase CLI linked to this project). It verifies the caller is owner
-   and uses the server-side service-role key — never put that key in the app.
-   Then owner uses **Create staff login / Create member login** in the app:
-   username like `z@7daysfitness` (mapped to Auth email
-   `z@7daysfitness.local`) + password owner decides + permissions for staff.
-   Manual fallback: Authentication → Users → Add user with that mapped email,
-   Auto Confirm, and same username in the staff/member record.
-4. **Make the owner** (SQL Editor, once, with the owner's login email):
-   `update public.profiles set role='owner' where lower(email)=lower('owner@example.com');`
-5. **Deploy** this repo (Vercel/GitHub Pages). `app/config.js` holds the
-   Supabase URL + publishable key only — never put the `service_role` key here.
+1. **Database:** run all of `supabase/schema.sql` in Supabase SQL Editor. It is idempotent and includes the PIN credential store, owner-only Google OAuth trigger, granular staff permissions, trainer assignment policies, public-view hardening, and the existing gym modules. Do not expose or grant access to `gym_pin_credentials`.
+2. **Authentication:** enable Google OAuth for the gym owner and keep the Email provider enabled for the server-side magic-link exchange used after PIN verification. The database trigger allows only the two configured owner email addresses to create Google sessions. Staff and members use phone + PIN. Keep public sign-up disabled. Owner can separately grant expired/frozen attendance override permission.
+3. **Deploy the secure PIN function once:** from the linked Supabase project run:
+   `supabase functions deploy create-gym-user --no-verify-jwt`
+   The function accepts public PIN-login requests but verifies the caller's JWT and role before issuing/resetting PINs. It uses the server-side service-role key only inside the Edge Function. Never place that key in the website.
+4. **Owner accounts:** the owner emails currently allowlisted in `handle_new_user()` are `blac16313@gmail.com` and `7daysfitnessclub22@gmail.com`. Change that allowlist in SQL if the gym owner account is different.
+5. **Deploy the website once:** deploy the repository to Vercel. `app/config.js` contains only the Supabase URL and publishable/anon key.
+
+### Login and PIN lifecycle
+
+- Owner: Google sign-in.
+- Staff: owner creates staff record, assigns role/permissions, then issues a random 4-digit PIN. The PIN is displayed once with Copy and WhatsApp-share actions.
+- Member: front desk creates the member record first, then issues a random 4-digit PIN from the member directory.
+- PINs are never stored in plaintext. The server stores a salted PBKDF2 hash, uses the server-only Supabase service key as a pepper, and temporarily locks login after five failed attempts. If the Supabase service-role key is rotated, reissue staff/member PINs so their hashes use the new key.
+- PIN reset replaces the previous credential. Staff can issue/reset member PINs only with the Members permission; only the owner can issue staff PINs.
+- Staff/member Google sessions are rejected by the app; the database trigger blocks new non-owner Google sign-ups.
 
 ## Input → saved → shown
 
@@ -83,7 +45,7 @@ Real login only — no demo bypass in production.
 | Payment / partial / refund | `payments` | Receipt, pending fees, daily/monthly collection, reports |
 | QR / manual check-in/out | `attendance` | Today present, history, monthly report, last visit |
 | Staff check-in/out | `staff_attendance` | Staff page, staff profile, CSV |
-| Salary payment | `salary_payments` | Owner salary records, staff own records |
+| Salary payment | `salary_payments` | Owner salary records; staff can see their own only if the owner enables salary permission |
 | Staff role/permissions | `staff.permissions` | Staff navigation/access (owner-controlled) |
 | Reminder queued/sent | `notifications` | Notification queue/log, member notifications |
 | Class + trainer | `classes` | Website schedule, member booking |
@@ -92,28 +54,22 @@ Real login only — no demo bypass in production.
 | Trainer (public) | `staff` via `public_trainers` view | Website Trainers page |
 | Notice | `notices` | Member/staff app, website if public |
 | Task | `tasks` | Staff tasks |
+| Operating expense | `expenses` | Owner finance reports; staff read only with Financials permission |
+| Inventory item | `inventory_items` | Owner stock management; POS staff see active products only |
+| POS checkout | `pos_sales` + `pos_sale_items` via `record_pos_sale()` | Stock-safe counter invoice and own staff sales |
+| GGMS CSV import | `members` + optional `payments` | Existing members and payment balances migrated from CSV |
 | Gym settings | `settings` via `public_settings` view | Website contact/hours, app header |
-| Member profile edit | `members` via RPC | Member profile, staff lookup |
+| Member profile update | `members` | Owner/authorised staff edit; member portal is view-only for protected details |
 
-Public views expose only safe columns — salaries, member data and staff
-phone/email are never readable by the public or by members.
+Public views use invoker rights, column-level grants and RLS. Public visitors cannot read staff salaries, member records or private staff contact details.
 
-## Roadmap (later phase — not yet active, no fake claims)
+## Current boundaries
 
-Core priority order: Dashboard → Members → Plans → Attendance → Payments →
-Expiry reminders → Reports & Analytics → Trainer & Staff.
-
-Coming later, schema-ready hooks already in SQL (`branches`, `diet_plans`,
-`workout_plans`, `body_measurements`, `progress_photos`,
-`biometric_devices`, WhatsApp provider settings) but **UI not built yet**:
-
-- Diet plans + workout plans per member/trainer
-- Body measurements + before/after progress photos
-- WhatsApp automation (needs provider account/API; today: ready-to-send
-  WhatsApp/SMS links + queue/log)
-- Biometric attendance devices (today: QR + manual attendance)
-- Multiple branches (today: single gym; `branch_id` hooks ready)
-
+- Workout plans, diet plans and body measurements have member and trainer interfaces. Trainer writes are restricted to members assigned to that trainer.
+- Progress-photo storage exists in the schema but its full upload/history workflow is still pending.
+- WhatsApp automation requires a provider account/API. Today the app prepares messages and opens WhatsApp for staff to send manually.
+- Biometric/RFID/turnstile attendance requires compatible hardware. The app currently supports QR and manual attendance.
+- Multi-branch schema hooks exist; the current UI is configured for one gym.
 
 ## Public website Menu button
 
@@ -121,4 +77,4 @@ Owner → Settings → **Public website Menu button** can show/hide the Menu but
 
 
 ## Website Editor
-Owner login → **Website Editor**: edit plans (price/features/Popular/order), trainers (name/role/bio/photo upload), classes, notices, hero headline/subtext/image, trial text, contact/address/hours and Menu visibility. Staff can use it only if owner enables **Website Editor** permission for them. Run updated `supabase/schema.sql` (or `supabase/20261226_website_editor.sql`) once — it creates the public `website-images` Storage bucket + policies. Public pages read live Supabase views and fall back to built-in content until data/SQL is ready.
+Owner login → **Website Editor**: edit plans (price/features/Popular/order), trainers (name/role/bio/photo upload), classes, notices, hero headline/subtext/image, trial text, contact/address/hours and Menu visibility. Staff can use it only if owner enables **Website Editor** permission for them. Run updated `supabase/schema.sql` once — it creates the public `website-images` Storage bucket + policies. Public pages read live Supabase views and fall back to built-in content until data/SQL is ready.
