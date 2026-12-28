@@ -755,7 +755,7 @@ async function importGgmsFile(file){
  if(!parsed.rows.length)throw new Error("No valid new members found. Check the Name and Phone columns.");
  const summary="Ready to import "+parsed.rows.length+" members. Skipped "+parsed.duplicates.length+" duplicate phone numbers and "+parsed.invalid.length+" invalid rows. Continue?";
  if(!confirm(summary))return {cancelled:true};
- const memberRows=parsed.rows.map(x=>x.member);
+ const memberRows=parsed.rows.map(x=>({...x.member,status:["Active","Frozen","Expired","Inactive"].includes(x.member.status)?x.member.status:"Active",join_date:x.member.join_date||today(),start_date:x.member.start_date||x.member.join_date||today()}));
  const {data:inserted,error}=await sb.from("members").insert(memberRows).select("*");
  if(error)throw error;
  S.data.members.push(...(inserted||[]));
@@ -1023,6 +1023,8 @@ async function saveForm(e,type){
  e.preventDefault();const btn=e.target.querySelector('[type=submit]');btn.disabled=true;btn.textContent="Saving…";
  try{
  const values=cleanValues(type,e.target),cfg=ENT[type],col=COLLECTION[type];
+ // Defensive database defaults: never send a null member status from any form path.
+ if(type==="member")values.status=["Active","Frozen","Expired","Inactive"].includes(values.status)?values.status:"Active";
  const initialPayment=type==="member"&&!editing&&(isOwner()||hasPerm("payments"))?{total_fee:Number(values.initial_total_fee||S.data.plans.find(p=>p.id===values.plan_id)?.price||0),amount:Number(values.initial_paid_amount||0),method:values.initial_payment_method||"Cash"}:null;
  delete values.initial_total_fee;delete values.initial_paid_amount;delete values.initial_payment_method;
  if(type==="member"||type==="staff"||type==="progressPhoto"){const ph=await photoFromForm(e.target);if(ph)values.photo_url=ph;if(type==="progressPhoto"&&!ph)throw new Error("Choose a progress photo to upload.");}
