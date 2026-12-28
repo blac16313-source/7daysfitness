@@ -674,3 +674,19 @@ button:disabled{opacity:.58;cursor:not-allowed;transform:none!important}
  .cockpit-panel,.cockpit-stat,.cockpit-quick-grid button{transition:none!important}
  .cockpit-stat:hover,.cockpit-quick-grid button:hover{transform:none}
 }
+
+/* Financial comparison chart — collections vs operating spend */
+.finance-chart{height:184px;margin-top:10px;padding:10px 6px 0;border-bottom:1px solid #edf0f5}
+.finance-bars{height:160px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;align-items:stretch}
+.finance-month{min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:8px}
+.finance-bar-pair{height:138px;width:100%;display:flex;align-items:flex-end;justify-content:center;gap:5px;border-bottom:1px solid #e9edf3;background:repeating-linear-gradient(to top,transparent 0,transparent 33px,#edf0f5 34px,#edf0f5 35px)}
+.finance-bar-pair i{display:block;width:min(24px,34%);min-height:2px;border-radius:6px 6px 2px 2px;transition:height .35s ease,filter .2s ease}
+.finance-bar-pair i:hover{filter:brightness(.92)}
+.finance-bar-pair .collection-bar{background:linear-gradient(180deg,#efc66b,#d99c27)}
+.finance-bar-pair .expense-bar{background:linear-gradient(180deg,#a9b6d2,#697a9e)}
+.finance-month>span{font-size:9px;color:#69738a;font-weight:700}
+.finance-legend{justify-content:flex-start;gap:15px;flex-wrap:wrap}
+.finance-legend span{display:flex;align-items:center;gap:6px}
+.finance-legend i{display:inline-block;width:8px;height:8px;border-radius:3px}
+.finance-legend .collection-key{background:#d99c27}.finance-legend .expense-key{background:#697a9e}
+@media(max-width:760px){.finance-chart{height:172px}.finance-bars{height:150px;gap:6px}.finance-bar-pair{height:125px;gap:3px}.finance-bar-pair i{width:30%}.finance-legend{font-size:8px;gap:9px}}
