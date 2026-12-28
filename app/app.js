@@ -99,6 +99,7 @@ const NAV={
 };
 const TITLES={overview:"Overview",store:"Store & POS",checkin:"Attendance",members:"Members",payments:"Finance & Reports",classes:"Classes",staff:"Staff & Permissions",memberships:"Plans & Training",leads:"Leads / Free Trials",notices:"Notices",tasks:"Tasks",reports:"Reports & Analytics",settings:"Settings & Migration",attendance:"Attendance",training:"My Training",notifications:"Expiry Reminders",staffprofile:"My Staff Profile",profile:"My Profile",website:"Website Editor",store:"Store & POS",people:"People & Access"};
 function renderNav(){
+ $("appShell").dataset.role=S.role;document.body.dataset.role=S.role;
  $("nav").innerHTML=`<div class="nav-label">${S.role.toUpperCase()} WORKSPACE</div>`+
   NAV[S.role].filter(([p])=>canPage(p)).map(([p,i,l])=>`<button class="nav-btn ${S.page===p?"active":""}" data-nav="${p}" aria-current="${S.page===p?"page":"false"}"><span class="nav-icon">${i}</span>${l}</button>`).join("");
  const name=S.profile?.full_name||myMember()?.name||S.user?.email||"Gym user";
@@ -123,7 +124,7 @@ function pageOverview(){
  if(S.role==="gate")return head("Welcome to 7 Days Fitness","Shared management access is active.")+`<div class="hero-card"><span class="pill">ENTRY ACCESS</span><h2>Management portal</h2><p>Sign in with your individual account to open your authorised workspace.</p></div>`;
  const d=S.data,t=today();
  if(S.role==="member"){const m=myMember();
-  if(!m)return head("My gym","Your member record is not linked to this phone number yet.")+`<div class="card">${empty("Ask the front desk to link your registered phone number to your member record. Your membership, attendance and training will appear here.")}</div>`;
+  if(!m)return head("My gym","Your member record is not linked to this phone number yet.")+`<div class="card">${empty("Sign in with the same Google email saved on your member record. If your account is not linked yet, ask the front desk to check your registered email.")}</div>`;
   const dl=daysLeft(m.expiry_date),att=d.attendance.filter(a=>a.member_id===m.id);
   return head("Namaste, "+esc(m.name.split(" ")[0])+" 👋","Your membership and training at a glance.")+
   `<div class="hero-card"><span class="pill">${esc(planName(m))}</span><h2>${m.status==="Frozen"?"Membership on hold":dl===null?"Membership active":dl<0?"Membership expired":dl+" days remaining"}</h2>
