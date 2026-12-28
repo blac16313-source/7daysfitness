@@ -1012,7 +1012,7 @@ async function saveForm(e,type){
   closeModal();render();toast(initialPaymentError?"Member saved; initial payment needs attention":"Member saved ✓");
   if(initialPaymentError)alert("Member was saved, but the initial payment could not be recorded: "+initialPaymentError.message+". Open Fee Collection and record it separately.");
   if(type==="payment")showReceipt(savedId);
- }catch(err){alert("Could not save: "+err.message);btn.disabled=false;btn.textContent="Save "+cfg.label}
+ }catch(err){alert("Could not save: "+(err?.message||String(err)));btn.disabled=false;btn.textContent="Save "+(ENT[type]?.label||"record")}
 }
 async function deleteRecord(type,id,name){
  if(!confirm(`Delete ${name}? This cannot be undone.`))return;
