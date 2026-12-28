@@ -1363,7 +1363,8 @@ function pageOverview(){
  const expiring=d.members.filter(m=>{const n=daysLeft(m.expiry_date);return n!==null&&n>=0&&n<=30}).sort((a,b)=>String(a.expiry_date).localeCompare(String(b.expiry_date)));
  const soon=expiring.filter(m=>daysLeft(m.expiry_date)<=7);
  const dueMembers=d.members.map(m=>({m,amount:pendingOf(m)})).filter(x=>x.amount>0);
- const months=pulse,maxRev=Math.max(1,...months.map(x=>Math.abs(x.collections)));
+ const months=[...Array(6)].map((_,i)=>{const dt=new Date();dt.setMonth(dt.getMonth()-(5-i));const key=dt.toISOString().slice(0,7),collections=collection(d.payments.filter(p=>(p.paid_on||"").slice(0,7)===key)),expenses=(d.expenses||[]).filter(e=>(e.expense_date||"").slice(0,7)===key).reduce((sum,e)=>sum+Number(e.amount||0),0);return{key,label:new Date(key+"-02T00:00:00").toLocaleDateString("en-IN",{month:"short"}),collections,expenses}});
+ const maxRev=Math.max(1,...months.map(x=>Math.abs(x.collections)));
  const pts=months.map((x,i)=>({x:42+i*108,y:196-(Math.max(0,x.collections)/maxRev)*148}));
  const linePath=pts.map((p,i)=>(i?"L":"M")+p.x+","+p.y).join(" ");
  const areaPath=linePath+" L "+pts[pts.length-1].x+",202 L "+pts[0].x+",202 Z";
