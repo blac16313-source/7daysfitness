@@ -1709,3 +1709,15 @@ grant execute on function public.update_my_staff_profile(text,text,text,text) to
 alter table public.body_measurements add column if not exists hips_cm numeric;
 alter table public.body_measurements add column if not exists biceps_cm numeric;
 alter table public.body_measurements add column if not exists thighs_cm numeric;
+
+
+-- CRM follow-up workflow fields (safe to re-run).
+alter table public.leads add column if not exists follow_up_date date;
+alter table public.leads add column if not exists assigned_to uuid;
+do $$ begin
+ if not exists (select 1 from pg_constraint where conname='leads_assigned_to_fkey' and conrelid='public.leads'::regclass) then
+  alter table public.leads add constraint leads_assigned_to_fkey foreign key (assigned_to) references public.staff(id) on delete set null;
+ end if;
+end $$;
+create index if not exists leads_follow_up_date_idx on public.leads(follow_up_date);
+create index if not exists leads_assigned_to_idx on public.leads(assigned_to);
