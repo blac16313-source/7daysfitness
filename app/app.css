@@ -690,3 +690,16 @@ button:disabled{opacity:.58;cursor:not-allowed;transform:none!important}
 .finance-legend i{display:inline-block;width:8px;height:8px;border-radius:3px}
 .finance-legend .collection-key{background:#d99c27}.finance-legend .expense-key{background:#697a9e}
 @media(max-width:760px){.finance-chart{height:172px}.finance-bars{height:150px;gap:6px}.finance-bar-pair{height:125px;gap:3px}.finance-bar-pair i{width:30%}.finance-legend{font-size:8px;gap:9px}}
+
+/* Mobile list cards: prevent action buttons from crushing member details */
+@media(max-width:760px){
+ .list>.item{display:grid;grid-template-columns:52px minmax(0,1fr);align-items:start;column-gap:11px;row-gap:12px;width:100%;min-width:0;padding:12px}
+ .list>.item>.item-main{grid-column:2;grid-row:1;display:block;width:100%;min-width:0;max-width:100%;flex:none}
+ .list>.item>.item-main strong{white-space:normal;overflow-wrap:break-word;word-break:normal;line-height:1.45}
+ .list>.item>.item-main small{white-space:normal;overflow-wrap:anywhere;word-break:normal;line-height:1.65}
+ .list>.item>.item-actions{grid-column:1/-1;grid-row:2;display:flex;justify-content:flex-start;align-items:center;gap:7px;width:100%;min-width:0;max-width:100%;flex:none}
+ .list>.item>.item-actions .btn{flex:0 0 auto}
+ .list>.item>.item-actions{overflow-x:auto;flex-wrap:nowrap;padding:2px 0 5px;scrollbar-width:thin}
+ .list>.item>.item-actions .btn{white-space:nowrap}
+ .card-head .search{max-width:none;flex:1 1 100%}
+}
