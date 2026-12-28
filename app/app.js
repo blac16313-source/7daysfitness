@@ -95,14 +95,14 @@ const NAV={
  gate:[["overview","◫","Management access"]],
  owner:[
  ["overview","◫","Dashboard"],["leads","✉","Enquiries / CRM"],["members","♙","Members"],["checkin","✓","Attendance & QR"],
- ["memberships","▤","Membership Plans"],["training","♜","Workout & Diet"],["classes","◷","Classes & Bookings"],
+ ["memberships","▤","Membership Plans"],["classes","◷","Classes & Bookings"],
  ["store","▣","Store & POS"],["payments","₹","Fee Collection"],["expenses","↘","Expenses"],["reports","▥","Reports & Analytics"],
  ["staff","♟","Staff & Payroll"],["branches","⌂","Branches & Devices"],["notifications","◉","Reminders & Alerts"],
  ["tasks","☑","Team Tasks"],["notices","▤","Notices"],["people","♙","People & Access"],["website","✎","Website Editor"],["settings","⚙","Settings & Migration"]
  ],
  staff:[
  ["overview","◫","My Dashboard"],["leads","✉","Enquiries"],["members","♙","Members Directory"],["checkin","✓","QR Gate & Attendance"],
- ["memberships","▤","Plans"],["training","♜","Training"],["store","▣","Store POS"],["payments","₹","Fee Collection"],
+ ["memberships","▤","Plans"],["store","▣","Store POS"],["payments","₹","Fee Collection"],
  ["classes","◷","Classes"],["reports","▥","Reports"],["notifications","◉","Reminders"],["tasks","☑","My Tasks"],
  ["notices","▤","Notices"],["staffprofile","♟","My Profile"]
  ],
