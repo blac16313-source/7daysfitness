@@ -632,3 +632,45 @@ body:has(.owner-cockpit) #nav{overflow-y:auto;overscroll-behavior:contain;flex:1
 body:has(.owner-cockpit) #nav::-webkit-scrollbar{width:5px}
 body:has(.owner-cockpit) #nav::-webkit-scrollbar-thumb{background:#4c566d;border-radius:10px}
 body:has(.owner-cockpit) .sidebar-bottom{flex-shrink:0}
+
+
+/* Product polish: clearer hierarchy, accessible focus, and resilient mobile workspace */
+:root{--focus-ring:0 0 0 3px rgba(119,139,84,.22)}
+:where(button,a,input,select,textarea,[tabindex]):focus-visible{outline:2px solid #829765;outline-offset:2px}
+button:disabled{opacity:.58;cursor:not-allowed;transform:none!important}
+.field{display:flex;flex-direction:column;gap:7px;min-width:0}
+.field input,.field select,.field textarea{width:100%;min-width:0;padding:11px 12px;font:inherit;font-size:13px}
+.field textarea{resize:vertical;min-height:84px}
+.item-actions .btn{white-space:nowrap}
+.cockpit-panel,.cockpit-stat,.cockpit-promo{transition:box-shadow .2s ease,border-color .2s ease,transform .2s ease}
+.cockpit-panel:hover{box-shadow:0 12px 30px rgba(30,41,70,.09);border-color:#d7ddea}
+.cockpit-stat:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(30,41,70,.10)}
+.cockpit-quick-grid button{transition:transform .18s ease,box-shadow .18s ease,filter .18s ease}
+.cockpit-quick-grid button:hover{transform:translateY(-2px);box-shadow:0 8px 18px rgba(31,45,75,.09);filter:saturate(1.08)}
+.cockpit-quick-grid button:focus-visible{outline:2px solid #d6a43c;outline-offset:2px}
+.renewal-row:hover,.activity-row:hover{background:#fafbfe}
+.renewal-row{padding-left:5px;padding-right:5px;border-radius:9px}
+.cockpit-date{font-variant-numeric:tabular-nums}
+@media(max-width:760px){
+ body:has(.owner-cockpit) .topbar{padding-left:12px;padding-right:12px}
+ body:has(.owner-cockpit) .topbar .profile{gap:6px}
+ body:has(.owner-cockpit) .topbar .profile .btn{padding:7px 9px;font-size:10px}
+ body:has(.owner-cockpit) .cockpit-heading{justify-content:flex-start}
+ body:has(.owner-cockpit) .cockpit-date{font-size:10px;padding:8px 10px}
+ body:has(.owner-cockpit) .cockpit-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ body:has(.owner-cockpit) .cockpit-main-grid{gap:10px}
+ body:has(.owner-cockpit) .cockpit-bottom-grid{gap:10px}
+ body:has(.owner-cockpit) .cockpit-panel{border-radius:14px}
+ body:has(.owner-cockpit) .cockpit-quick-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ body:has(.owner-cockpit) .cockpit-quick-grid button{min-height:72px;font-size:9px}
+ body:has(.owner-cockpit) .cockpit-quick-grid button .quick-icon{font-size:18px}
+}
+@media(max-width:380px){
+ body:has(.owner-cockpit) .cockpit-stat{min-height:100px}
+ body:has(.owner-cockpit) .cockpit-stat strong{font-size:18px}
+ body:has(.owner-cockpit) .cockpit-quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(prefers-reduced-motion:reduce){
+ .cockpit-panel,.cockpit-stat,.cockpit-quick-grid button{transition:none!important}
+ .cockpit-stat:hover,.cockpit-quick-grid button:hover{transform:none}
+}
