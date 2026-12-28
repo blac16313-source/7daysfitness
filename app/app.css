@@ -625,3 +625,10 @@ body:has(.owner-cockpit) .content{max-width:1600px;padding:22px 30px 36px}
 @media(max-width:760px){body:has(.owner-cockpit) .content{padding:15px 12px 100px}.cockpit-heading{margin-top:-5px}.cockpit-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.cockpit-stat{min-height:108px;padding:12px 10px 22px;gap:7px}.metric-icon{width:35px;height:35px;font-size:17px}.cockpit-stat strong{font-size:20px}.cockpit-stat span{font-size:9px}.cockpit-stat small{left:10px;font-size:8px}.cockpit-main-grid,.cockpit-bottom-grid{grid-template-columns:1fr}.cockpit-promo,.renewals-panel{grid-column:auto}.cockpit-promo{min-height:175px}.cockpit-panel{padding:13px}.revenue-total{font-size:24px}.membership-content{justify-content:flex-start;gap:15px}.membership-donut{width:105px;height:105px}.membership-donut:before{inset:11px}.renewal-row>b{display:none}}
 @media(min-width:761px) and (max-width:1050px){.cockpit-bottom-grid{grid-template-columns:1fr 1fr}.renewals-panel{grid-column:1/-1}}
 
+
+/* Owner navigation now exposes the complete module set */
+body:has(.owner-cockpit) .sidebar{display:flex;flex-direction:column;min-height:100vh}
+body:has(.owner-cockpit) #nav{overflow-y:auto;overscroll-behavior:contain;flex:1;min-height:0;padding-bottom:14px;scrollbar-width:thin;scrollbar-color:#4c566d transparent}
+body:has(.owner-cockpit) #nav::-webkit-scrollbar{width:5px}
+body:has(.owner-cockpit) #nav::-webkit-scrollbar-thumb{background:#4c566d;border-radius:10px}
+body:has(.owner-cockpit) .sidebar-bottom{flex-shrink:0}
