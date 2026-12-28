@@ -1721,3 +1721,24 @@ do $$ begin
 end $$;
 create index if not exists leads_follow_up_date_idx on public.leads(follow_up_date);
 create index if not exists leads_assigned_to_idx on public.leads(assigned_to);
+
+
+-- Add covering indexes for foreign-key lookups on all public tables.
+-- This is idempotent and keeps member, payment, booking and staff lookups responsive.
+do $$
+declare r record; idx text;
+begin
+ for r in
+  select c.conrelid::regclass as tbl, c.conkey,
+         string_agg(quote_ident(a.attname), ', ' order by k.ord) as col_list,
+         string_agg(a.attname, '_' order by k.ord) as col_slug
+  from pg_constraint c
+  cross join lateral unnest(c.conkey) with ordinality as k(attnum,ord)
+  join pg_attribute a on a.attrelid=c.conrelid and a.attnum=k.attnum
+  where c.contype='f' and c.connamespace='public'::regnamespace
+  group by c.conrelid,c.conkey
+ loop
+  idx := 'idx_fk_' || replace(r.tbl::text,'.','_') || '_' || left(r.col_slug,35);
+  execute format('create index if not exists %I on %s (%s)',idx,r.tbl,r.col_list);
+ end loop;
+end $$;
