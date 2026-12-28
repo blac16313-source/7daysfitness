@@ -761,8 +761,8 @@ function pagePeople(){
  const staff=people.filter(p=>p.role==="staff").length;
  return head("People & Access","All provisioned owner, staff and member accounts. Manage who receives Staff access.",
   `<div class="row">${searchBox("Search name or Gmail…")}</div>`)+
- `<div class="stats">${stat("Registered people",people.length,"Owner and PIN accounts","lime")}${stat("Profiles to complete",pending,"Waiting for details","orange")}${stat("Appointed staff",staff,"Team accounts")}</div>
- <div class="card"><div class="card-head"><div><h2>Registered people</h2><p>Owner Google accounts and issued staff/member PIN accounts appear here. Only an Owner can appoint Staff.</p></div></div>
+ `<div class="stats">${stat("Registered people",people.length,"Owner, staff and member accounts","lime")}${stat("Profiles to complete",pending,"Waiting for details","orange")}${stat("Appointed staff",staff,"Team accounts")}</div>
+ <div class="card"><div class="card-head"><div><h2>Registered people</h2><p>Google accounts appear here after sign-in. Only an Owner can appoint Staff.</p></div></div>
  <div class="list">${people.filter(p=>match(p.full_name,p.email,p.phone,p.role)).map(p=>{
   const photo=p.photo_url?`<img class="member-photo" style="width:48px;height:48px" src="${esc(p.photo_url)}" alt="">`:`<span class="member-photo fallback" style="width:48px;height:48px">${esc((p.full_name||p.email||"?")[0])}</span>`;
   const state=!p.profile_completed?"Profile incomplete":p.role==="owner"?"Owner":p.role==="staff"?"Staff":"Member";
@@ -1047,7 +1047,6 @@ function exportCSV(kind){
 }
 document.addEventListener("click",async e=>{
  const freezeReview=e.target.closest("[data-freeze-review]");if(freezeReview){const approved=freezeReview.dataset.approved==="true";const note=prompt(approved?"Optional approval note":"Reason for rejecting this freeze request")||null;const {error}=await sb.rpc("review_member_freeze_request",{p_request_id:freezeReview.dataset.freezeReview,p_approved:approved,p_note:note});if(error)throw error;await loadAll(false);render();toast(approved?"Freeze request approved ✓":"Freeze request rejected");return}
-  const copyPin=e.target.closest("[data-copy-pin]");if(copyPin){try{await navigator.clipboard.writeText(copyPin.dataset.copyPin);toast("PIN copied ✓")}catch(_){prompt("Copy this one-time PIN",copyPin.dataset.copyPin)}return}
  const posAdd=e.target.closest("[data-pos-add]");
  if(posAdd){
   const product=S.data.inventoryItems.find(x=>x.id===posAdd.dataset.posAdd);
