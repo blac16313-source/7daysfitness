@@ -481,73 +481,73 @@ function pageProfileSetup(){
 }
 function pageProfile(){
  const m=myMember();
- if(!m)return head("My Profile","Your gym profile will appear here once your membership is linked.")+\`<div class="card">\${empty("No member record linked to this login yet. Ask the front desk to link your registered phone number.")}</div>\`;
+ if(!m)return head("My Profile","Your gym profile will appear here once your membership is linked.")+`<div class="card">${empty("No member record linked to this login yet. Ask the front desk to link your registered phone number.")}</div>`;
  const month=attMonth||today().slice(0,7),[calYear,calMonth]=month.split("-").map(Number),daysInMonth=new Date(calYear,calMonth,0).getDate(),monthOffset=new Date(calYear,calMonth-1,1).getDay();
  const visits=S.data.attendance.filter(x=>x.member_id===m.id),visitDays=new Set(visits.filter(x=>(x.checkin_date||"").slice(0,7)===month).map(x=>Number(x.checkin_date.slice(8,10))));
- const calendarCells=[...Array(monthOffset).fill('<span class="calendar-blank"></span>'),...Array.from({length:daysInMonth},(_,i)=>{const day=i+1;return \`<span class="calendar-day \${visitDays.has(day)?"present":""}">\${day}</span>\`})].join("");
+ const calendarCells=[...Array(monthOffset).fill('<span class="calendar-blank"></span>'),...Array.from({length:daysInMonth},(_,i)=>{const day=i+1;return `<span class="calendar-day ${visitDays.has(day)?"present":""}">${day}</span>`})].join("");
  const pending=pendingOf(m),dl=daysLeft(m.expiry_date),initials=(m.name||"M").trim().split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase();
  return head("My Profile","Your personal information, membership and account settings.")+
- \`<section class="profile-page">
+ `<section class="profile-page">
   <div class="profile-cover">
    <div class="profile-identity">
-    <div class="profile-avatar-wrap">\${memberAvatar(m,88)}</div>
-    <div class="profile-identity-copy"><span class="profile-eyebrow">7 DAYS FITNESS · MEMBER</span><h2>\${esc(m.name)}</h2><p>\${esc(memberCode(m))} <span>·</span> Member since \${fmtD(m.join_date||m.start_date)}</p></div>
+    <div class="profile-avatar-wrap">${memberAvatar(m,88)}</div>
+    <div class="profile-identity-copy"><span class="profile-eyebrow">7 DAYS FITNESS · MEMBER</span><h2>${esc(m.name)}</h2><p>${esc(memberCode(m))} <span>·</span> Member since ${fmtD(m.join_date||m.start_date)}</p></div>
    </div>
-   <div class="profile-status">\${expiryPill(m)}</div>
+   <div class="profile-status">${expiryPill(m)}</div>
   </div>
   <div class="profile-summary-grid">
    <article class="profile-panel membership-panel">
-    <div class="profile-panel-top"><div><span class="profile-eyebrow">MEMBERSHIP</span><h3>\${esc(planName(m))}</h3></div><span class="profile-mini-icon">✦</span></div>
-    <div class="membership-dates"><div><small>VALID FROM</small><strong>\${fmtD(m.start_date||m.join_date)}</strong></div><div><small>VALID UNTIL</small><strong>\${fmtD(m.expiry_date)}</strong></div></div>
-    <div class="membership-progress"><div><span>\${m.status==="Frozen"?"Membership paused":dl===null?"Membership status":dl<0?"Membership expired":Math.max(0,dl)+" days remaining"}</span><b>\${m.status==="Frozen"?"On hold":dl!==null&&dl<0?"Expired":"Active"}</b></div><div class="membership-track"><i style="width:\${m.status==="Frozen"||dl!==null&&dl<0?0:Math.min(100,Math.max(8,dl===null?100:dl/30*100))}%"></i></div></div>
-    <div class="membership-foot"><span>Trainer</span><strong>\${esc(staffName(m.trainer_id))}</strong></div>
+    <div class="profile-panel-top"><div><span class="profile-eyebrow">MEMBERSHIP</span><h3>${esc(planName(m))}</h3></div><span class="profile-mini-icon">✦</span></div>
+    <div class="membership-dates"><div><small>VALID FROM</small><strong>${fmtD(m.start_date||m.join_date)}</strong></div><div><small>VALID UNTIL</small><strong>${fmtD(m.expiry_date)}</strong></div></div>
+    <div class="membership-progress"><div><span>${m.status==="Frozen"?"Membership paused":dl===null?"Membership status":dl<0?"Membership expired":Math.max(0,dl)+" days remaining"}</span><b>${m.status==="Frozen"?"On hold":dl!==null&&dl<0?"Expired":"Active"}</b></div><div class="membership-track"><i style="width:${m.status==="Frozen"||dl!==null&&dl<0?0:Math.min(100,Math.max(8,dl===null?100:dl/30*100))}%"></i></div></div>
+    <div class="membership-foot"><span>Trainer</span><strong>${esc(staffName(m.trainer_id))}</strong></div>
    </article>
    <article class="profile-panel profile-quick-stats">
     <div class="profile-panel-top"><div><span class="profile-eyebrow">YOUR ACTIVITY</span><h3>Gym at a glance</h3></div></div>
-    <div class="profile-stat-row"><div><strong>\${visits.length}</strong><small>Total visits</small></div><div><strong>\${visits.filter(a=>(a.checkin_date||"").slice(0,7)===today().slice(0,7)).length}</strong><small>This month</small></div><div><strong>\${money(pending)}</strong><small>Pending dues</small></div></div>
-    <div class="profile-last-visit"><span>Last visit</span><strong>\${fmtD(lastVisit(m.id))}</strong></div>
+    <div class="profile-stat-row"><div><strong>${visits.length}</strong><small>Total visits</small></div><div><strong>${visits.filter(a=>(a.checkin_date||"").slice(0,7)===today().slice(0,7)).length}</strong><small>This month</small></div><div><strong>${money(pending)}</strong><small>Pending dues</small></div></div>
+    <div class="profile-last-visit"><span>Last visit</span><strong>${fmtD(lastVisit(m.id))}</strong></div>
    </article>
   </div>
   <div class="profile-content-grid">
    <section class="profile-panel">
     <div class="profile-section-head"><div><span class="profile-eyebrow">PERSONAL INFORMATION</span><h3>About you</h3><p>Review the details saved with your gym account.</p></div></div>
     <div class="profile-details-grid">
-     <div class="profile-detail"><small>Full name</small><strong>\${esc(m.name||"—")}</strong></div>
-     <div class="profile-detail"><small>Mobile number</small><strong>\${esc(m.phone||"—")}</strong></div>
-     <div class="profile-detail"><small>Date of birth / Age</small><strong>\${m.date_of_birth?fmtD(m.date_of_birth):ageOf(m)!==null?esc(ageOf(m)+" years"):"—"}</strong></div>
-     <div class="profile-detail"><small>Gender</small><strong>\${esc(m.gender||"—")}</strong></div>
-     <div class="profile-detail profile-detail-wide"><small>Address</small><strong>\${esc(m.address||"Not added")}</strong></div>
-     <div class="profile-detail"><small>Fitness goal</small><strong>\${esc(m.goal||"Not added")}</strong></div>
-     <div class="profile-detail"><small>Emergency contact</small><strong>\${esc(m.emergency_name||"Not added")}\${m.emergency_phone?" · "+esc(m.emergency_phone):""}</strong></div>
+     <div class="profile-detail"><small>Full name</small><strong>${esc(m.name||"—")}</strong></div>
+     <div class="profile-detail"><small>Mobile number</small><strong>${esc(m.phone||"—")}</strong></div>
+     <div class="profile-detail"><small>Date of birth / Age</small><strong>${m.date_of_birth?fmtD(m.date_of_birth):ageOf(m)!==null?esc(ageOf(m)+" years"):"—"}</strong></div>
+     <div class="profile-detail"><small>Gender</small><strong>${esc(m.gender||"—")}</strong></div>
+     <div class="profile-detail profile-detail-wide"><small>Address</small><strong>${esc(m.address||"Not added")}</strong></div>
+     <div class="profile-detail"><small>Fitness goal</small><strong>${esc(m.goal||"Not added")}</strong></div>
+     <div class="profile-detail"><small>Emergency contact</small><strong>${esc(m.emergency_name||"Not added")}${m.emergency_phone?" · "+esc(m.emergency_phone):""}</strong></div>
     </div>
     <div class="profile-note">Name, phone number and membership details are managed by the gym team. You can update your emergency contact and profile photo below.</div>
    </section>
    <section class="profile-panel">
     <div class="profile-section-head"><div><span class="profile-eyebrow">PROFILE SETTINGS</span><h3>Contact & photo</h3><p>Keep your emergency details up to date.</p></div></div>
     <form id="memberContactForm" class="profile-form">
-     <label class="field"><span>Emergency contact name</span><input name="emergency_name" value="\${esc(m.emergency_name||"")}" placeholder="Contact person's name"></label>
-     <label class="field"><span>Emergency contact phone</span><input name="emergency_phone" type="tel" value="\${esc(m.emergency_phone||"")}" placeholder="Mobile number"></label>
+     <label class="field"><span>Emergency contact name</span><input name="emergency_name" value="${esc(m.emergency_name||"")}" placeholder="Contact person's name"></label>
+     <label class="field"><span>Emergency contact phone</span><input name="emergency_phone" type="tel" value="${esc(m.emergency_phone||"")}" placeholder="Mobile number"></label>
      <label class="field"><span>Update profile photo</span><input name="photo_file" type="file" accept="image/*"></label>
-     \${S.data.bodyMeasurements.some(x=>x.member_id===m.id)?"":\`<div class="profile-form-pair"><label class="field"><span>Height (cm)</span><input name="height_cm" type="number" min="1" step="0.1" placeholder="Optional"></label><label class="field"><span>Weight (kg)</span><input name="weight_kg" type="number" min="1" step="0.1" placeholder="Optional"></label></div>\`}
+     ${S.data.bodyMeasurements.some(x=>x.member_id===m.id)?"":`<div class="profile-form-pair"><label class="field"><span>Height (cm)</span><input name="height_cm" type="number" min="1" step="0.1" placeholder="Optional"></label><label class="field"><span>Weight (kg)</span><input name="weight_kg" type="number" min="1" step="0.1" placeholder="Optional"></label></div>`}
      <button class="btn primary" type="submit">Save changes</button>
     </form>
    </section>
   </div>
   <section class="profile-panel profile-activity">
-   <div class="profile-section-head"><div><span class="profile-eyebrow">ATTENDANCE</span><h3>Your gym visits</h3><p>\${visitDays.size} check-ins recorded in \${month}.</p></div><label class="profile-month-picker"><span>Month</span><input type="month" id="attMonth" value="\${month}"></label></div>
-   <div class="profile-activity-grid"><div class="attendance-calendar">\${["Su","Mo","Tu","We","Th","Fr","Sa"].map(x=>\`<span class="calendar-weekday">\${x}</span>\`).join("")}\${calendarCells}</div>
-    <div class="profile-recent-visits"><h4>Recent visits</h4><div class="list">\${visits.sort((a,b)=>b.checkin_date.localeCompare(a.checkin_date)).slice(0,6).map(a=>item(fmtD(a.checkin_date),esc(a.source||"Gym entry")+(a.checked_out_at?" · Checked out":" · Checked in"),"",'<span class="pill">Visited</span>')).join("")||empty("Your check-ins will appear here.")}</div></div>
+   <div class="profile-section-head"><div><span class="profile-eyebrow">ATTENDANCE</span><h3>Your gym visits</h3><p>${visitDays.size} check-ins recorded in ${month}.</p></div><label class="profile-month-picker"><span>Month</span><input type="month" id="attMonth" value="${month}"></label></div>
+   <div class="profile-activity-grid"><div class="attendance-calendar">${["Su","Mo","Tu","We","Th","Fr","Sa"].map(x=>`<span class="calendar-weekday">${x}</span>`).join("")}${calendarCells}</div>
+    <div class="profile-recent-visits"><h4>Recent visits</h4><div class="list">${visits.sort((a,b)=>b.checkin_date.localeCompare(a.checkin_date)).slice(0,6).map(a=>item(fmtD(a.checkin_date),esc(a.source||"Gym entry")+(a.checked_out_at?" · Checked out":" · Checked in"),"",'<span class="pill">Visited</span>')).join("")||empty("Your check-ins will appear here.")}</div></div>
    </div>
   </section>
   <div class="profile-content-grid profile-account-grid">
    <section class="profile-panel">
     <div class="profile-section-head"><div><span class="profile-eyebrow">MEMBERSHIP REQUESTS</span><h3>Need a pause?</h3><p>Request a membership freeze. The gym team must approve it before your membership changes.</p></div></div>
     <form id="freezeRequestForm" class="profile-form">
-     <div class="profile-form-pair"><label class="field"><span>Start date</span><input name="requested_start" type="date" min="\${today()}" required></label><label class="field"><span>End date</span><input name="requested_end" type="date" min="\${today()}" required></label></div>
+     <div class="profile-form-pair"><label class="field"><span>Start date</span><input name="requested_start" type="date" min="${today()}" required></label><label class="field"><span>End date</span><input name="requested_end" type="date" min="${today()}" required></label></div>
      <label class="field"><span>Reason (optional)</span><textarea name="reason" rows="2" placeholder="Tell us why you need a pause"></textarea></label>
      <button class="btn" type="submit">Send freeze request</button>
     </form>
-    <div class="profile-request-list">\${S.data.freezeRequests.filter(x=>x.member_id===m.id).sort((x,y)=>String(y.created_at||"").localeCompare(String(x.created_at||""))).slice(0,3).map(x=>item(fmtD(x.requested_start)+" – "+fmtD(x.requested_end),esc(x.reason||"No reason provided"),"",statusPill(x.status))).join("")||'<p class="muted">No requests submitted.</p>'}</div>
+    <div class="profile-request-list">${S.data.freezeRequests.filter(x=>x.member_id===m.id).sort((x,y)=>String(y.created_at||"").localeCompare(String(x.created_at||""))).slice(0,3).map(x=>item(fmtD(x.requested_start)+" – "+fmtD(x.requested_end),esc(x.reason||"No reason provided"),"",statusPill(x.status))).join("")||'<p class="muted">No requests submitted.</p>'}</div>
    </section>
    <section class="profile-panel">
     <div class="profile-section-head"><div><span class="profile-eyebrow">ACCOUNT SECURITY</span><h3>Change login PIN</h3><p>Use a private 4-digit PIN to keep your account secure.</p></div></div>
@@ -558,7 +558,7 @@ function pageProfile(){
     </form>
    </section>
   </div>
- </section>\`;
+ </section>`;
 }
 function notifSuggestions(){
  const t=today(),out=[],gym=S.data.settings.gym_name||"7DaysFitness";
