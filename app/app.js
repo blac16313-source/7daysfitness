@@ -8,7 +8,7 @@ const daysLeft=d=>d?Math.ceil((new Date(d+"T00:00:00")-new Date(today()+"T00:00:
 const fmtD=d=>d?new Date(d+"T00:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"}):"—";
 const DAYS=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
 let S={user:null,profile:null,role:"member",page:"overview",search:"",prefill:{},mustCompleteProfile:false,
- data:{members:[],staff:[],people:[],directory:[],plans:[],payments:[],attendance:[],classes:[],bookings:[],leads:[],notices:[],tasks:[],events:[],notifications:[],staffAttendance:[],salaryPayments:[],expenses:[],inventoryItems:[],posSales:[],posSaleItems:[],workoutPlans:[],dietPlans:[],bodyMeasurements:[],progressPhotos:[],freezeRequests:[],settings:{gym_name:"7DaysFitness",show_management_menu:true},websiteTrainers:[]}};
+ data:{members:[],staff:[],people:[],directory:[],branches:[],biometricDevices:[],plans:[],payments:[],attendance:[],classes:[],bookings:[],leads:[],notices:[],tasks:[],events:[],notifications:[],staffAttendance:[],salaryPayments:[],expenses:[],inventoryItems:[],posSales:[],posSaleItems:[],workoutPlans:[],dietPlans:[],bodyMeasurements:[],progressPhotos:[],freezeRequests:[],settings:{gym_name:"7DaysFitness",show_management_menu:true},websiteTrainers:[]}};
 const isOwner=()=>S.role==="owner", isStaff=()=>["owner","staff"].includes(S.role);
 S.posCart=[];
 const myMember=()=>S.data.members.find(m=>m.user_id===S.user?.id)||null;
@@ -16,7 +16,7 @@ const memberName=id=>S.data.members.find(m=>m.id===id)?.name||"Member";
 const staffName=id=>(S.data.staff.find(s=>s.id===id)||S.data.directory.find(s=>s.id===id))?.name||"—";
 const PERMS=[["can_manage_enquiries","Enquiries & CRM"],["can_manage_members","Members directory"],["can_collect_fees","Fee collection & receipts"],["can_scan_attendance","QR gate scanner & attendance logs"],["can_override_attendance","Override expired/frozen entry"],["can_assign_plans","Workout & diet builder"],["can_use_pos","Supplement store & POS"],["classes","Classes & bookings"],["notices","Notices"],["notifications","Expiry reminders"],["tasks","Assigned tasks"],["can_view_financials","Financial reports & cash flow (sensitive)"],["can_view_salary","View own salary details (sensitive)"],["website","Website editor"]];
 const myStaff=()=>S.data.staff.find(x=>x.user_id===S.user?.id)||null;
-const PAGE_PERM={members:"can_manage_members",checkin:"can_scan_attendance",attendance:"can_scan_attendance",payments:"can_collect_fees",memberships:"can_assign_plans",store:"can_use_pos",classes:"classes",leads:"can_manage_enquiries",notices:"notices",notifications:"notifications",tasks:"tasks",reports:"can_view_financials",website:"website"};
+const PAGE_PERM={expenses:"can_view_financials",branches:"owner_only",members:"can_manage_members",checkin:"can_scan_attendance",attendance:"can_scan_attendance",payments:"can_collect_fees",memberships:"can_assign_plans",store:"can_use_pos",classes:"classes",leads:"can_manage_enquiries",notices:"notices",notifications:"notifications",tasks:"tasks",reports:"can_view_financials",website:"website"};
 const hasPerm=k=>{
  if(isOwner())return true;
  const p=myStaff()?.permissions||{};
@@ -93,11 +93,26 @@ const ENT={
 /* ---------- Navigation by role ---------- */
 const NAV={
  gate:[["overview","◫","Management access"]],
- owner:[["overview","◫","Dashboard"],["leads","✉","Enquiries"],["members","♙","Members"],["checkin","✓","Attendance & QR"],["memberships","▤","Plans & Training"],["store","▣","Store & POS"],["payments","₹","Finance & Reports"],["staff","♟","Staff & Permissions"],["settings","⚙","Settings & Migration"]],
- staff:[["overview","◫","My Dashboard"],["store","▣","Store POS"],["leads","✉","Enquiries"],["members","♙","Members Directory"],["checkin","✓","QR Gate & Attendance"],["memberships","▤","Plans"],["payments","₹","Fee Collection"],["classes","◷","Classes"],["reports","📊","Financial Reports"],["tasks","☑","My Tasks"],["staffprofile","♟","My Profile"],["notices","📣","Notices"]],
- member:[["overview","◫","Home"],["training","♜","My Training"],["attendance","▦","Attendance & QR"],["payments","₹","Payments & Dues"],["profile","♙","My Profile"]]
+ owner:[
+ ["overview","◫","Dashboard"],["leads","✉","Enquiries / CRM"],["members","♙","Members"],["checkin","✓","Attendance & QR"],
+ ["memberships","▤","Membership Plans"],["training","♜","Workout & Diet"],["classes","◷","Classes & Bookings"],
+ ["store","▣","Store & POS"],["payments","₹","Fee Collection"],["expenses","↘","Expenses"],["reports","▥","Reports & Analytics"],
+ ["staff","♟","Staff & Payroll"],["branches","⌂","Branches & Devices"],["notifications","◉","Reminders & Alerts"],
+ ["tasks","☑","Team Tasks"],["notices","▤","Notices"],["people","♙","People & Access"],["website","✎","Website Editor"],["settings","⚙","Settings & Migration"]
+ ],
+ staff:[
+ ["overview","◫","My Dashboard"],["leads","✉","Enquiries"],["members","♙","Members Directory"],["checkin","✓","QR Gate & Attendance"],
+ ["memberships","▤","Plans"],["training","♜","Training"],["store","▣","Store POS"],["payments","₹","Fee Collection"],
+ ["classes","◷","Classes"],["reports","▥","Reports"],["notifications","◉","Reminders"],["tasks","☑","My Tasks"],
+ ["notices","▤","Notices"],["staffprofile","♟","My Profile"]
+ ],
+ member:[
+ ["overview","◫","Home"],["training","♜","My Training"],["classes","◷","Classes & Bookings"],
+ ["attendance","▦","Attendance & QR"],["payments","₹","Payments & Dues"],["notices","▤","Gym Notices"],
+ ["notifications","◉","My Notifications"],["profile","♙","My Profile"]
+ ]
 };
-const TITLES={overview:"Overview",store:"Store & POS",checkin:"Attendance",members:"Members",payments:"Finance & Reports",classes:"Classes",staff:"Staff & Permissions",memberships:"Plans & Training",leads:"Leads / Free Trials",notices:"Notices",tasks:"Tasks",reports:"Reports & Analytics",settings:"Settings & Migration",attendance:"Attendance",training:"My Training",notifications:"Expiry Reminders",staffprofile:"My Staff Profile",profile:"My Profile",website:"Website Editor",store:"Store & POS",people:"People & Access"};
+const TITLES={overview:"Dashboard",store:"Store & POS",checkin:"Attendance & QR",members:"Members",payments:"Fee Collection",expenses:"Operating Expenses",branches:"Branches & Devices",classes:"Classes & Bookings",staff:"Staff & Payroll",memberships:"Membership Plans",leads:"Enquiries / CRM",notices:"Notices",tasks:"Team Tasks",reports:"Reports & Analytics",settings:"Settings & Migration",attendance:"My Attendance",training:"Workout & Diet",notifications:"Reminders & Alerts",staffprofile:"My Staff Profile",profile:"My Profile",website:"Website Editor",people:"People & Access"};
 function renderNav(){
  $("appShell").dataset.role=S.role;document.body.dataset.role=S.role;
  $("nav").innerHTML=`<div class="nav-label">${S.role.toUpperCase()} WORKSPACE</div>`+
@@ -770,7 +785,27 @@ function pagePeople(){
   return `<div class="item">${photo}<div class="item-main"><strong>${esc(p.full_name||"Name not added")} ${statusPill(state)}</strong><small>${esc(p.phone||"No phone added")} · ${esc(p.role||"member")} account${p.date_of_birth?" · DOB "+fmtD(p.date_of_birth):""}${p.gender?" · "+esc(p.gender):""}<br>${esc(p.address||"Address not added")} · Joined ${fmtD((p.created_at||"").slice(0,10))}</small></div><div class="item-actions">${action}</div></div>`;
  }).join("")||empty("No registered profiles yet.")}</div></div>`;
 }
-const PAGES={overview:pageOverview,training:pageTraining,store:pageStore,people:pagePeople,checkin:pageCheckin,members:pageMembers,staff:pageStaff,memberships:pagePlans,payments:pagePayments,classes:pageClasses,leads:pageLeads,notices:pageNotices,tasks:pageTasks,reports:pageReports,website:pageWebsite,settings:pageSettings,attendance:pageAttendance,notifications:pageNotifications,staffprofile:pageStaffProfile,profile:pageProfile};
+
+function pageExpenses(){
+ if(!isOwner()&&!hasPerm("can_view_financials"))return head("Expenses","Owner-only financial information.");
+ const d=S.data,t=today(),month=t.slice(0,7),rows=[...(d.expenses||[])].sort((a,b)=>String(b.expense_date||"").localeCompare(String(a.expense_date||"")));
+ const monthRows=rows.filter(x=>(x.expense_date||"").slice(0,7)===month),total=monthRows.reduce((n,x)=>n+Number(x.amount||0),0);
+ const categories=[...new Set(rows.map(x=>x.category||"Other"))].map(c=>({name:c,amount:monthRows.filter(x=>(x.category||"Other")===c).reduce((n,x)=>n+Number(x.amount||0),0)})).filter(x=>x.amount>0).sort((a,b)=>b.amount-a.amount);
+ return head("Operating Expenses","Track rent, utilities, equipment, maintenance and every other outgoing payment.",isOwner()?addBtn("expense","Record Expense"):"")+
+  '<div class="stats">'+stat("This month",money(total),"Recorded outgoing cash","orange")+stat("Expense entries",monthRows.length,"This month")+stat("All-time expenses",money(rows.reduce((n,x)=>n+Number(x.amount||0),0)),"All recorded entries")+stat("Categories",categories.length,"With spending this month")+'</div>'+
+  '<div class="grid2"><section class="card"><div class="card-head"><div><h2>Monthly category breakdown</h2><p>Where the gym is spending money</p></div></div><div class="list">'+(categories.map(c=>item(esc(c.name),money(c.amount)+" this month",'<span class="pill">'+Math.round(c.amount/Math.max(1,total)*100)+'%</span>')).join("")||empty("No expenses recorded for this month."))+'</div></section>'+
+  '<section class="card"><div class="card-head"><div><h2>Quick expense entry</h2><p>Keep every outgoing amount accounted for.</p></div></div><div class="hero-card"><h2>'+money(total)+'</h2><p>Recorded expenses this month</p><div class="row">'+(isOwner()?addBtn("expense","Add an expense"):"")+'<button class="btn" data-export="expenses">Download expense CSV</button></div></div></section></div>'+
+  '<section class="card"><div class="card-head"><div><h2>Expense ledger</h2><p>'+rows.length+' records · latest first</p></div>'+searchBox("Search category, vendor, note…")+'</div><div class="list">'+(rows.filter(x=>match(x.category,x.description,x.vendor,x.payment_method,x.notes)).map(x=>item(esc(x.description||x.category),esc(x.category)+" · "+fmtD(x.expense_date)+" · "+esc(x.vendor||"No vendor")+" · "+esc(x.payment_method||"Cash"),isOwner()?editBtn("expense",x.id)+delBtn("expense",x.id,x.description||"expense"):"",'<b>'+money(x.amount)+'</b>')).join("")||empty("No expenses yet. Record rent, electricity or your first operating expense."))+'</div></section>';
+}
+function pageBranches(){
+ if(!isOwner())return head("Branches & Devices","This area is restricted to the gym owner.");
+ const branches=S.data.branches||[],devices=S.data.biometricDevices||[];
+ return head("Branches & Devices","Manage gym locations and keep a record of connected attendance hardware.")+
+ '<div class="grid2"><section class="card"><div class="card-head"><div><h2>Add a branch</h2><p>Create another gym location under this account.</p></div></div><form id="branchForm" class="form-grid"><label class="field wide"><span>Branch name</span><input name="name" required maxlength="100" placeholder="e.g. Main Branch"></label><label class="field wide"><span>Address</span><textarea name="address" rows="2"></textarea></label><label class="field wide"><span>Phone</span><input name="phone" type="tel"></label><div class="form-actions"><button class="btn primary" type="submit">Create branch</button></div></form><div class="list">'+(branches.map(b=>item(esc(b.name),esc(b.address||"Address not added")+" · "+esc(b.phone||"No phone"),'<button class="btn small" data-branch-toggle="'+b.id+'">'+(b.is_active===false?"Activate":"Deactivate")+'</button>',statusPill(b.is_active===false?"Inactive":"Active"))).join("")||empty("No branches created yet."))+'</div></section>'+
+ '<section class="card"><div class="card-head"><div><h2>Attendance devices</h2><p>Register hardware records; live device integration is a separate connection step.</p></div></div><form id="deviceForm" class="form-grid"><label class="field wide"><span>Device name</span><input name="name" required placeholder="Front desk scanner"></label><label class="field"><span>Device type</span><select name="device_type"><option>QR Scanner</option><option>Biometric</option><option>RFID</option><option>Tablet Kiosk</option><option>Other</option></select></label><label class="field"><span>Branch</span><select name="branch_id"><option value="">Unassigned</option>'+branches.filter(b=>b.is_active!==false).map(b=>'<option value="'+b.id+'">'+esc(b.name)+'</option>').join("")+'</select></label><div class="form-actions"><button class="btn primary" type="submit">Register device</button></div></form><div class="list">'+(devices.map(d=>item(esc(d.name),esc(d.device_type||"Device")+" · "+esc(branches.find(b=>b.id===d.branch_id)?.name||"Unassigned"),'<button class="btn small" data-device-toggle="'+d.id+'">'+(d.is_active?"Disable":"Enable")+'</button>',statusPill(d.is_active?"Enabled":"Disabled"))).join("")||empty("No attendance devices registered."))+'</div></section></div>';
+}
+
+const PAGES={overview:pageOverview,training:pageTraining,store:pageStore,people:pagePeople,checkin:pageCheckin,members:pageMembers,staff:pageStaff,memberships:pagePlans,payments:pagePayments,expenses:pageExpenses,branches:pageBranches,classes:pageClasses,leads:pageLeads,notices:pageNotices,tasks:pageTasks,reports:pageReports,website:pageWebsite,settings:pageSettings,attendance:pageAttendance,notifications:pageNotifications,staffprofile:pageStaffProfile,profile:pageProfile};
 function render(){
  if(S.mustCompleteProfile){
   renderNav();const content=$("content");content.dataset.page="profile-setup";content.classList.remove("page-enter");
@@ -1041,6 +1076,7 @@ function exportCSV(kind){
   :kind==="staffAttendance"?[["Date","Staff","Source","Checked in","Checked out"],...S.data.staffAttendance.map(a=>[a.attendance_date,staffName(a.staff_id),a.source||"",a.checked_in_at||"",a.checked_out_at||""])]
   :kind==="salary"?[["Receipt","Month","Staff","Amount","Method","Paid on","Status","Note"],...S.data.salaryPayments.map(x=>[x.receipt_no||"",x.salary_month,staffName(x.staff_id),x.amount,x.method,x.paid_on,x.status,x.note||""])]
   :kind==="notifications"?[["Date","Member","Type","Channel","Status","Title","Message"],...S.data.notifications.map(n=>[String(n.created_at||"").slice(0,10),memberName(n.member_id),n.notification_type,n.channel,n.status,n.title,n.message])]
+  :kind==="expenses"?[["Date","Category","Description","Vendor","Amount","Payment method","Notes"],...(S.data.expenses||[]).map(x=>[x.expense_date,x.category,x.description,x.vendor||"",x.amount,x.payment_method,x.notes||""])]
   :[["Receipt","Date","Member","Type","Total fee","Amount","Due","Status","Method","Period start","Period end","Note"],...S.data.payments.map(p=>[p.receipt_no||"",p.paid_on,memberName(p.member_id),p.payment_type||"",p.total_fee??"",p.amount,p.due_amount||0,p.payment_status||"",p.method,p.period_start||"",p.period_end||"",p.note||""])];
  const csv=rows.map(r=>r.map(c=>`"${String(c??"").replace(/"/g,'""')}"`).join(",")).join("\n");
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download=kind+".csv";a.click();
@@ -1067,6 +1103,10 @@ document.addEventListener("click",async e=>{
  const posRemove=e.target.closest("[data-pos-remove]");
  if(posRemove){S.posCart=S.posCart.filter(x=>x.item_id!==posRemove.dataset.posRemove);render();return}
  if(e.target.closest("[data-close-sale]")){closeModal();return}
+ const branchToggle=e.target.closest("[data-branch-toggle]");
+ if(branchToggle){const b=S.data.branches.find(x=>x.id===branchToggle.dataset.branchToggle);if(!b)return;const {data,error}=await sb.from("branches").update({is_active:!b.is_active}).eq("id",b.id).select().single();if(error)return alert(error.message);Object.assign(b,data);render();return}
+ const deviceToggle=e.target.closest("[data-device-toggle]");
+ if(deviceToggle){const d=S.data.biometricDevices.find(x=>x.id===deviceToggle.dataset.deviceToggle);if(!d)return;const {data,error}=await sb.from("biometric_devices").update({is_active:!d.is_active}).eq("id",d.id).select().single();if(error)return alert(error.message);Object.assign(d,data);render();return}
  const nav=e.target.closest("[data-nav]");if(nav){S.page=nav.dataset.nav;S.search="";render();window.scrollTo(0,0);return}
  const revoke=e.target.closest("[data-revoke-staff]");if(revoke){
   if(!confirm("Remove this person's Staff access? Their staff history will be retained, but their Staff permissions will be disabled."))return;
@@ -1143,6 +1183,8 @@ $("modalClose").onclick=closeModal;
 $("modal").addEventListener("click",e=>{if(e.target.id==="modal")closeModal()});
 document.addEventListener("change",e=>{if(e.target.id==="attMonth"){attMonth=e.target.value;render()}if(e.target.id==="repMonth"){repMonth=e.target.value;render()}});
 document.addEventListener("submit",async e=>{
+ if(e.target.id==="branchForm"){e.preventDefault();const v=Object.fromEntries(new FormData(e.target).entries());const btn=e.target.querySelector('[type=submit]');btn.disabled=true;try{const {data,error}=await sb.from("branches").insert({name:v.name.trim(),address:v.address||null,phone:v.phone||null,is_active:true}).select().single();if(error)throw error;S.data.branches.push(data);render();toast("Branch created ✓")}catch(err){alert("Could not create branch: "+err.message);btn.disabled=false}return}
+ if(e.target.id==="deviceForm"){e.preventDefault();const v=Object.fromEntries(new FormData(e.target).entries());const btn=e.target.querySelector('[type=submit]');btn.disabled=true;try{const {data,error}=await sb.from("biometric_devices").insert({name:v.name.trim(),device_type:v.device_type||null,branch_id:v.branch_id||null,is_active:false}).select().single();if(error)throw error;S.data.biometricDevices.push(data);render();toast("Device record created ✓")}catch(err){alert("Could not register device: "+err.message);btn.disabled=false}return}
  if(e.target.id==="posCheckoutForm"){
   e.preventDefault();
   if(!S.posCart.length)return toast("Add a product first");
@@ -1210,7 +1252,7 @@ async function loadAll(show=true){
  const q=(t,order="created_at")=>sb.from(t).select("*").order(order,{ascending:true});
  const jobs={settings:sb.from("settings").select("*").eq("id",1).maybeSingle()};
  if(isOwner()){
-  Object.assign(jobs,{
+  Object.assign(jobs,{branches:q("branches"),biometricDevices:q("biometric_devices"),
    plans:q("plans"),classes:q("classes"),notices:q("notices"),
    workoutPlans:q("workout_plans"),dietPlans:q("diet_plans"),
    bodyMeasurements:q("body_measurements","measured_on"),progressPhotos:q("progress_photos","taken_on"),
