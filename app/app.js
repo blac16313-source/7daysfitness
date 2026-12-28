@@ -1283,7 +1283,7 @@ async function init(){
   $("loginError").classList.remove("hidden");return;
  }
  S.profile=profile;S.role=profile.role||"member";
- S.page=isOwner()?"people":S.role==="staff"?"members":"overview";
+ S.page="overview";
  S.mustCompleteProfile=!profile.profile_completed&&S.role!=="owner";
  await enterApp();await loadAll();
 }
