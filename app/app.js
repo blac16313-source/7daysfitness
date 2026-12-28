@@ -120,7 +120,7 @@ const addBtn=(type,label)=>`<button class="btn primary" data-add="${type}">+ ${l
 function searchBox(ph){return `<input class="search" id="search" placeholder="${ph}" value="${esc(S.search)}">`}
 const match=(...vals)=>!S.search||vals.join(" ").toLowerCase().includes(S.search.toLowerCase());
 
-function pageOverview(){
+function pageOverviewLegacy(){
  if(S.role==="gate")return head("Welcome to 7 Days Fitness","Shared management access is active.")+`<div class="hero-card"><span class="pill">ENTRY ACCESS</span><h2>Management portal</h2><p>Sign in with your individual account to open your authorised workspace.</p></div>`;
  const d=S.data,t=today();
  if(S.role==="member"){const m=myMember();
@@ -1309,3 +1309,53 @@ $("googleLoginBtn").addEventListener("click",async()=>{
 $("signOutBtn").onclick=async()=>{await sb.auth.signOut();location.reload()};
 
 init();
+
+
+function pageOverview(){
+ if(!isOwner()) return pageOverviewLegacy();
+ const d=S.data,t=today(),active=d.members.filter(isActiveMember),expired=d.members.filter(isExpired),frozen=d.members.filter(m=>m.status==="Frozen");
+ const todayAtt=d.attendance.filter(a=>a.checkin_date===t),present=todayAtt.filter(a=>!a.checked_out_at);
+ const todayPayments=d.payments.filter(p=>p.paid_on===t),todayRevenue=collection(todayPayments),monthKey=t.slice(0,7);
+ const monthRevenue=collection(d.payments.filter(p=>(p.paid_on||"").slice(0,7)===monthKey));
+ const monthExpenses=(d.expenses||[]).filter(x=>(x.expense_date||"").slice(0,7)===monthKey).reduce((n,x)=>n+Number(x.amount||0),0);
+ const expiring=d.members.filter(m=>{const n=daysLeft(m.expiry_date);return n!==null&&n>=0&&n<=30}).sort((a,b)=>String(a.expiry_date).localeCompare(String(b.expiry_date)));
+ const soon=expiring.filter(m=>daysLeft(m.expiry_date)<=7);
+ const dueMembers=d.members.map(m=>({m,amount:pendingOf(m)})).filter(x=>x.amount>0);
+ const months=pulse,maxRev=Math.max(1,...months.map(x=>Math.abs(x.collections)));
+ const pts=months.map((x,i)=>({x:42+i*108,y:196-(Math.max(0,x.collections)/maxRev)*148}));
+ const linePath=pts.map((p,i)=>(i?"L":"M")+p.x+","+p.y).join(" ");
+ const areaPath=linePath+" L "+pts[pts.length-1].x+",202 L "+pts[0].x+",202 Z";
+ const ap=Math.round(active.length/Math.max(1,d.members.length)*100),ep=Math.round(expired.length/Math.max(1,d.members.length)*100),fp=Math.round(frozen.length/Math.max(1,d.members.length)*100);
+ const recent=[
+  ...d.members.filter(m=>(m.join_date||String(m.created_at||"").slice(0,10))===t).map(m=>({kind:"member",date:m.created_at||m.join_date,title:"New member registered",name:m.name,detail:memberCode(m)})),
+  ...todayPayments.map(p=>({kind:"payment",date:p.created_at||p.paid_on,title:"Payment received",name:memberName(p.member_id),detail:money(p.amount)})),
+  ...todayAtt.map(a=>({kind:"attendance",date:a.checked_in_at||a.checkin_date,title:"Attendance marked",name:memberName(a.member_id),detail:a.source||"Manual check-in"}))
+ ].sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,5);
+ const greet=new Date().getHours()<12?"Good Morning":new Date().getHours()<17?"Good Afternoon":"Good Evening";
+ const planPopularity=d.plans.map(p=>({plan:p,count:d.members.filter(m=>m.plan_id===p.id||m.plan===p.name).length,active:d.members.filter(m=>(m.plan_id===p.id||m.plan===p.name)&&isActiveMember(m)).length})).filter(x=>x.count>0).sort((a,b)=>b.count-a.count);
+ const statCard=(icon,cls,value,label,note)=>"<article class=\"cockpit-stat "+cls+"\"><div class=\"metric-icon "+icon+"\">"+value.icon+"</div><div><strong>"+value.text+"</strong><span>"+label+"</span></div><small>"+note+"</small><svg class=\""+(cls==="dark"?"":"spark")+"\" viewBox=\"0 0 220 48\" preserveAspectRatio=\"none\"><path d=\"M0 39 C25 36 30 12 57 24 S94 38 119 18 S162 31 184 10 S205 18 220 4\"/></svg></article>";
+ const renewals=expiring.slice(0,5).map(m=>"<div class=\"renewal-row\">"+memberAvatar(m,38)+"<div><strong>"+esc(m.name)+"</strong><small>"+esc(planName(m))+" · "+esc(m.phone||"")+"</small></div><span class=\"renewal-days\">"+daysLeft(m.expiry_date)+" days</span><b>"+money(S.data.plans.find(p=>p.id===m.plan_id)?.price||0)+"</b><button class=\"renewal-message\" data-renew=\""+m.id+"\">→</button></div>").join("");
+ const activity=recent.map((x,i)=>"<div class=\"activity-row\"><span class=\"activity-dot "+x.kind+"\">"+(x.kind==="payment"?"₹":x.kind==="attendance"?"✓":"+ ")+"</span><div class=\"activity-avatar\">"+esc((x.name||"M").trim()[0]||"M")+"</div><div class=\"activity-copy\"><strong>"+esc(x.title)+"</strong><small>"+esc(x.name)+" · "+esc(x.detail)+"</small></div><time>"+(i===0?"Just now":fmtD(String(x.date||t).slice(0,10)))+"</time></div>").join("");
+ const popularity=planPopularity.slice(0,3).map(x=>"<div><span>"+esc(x.plan.name)+"</span><b>"+x.count+"</b><i style=\"width:"+Math.max(4,Math.round(x.count/Math.max(1,d.members.length)*100))+"%\"></i></div>").join("");
+ const labels=months.map(x=>"<span>"+x.label+"</span>").join("");
+ const dots=pts.map(p=>"<circle cx=\""+(p.x*.94)+"\" cy=\""+p.y+"\" r=\"5\" fill=\"#fff\" stroke=\"#e5aa2b\" stroke-width=\"3\"/>").join("");
+ const bars=[["♟+","Add member","member",""],["▦","Mark attendance","","checkin"],["▤","Record payment","payment",""],["◉","Send reminder","","notifications"],["▥","View reports","","reports"],["◇","Manage plans","","memberships"]];
+ const actions=bars.map((x,i)=>"<button "+(x[2]?"data-add=\""+x[2]+"\"":"data-nav=\""+x[3]+"\"")+"><i class=\"quick-icon q"+i+"\">"+x[0]+"</i><span>"+x[1]+"</span></button>").join("");
+ const expiringList=renewals||empty("No memberships due for renewal in the next 30 days.");
+ return head(greet+", "+esc((S.profile?.full_name||"Owner").split(" ")[0])+" ✦","Here's what's happening at your gym today.")+
+ "<section class=\"owner-cockpit\"><div class=\"cockpit-heading\"><span class=\"eyebrow\">YOUR GYM AT A GLANCE</span><div class=\"cockpit-date\">▦ "+new Date(t+"T00:00:00").toLocaleDateString("en-IN",{weekday:"short",month:"short",day:"numeric",year:"numeric"})+"</div></div>"+
+ "<div class=\"cockpit-stats\">"+
+ statCard("","dark",{icon:"♟",text:d.members.length},"Total members",active.length+" active")+
+ statCard("blue","",{icon:"▣",text:present.length},"Present today",todayAtt.length+" check-ins")+
+ statCard("gold","",{icon:"₹",text:money(todayRevenue)},"Today's revenue","Month "+money(monthRevenue))+
+ statCard("coral","",{icon:"♛",text:soon.length},"Expiring soon","<span data-nav=\"notifications\">View renewals →</span>")+
+ "</div><div class=\"cockpit-main-grid\">"+
+ "<section class=\"cockpit-panel revenue-panel\"><div class=\"panel-title\"><div><span class=\"panel-icon\">▥</span><h2>Revenue overview</h2></div><button class=\"btn small\" data-nav=\"reports\">View reports →</button></div><div class=\"revenue-total\">"+money(monthRevenue)+" <span>Month collections</span></div><div class=\"revenue-note\">Expenses "+money(monthExpenses)+" · Net cash movement "+money(monthRevenue-monthExpenses)+"</div>"+
+ "<div class=\"revenue-chart\"><svg viewBox=\"0 0 620 230\" preserveAspectRatio=\"none\"><defs><linearGradient id=\"revFill\" x1=\"0\" x2=\"0\" y1=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#e5aa32\" stop-opacity=\".28\"/><stop offset=\"1\" stop-color=\"#e5aa32\" stop-opacity=\"0\"/></linearGradient></defs>"+[45,90,135,180].map(y=>"<line x1=\"35\" y1=\""+y+"\" x2=\"605\" y2=\""+y+"\" stroke=\"#e9eaf0\" stroke-dasharray=\"3 5\"/>").join("")+"<path d=\""+areaPath+"\" fill=\"url(#revFill)\"/><path d=\""+linePath+"\" fill=\"none\" stroke=\"#e5aa32\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"+dots+"</svg><div class=\"chart-labels\">"+labels+"</div></div><div class=\"chart-legend\"><span><i></i> Collections</span><span>Last 6 months · actual records</span></div></section>"+
+ "<section class=\"cockpit-panel quick-panel\"><div class=\"panel-title\"><div><span class=\"panel-icon\">⚡</span><h2>Quick actions</h2></div></div><div class=\"cockpit-quick-grid\">"+actions+"</div></section>"+
+ "<section class=\"cockpit-promo\"><div class=\"promo-mark\">7</div><span>7 DAYS FITNESS</span><h2>Stronger<br><em>Together.</em></h2><p>A healthier you,<br>a stronger tomorrow.</p><button data-nav=\"members\">View members →</button></section></div>"+
+ "<div class=\"cockpit-bottom-grid\"><section class=\"cockpit-panel\"><div class=\"panel-title\"><div><span class=\"panel-icon\">◷</span><h2>Recent activity</h2></div><button class=\"btn small\" data-nav=\"notifications\">View all →</button></div><div class=\"activity-list\">"+(activity||empty("New registrations, payments and check-ins will appear here."))+"</div></section>"+
+ "<section class=\"cockpit-panel\"><div class=\"panel-title\"><div><span class=\"panel-icon\">♧</span><h2>Membership status</h2></div><button class=\"btn small\" data-nav=\"members\">Details →</button></div><div class=\"membership-content\"><div class=\"membership-donut\" style=\"background:conic-gradient(#32b98a 0 "+ap+"%,#f4ae36 "+ap+"% "+(ap+ep)+"%,#8760e8 "+(ap+ep)+"% "+(ap+ep+fp)+"%,#e8ebef "+(ap+ep+fp)+"% 100%)\"><div><strong>"+d.members.length+"</strong><span>Total</span></div></div><div class=\"membership-legend\"><div><i class=\"active\"></i><span>Active</span><b>"+active.length+" ("+ap+"%)</b></div><div><i class=\"expired\"></i><span>Expired</span><b>"+expired.length+" ("+ep+"%)</b></div><div><i class=\"frozen\"></i><span>Frozen</span><b>"+frozen.length+" ("+fp+"%)</b></div></div></div><div class=\"plan-popularity\">"+(popularity||"")+"</div></section>"+
+ "<section class=\"cockpit-panel renewals-panel\"><div class=\"panel-title\"><div><span class=\"panel-icon\">▦</span><h2>Upcoming renewals</h2></div><button class=\"btn small\" data-nav=\"notifications\">View all →</button></div><div class=\"renewal-list\">"+expiringList+"</div><div class=\"renewal-footer\"><span>"+dueMembers.length+" members with outstanding dues</span><button data-nav=\"payments\">Review dues →</button></div></section></div></section>";
+}
+
