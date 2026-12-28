@@ -1346,7 +1346,7 @@ async function init(){
 $("googleLoginBtn").addEventListener("click",async()=>{
  const btn=$("googleLoginBtn");btn.disabled=true;btn.textContent="Connecting to Google…";
  $("loginError").classList.add("hidden");
- const redirectTo=window.location.origin+window.location.pathname;
+ const redirectTo=new URL("/app/",window.location.origin).toString();
  const {error}=await sb.auth.signInWithOAuth({provider:"google",options:{redirectTo}});
  if(error){$("loginError").textContent="Google sign-in failed: "+error.message;$("loginError").classList.remove("hidden");btn.disabled=false;btn.textContent="Continue with Google"}
 });
