@@ -94,6 +94,10 @@ create table if not exists public.leads (
   email text, interest text, message text, preferred_date date,
   status text not null default 'New', source text not null default 'Website',
   created_at timestamptz not null default now());
+-- Enquiry CRM scheduling and ownership fields (safe for existing installations).
+alter table public.leads add column if not exists follow_up_date date;
+alter table public.leads add column if not exists assigned_to uuid references public.staff(id) on delete set null;
+
 create table if not exists public.notices (
   id uuid primary key default gen_random_uuid(), title text not null, body text not null,
   audience text not null default 'all' check(audience in ('all','owner','staff','member')),
