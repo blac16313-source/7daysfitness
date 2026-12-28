@@ -815,7 +815,8 @@ function render(){
  if(!PAGES[S.page]||!canPage(S.page)||(!NAV[S.role].some(n=>n[0]===S.page)&&S.role!=="owner"&&S.role!=="member"))S.page="overview";
  renderNav();
  const content=$("content");content.dataset.page=S.page;content.classList.remove("page-enter");
- content.innerHTML=(PAGES[S.page]||pageOverview)();
+ try{content.innerHTML=(PAGES[S.page]||pageOverview)();}
+ catch(err){console.error("7 Days Fitness page render failed:",S.page,err);content.innerHTML=`<section class="card" role="alert"><h2>Could not open ${esc(TITLES[S.page]||"this page")}</h2><p class="muted">The page hit an error. Your saved records have not been changed.</p><pre class="error">${esc(err?.message||String(err))}</pre></section>`;}
  void content.offsetWidth;content.classList.add("page-enter");
  const s=$("search");if(s){s.addEventListener("input",()=>{S.search=s.value;const pos=s.selectionStart;render();const n=$("search");n.focus();n.setSelectionRange(pos,pos)})}
 }
