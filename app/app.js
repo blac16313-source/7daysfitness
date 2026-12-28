@@ -371,11 +371,11 @@ function pageClasses(){
    .map(b=>item(esc(d.classes.find(c=>c.id===b.class_id)?.name||"Class"),fmtD(b.booking_date),`<button class="btn small danger" data-cancel-booking="${b.id}">Cancel</button>`,statusPill(b.status))).join("")||empty("No upcoming bookings. Book a class above.")}</div></div>`:"");
 }
 function pageLeads(){
- const list=[...S.data.leads].sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||""))).filter(l=>match(l.name,l.phone,l.interest,l.status));
+ const list=[...S.data.leads].sort((a,b)=>(a.follow_up_date||"9999-12-31").localeCompare(b.follow_up_date||"9999-12-31")||String(b.created_at||"").localeCompare(String(a.created_at||""))).filter(l=>match(l.name,l.phone,l.interest,l.status,l.source,staffName(l.assigned_to)));
  return head("Leads / Free Trials","Website trial requests land here automatically. Call, book, convert.",hasPerm("leads")?addBtn("lead","Add Lead"):"")+
  `<div class="stats">${stat("New leads",S.data.leads.filter(l=>l.status==="New").length,"Waiting for a call","orange")}${stat("Trial booked",S.data.leads.filter(l=>l.status==="Trial booked").length,"Coming to visit")}${stat("Converted",S.data.leads.filter(l=>l.status==="Converted").length,"Became members","lime")}${stat("Total leads",S.data.leads.length,"All enquiries")}</div>
  <div class="card"><div class="card-head"><div><h2>Enquiries</h2></div>${searchBox("Search leads…")}</div>
- <div class="list">${list.map(l=>item(esc(l.name),`${esc(l.phone)}${l.interest?" · "+esc(l.interest):""}${l.preferred_date?" · Trial "+fmtD(l.preferred_date):""}${l.message?"<br>"+esc(l.message):""}<br>Source: ${esc(l.source||"Website")}`,
+ <div class="list">${list.map(l=>item(esc(l.name),`${esc(l.phone)}${l.interest?" · "+esc(l.interest):""}${l.preferred_date?" · Trial "+fmtD(l.preferred_date):""}${l.message?"<br>"+esc(l.message):""}<br>Source: ${esc(l.source||"Website")} · Assigned: ${esc(staffName(l.assigned_to))}<br>${l.follow_up_date?"Follow-up: "+fmtD(l.follow_up_date):"No follow-up scheduled"}`,
   `<a class="btn small" href="tel:${esc(l.phone)}">Call</a><button class="btn small" data-convert-lead="${l.id}">Convert</button>${hasPerm("leads")?editBtn("lead",l.id):""}${delBtn("lead",l.id,l.name)}`,statusPill(l.status))).join("")||empty("No leads yet. Free-trial requests from the website will appear here.")}</div></div>`;
 }
 function pageNotices(){
