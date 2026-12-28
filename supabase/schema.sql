@@ -1742,3 +1742,18 @@ begin
   execute format('create index if not exists %I on %s (%s)',idx,r.tbl,r.col_list);
  end loop;
 end $$;
+
+
+-- Limit anonymous execution of private SECURITY DEFINER RPCs.
+-- Public website trainer listing remains public; these routines require sign-in or are trigger-only.
+revoke execute on function public.book_class(uuid,date) from anon;
+revoke execute on function public.current_app_role() from anon;
+revoke execute on function public.handle_new_user() from anon, authenticated;
+revoke execute on function public.is_owner() from anon;
+revoke execute on function public.is_staff_or_owner() from anon;
+revoke execute on function public.my_member_id() from anon;
+revoke execute on function public.my_staff_id() from anon;
+revoke execute on function public.protect_profile_role() from anon, authenticated;
+revoke execute on function public.save_website_trainer(uuid,text,text,text,text,text,boolean,text,integer) from anon;
+revoke execute on function public.update_my_member_profile(text,text,text,text,text) from anon;
+revoke execute on function public.update_my_member_profile_v2(text,text,text,text,text,text,date,integer,text,text) from anon;
