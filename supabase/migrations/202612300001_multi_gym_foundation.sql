@@ -72,8 +72,8 @@ create table if not exists public.gym_subscriptions (
 );
 
 -- Create the first tenant from the existing gym settings. This is idempotent.
-insert into public.gyms(name,slug)
-select coalesce(nullif(trim(s.gym_name),''),'7 Days Fitness'),'7days-fitness'
+insert into public.gyms(name,slug,status)
+select coalesce(nullif(trim(s.gym_name),''),'7 Days Fitness'),'7days-fitness','active'
 from public.settings s where s.id=1
 on conflict (slug) do update set name=excluded.name;
 
@@ -127,13 +127,17 @@ alter table public.settings alter column id set default nextval('public.settings
 -- Convert existing account roles into gym-scoped memberships.
 insert into public.gym_memberships(gym_id,user_id,role,permissions)
 select g.id,p.id,
-  case p.role when 'owner' then 'owner' when 'staff' then 'staff' else 'member' end,
-  '{}'::jsonb
+  case p.role when 'owner' then 'owner' when 'staff' then
+    case when lower(coalesce(st.role,''))='manager' then 'manager'
+         when lower(coalesce(st.role,''))='trainer' then 'trainer' else 'staff' end
+    else 'member' end,
+  coalesce(st.permissions,'{}'::jsonb)
 from public.profiles p
+left join public.staff st on st.user_id=p.id
 cross join public.gyms g
 where g.slug='7days-fitness'
   and p.role in ('owner','staff')
-on conflict (gym_id,user_id) do nothing;
+on conflict (gym_id,user_id) do update set role=excluded.role,permissions=excluded.permissions;
 
 insert into public.gym_memberships(gym_id,user_id,role)
 select g.id,m.user_id,'member'
@@ -141,6 +145,10 @@ from public.members m
 cross join public.gyms g
 where g.slug='7days-fitness' and m.user_id is not null
 on conflict (gym_id,user_id) do nothing;
+
+insert into public.gym_subscriptions(gym_id,status,current_period_start)
+select id,'active',now() from public.gyms where slug='7days-fitness'
+on conflict (gym_id) do nothing;
 
 -- A private helper schema prevents tenant authorization helpers from being
 -- exposed as public API endpoints.
