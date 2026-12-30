@@ -813,3 +813,17 @@ body{background:#eef2f6!important;color:#25364a!important}
  #nav{width:100%!important;min-width:100%!important;justify-content:space-around!important;box-sizing:border-box!important}
  .nav-btn{flex:1 1 0;min-width:0!important;max-width:none!important}
 }
+
+
+/* Compact sign-in layout */
+.login-screen{padding:16px}
+.login-box{max-width:360px;padding:22px;gap:11px;border-radius:18px}
+.login-box h2{font-size:22px;line-height:1.25}
+.login-box>.muted{margin:0;font-size:12px}
+.login-box .form-grid{grid-template-columns:minmax(0,1fr);gap:10px}
+.login-box .field{gap:5px}
+.login-box .field span{font-size:11px}
+.login-box .field input{height:42px;padding:9px 11px;font-size:14px;border-radius:9px}
+.login-box .form-actions{margin-top:2px}
+.login-box .btn.big{min-height:42px;padding:10px 14px}
+@media(max-width:420px){.login-screen{padding:12px}.login-box{max-width:340px;padding:18px}.login-box h2{font-size:20px}}
