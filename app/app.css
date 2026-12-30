@@ -806,3 +806,10 @@ body{background:#eef2f6!important;color:#25364a!important}
 .ggms-kpi:hover,.ggms-tile:hover{transform:translateY(-2px);filter:brightness(1.035);box-shadow:0 5px 15px #203c5518}
 .ggms-kpi:focus-visible,.ggms-tile:focus-visible{outline:3px solid #347eae;outline-offset:3px}
 .ggms-kpi small,.ggms-kpi strong,.ggms-kpi em{display:block}
+
+/* Mobile member navigation must span the complete viewport. */
+@media(max-width:680px){
+ .sidebar{width:100%!important;left:0!important;right:0!important;box-sizing:border-box!important}
+ #nav{width:100%!important;min-width:100%!important;justify-content:space-around!important;box-sizing:border-box!important}
+ .nav-btn{flex:1 1 0;min-width:0!important;max-width:none!important}
+}
