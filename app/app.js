@@ -1346,7 +1346,11 @@ $("passwordLoginForm").addEventListener("submit",async e=>{
  try{
   if(!gymId||!username||!password)throw new Error("Enter your gym ID, username and password.");
   const {data,error}=await sb.functions.invoke("gym-login",{body:{gym_id:gymId,username,password}});
-  if(error)throw new Error(data?.error||"Sign-in service is unavailable. Please try again.");
+  if(error){
+   let detail=data?.error||"";
+   try{if(!detail&&error.context?.json){const body=await error.context.json();detail=body?.error||""}}catch(_){}
+   throw new Error(detail||"Sign-in service is unavailable. Please try again.");
+  }
   if(!data?.access_token||!data?.refresh_token)throw new Error(data?.error||"Sign-in could not be completed.");
   const {error:sessionError}=await sb.auth.setSession({access_token:data.access_token,refresh_token:data.refresh_token});
   if(sessionError)throw sessionError;
