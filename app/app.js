@@ -665,7 +665,16 @@ function pageSettings(){
   <label class="check wide"><input type="checkbox" name="show_management_menu" ${g.show_management_menu===false?"":"checked"}> <span><b>Show Gym Management option in public menu</b><br><small class="muted">Turn off to hide the management entry. Turn on when staff or members need to sign in from the website.</small></span></label>
   <div class="form-actions"><button class="btn primary" type="submit">${g.show_management_menu===false?"Menu is hidden — save":"Menu is visible — save"}</button></div>
  </form></div>
- <div class="card"><h2 style="font-size:16px">Google sign-in & access</h2><p class="muted"><b>Owner:</b> sign in with an approved owner Google account.<br><b>Staff:</b> sign in with Google, complete the profile, then the owner appoints the account as Staff and sets permissions.<br><b>Members:</b> sign in with the same Google email saved on their member record. Matching member records are linked automatically.</p></div>
+ <div class="card"><div class="card-head"><div><h2>Owner login accounts</h2><p>Create another owner login for this same gym. The existing owner login will remain unchanged.</p></div></div>
+  <form id="ownerAccountForm" class="form-grid">
+   <label class="field"><span>Gym ID</span><input value="7daysfitness@783" readonly></label>
+   <label class="field"><span>New owner username</span><input name="username" type="text" autocomplete="off" placeholder="Enter username" required minlength="3" maxlength="64"></label>
+   <label class="field"><span>New owner password</span><input name="password" type="password" autocomplete="new-password" placeholder="At least 8 characters" required minlength="8" maxlength="128"></label>
+   <label class="field"><span>Owner name (optional)</span><input name="full_name" type="text" value="7 Days Fitness Owner" maxlength="100"></label>
+   <p class="muted wide">Only an already signed-in owner can create another owner account. Passwords are stored securely and are never displayed later.</p>
+   <div class="form-actions"><button class="btn primary" type="submit">Create owner login</button></div>
+  </form>
+ </div>
  <div class="card"><div class="card-head"><div><h2>GGMS / legacy member migration</h2><p>Import a CSV export. Name and mobile number are required; plan and trainer are matched by name where possible. Existing mobile numbers are skipped.</p></div></div>
   <form id="ggmsImportForm" class="form-grid">
    <label class="field wide"><span>Choose GGMS CSV file</span><input id="ggmsCsvFile" name="csv_file" type="file" accept=".csv,text/csv" required></label>
@@ -1211,6 +1220,18 @@ document.addEventListener("submit",async e=>{
    try{const pf=e.target.elements.photo_file?.files?.[0];if(pf)v.photo_url=await uploadWebsiteImage(pf,"trainers");
     const {error}=await sb.rpc("save_website_trainer",{p_id:e.target.dataset.id||null,p_name:v.name,p_role:v.role||"Trainer",p_specialty:v.specialty||null,p_bio:v.bio||null,p_photo_url:v.photo_url||null,p_is_public:!!e.target.elements.is_public.checked,p_status:e.target.elements.is_active.checked?"Active":"Inactive",p_website_sort:v.website_sort?Number(v.website_sort):null});
     if(error)throw error;await loadAll(false);closeModal();render();toast("Trainer saved ✓ — website updated")}catch(err){alert(err.message+" — run updated supabase/schema.sql first.")}}
+ if(e.target.id==="ownerAccountForm"){e.preventDefault();
+  const form=e.target,v=Object.fromEntries(new FormData(form).entries()),btn=form.querySelector('[type="submit"]');
+  btn.disabled=true;btn.textContent="Creating owner login…";
+  try{
+   const {data,error}=await sb.functions.invoke("owner-create-account",{body:{gym_id:"7daysfitness@783",username:String(v.username||"").trim().toLowerCase(),password:String(v.password||""),full_name:String(v.full_name||"7 Days Fitness Owner").trim()}});
+   if(error){let detail=data?.error||"";try{if(!detail&&error.context?.json){const body=await error.context.json();detail=body?.error||""}}catch(_){}throw new Error(detail||"Owner account could not be created.")}
+   if(!data?.success)throw new Error(data?.error||"Owner account could not be created.");
+   form.reset();toast("Second owner login created ✓ — username: "+data.username);
+   alert("Owner login created successfully.\\nGym ID: 7daysfitness@783\\nUsername: "+data.username+"\\nPassword: the one you entered");
+  }catch(err){alert(err.message)}finally{btn.disabled=false;btn.textContent="Create owner login"}
+  return;
+ }
  if(e.target.id==="settingsForm"){e.preventDefault();const v=Object.fromEntries(new FormData(e.target).entries());
   try{
    const {data,error}=await sb.from("settings").upsert({id:1,...v}).select().single();if(error)throw error;S.data.settings=data;
