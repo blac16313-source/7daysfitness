@@ -1341,15 +1341,15 @@ async function init(){
 }
 $("passwordLoginForm").addEventListener("submit",async e=>{
  e.preventDefault();
- const form=e.currentTarget,fd=new FormData(form),gymId=String(fd.get("gym_id")||"").trim().toLowerCase(),username=String(fd.get("username")||"").trim(),password=String(fd.get("password")||"");
+ const form=e.currentTarget,fd=new FormData(form),gymId=String(fd.get("gym_id")||"").trim().toLowerCase(),username=String(fd.get("username")||"").trim().toLowerCase(),password=String(fd.get("password")||"");
  const btn=$("passwordLoginBtn");btn.disabled=true;btn.textContent="Signing in…";$("loginError").classList.add("hidden");
  try{
   if(!gymId||!username||!password)throw new Error("Enter your gym ID, username and password.");
-  if(gymId!=="7daysfitness")throw new Error("This gym ID is not activated yet.");
-  const loginEmail=username.includes("@")?username:"";
-  if(!loginEmail)throw new Error("This login currently requires the account email as the username. Gym usernames will be enabled with the secure account-provisioning service.");
-  const {error}=await sb.auth.signInWithPassword({email:loginEmail,password});
-  if(error)throw error;
+  const {data,error}=await sb.functions.invoke("gym-login",{body:{gym_id:gymId,username,password}});
+  if(error)throw new Error(data?.error||"Sign-in service is unavailable. Please try again.");
+  if(!data?.access_token||!data?.refresh_token)throw new Error(data?.error||"Sign-in could not be completed.");
+  const {error:sessionError}=await sb.auth.setSession({access_token:data.access_token,refresh_token:data.refresh_token});
+  if(sessionError)throw sessionError;
   location.reload();
  }catch(err){$("loginError").textContent=err.message||"Sign-in failed. Check your details and try again.";$("loginError").classList.remove("hidden");btn.disabled=false;btn.textContent="Sign in"}
 });
