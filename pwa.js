@@ -11,6 +11,8 @@
  btn.style.cssText='position:fixed;right:16px;bottom:16px;z-index:1000;border:1px solid #c7bda9;border-radius:999px;padding:13px 18px;background:#f0e8d9;color:#25271f;font:700 13px system-ui;box-shadow:0 8px 28px #25271f24;cursor:pointer;display:none';
  function signedIn(){return !document.getElementById('appShell')?.classList.contains('hidden')}
  function refresh(){
+  const link=document.getElementById('installLink');
+  if(link)link.style.display=(installed||standalone())?'none':'';
   if(installed||standalone()||!signedIn()){btn.style.display='none';return}
   btn.style.display='block';
   btn.textContent=deferred?'↓ Install management app':'How to install management app';
@@ -20,6 +22,8 @@
  if(shell&&'MutationObserver'in window)new MutationObserver(refresh).observe(shell,{attributes:true,attributeFilter:['class']});
  window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;refresh()});
  window.addEventListener('appinstalled',()=>{installed=true;deferred=null;refresh()});
+ const displayMode=matchMedia('(display-mode: standalone)');
+ if(displayMode.addEventListener)displayMode.addEventListener('change',refresh);
  btn.addEventListener('click',async()=>{
   if(deferred){
    const promptEvent=deferred;deferred=null;

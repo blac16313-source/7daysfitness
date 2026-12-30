@@ -9,24 +9,25 @@
  const DAYS=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
  async function init(){
   if(!window.supabase||!window.SUPABASE_URL)return;
-  const sb=window.supabase.createClient(window.SUPABASE_URL,window.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
-  // Public login popup -> Google OAuth; sessions persist across the public site and /app/.
+  const sb=window.supabase.createClient(window.SUPABASE_URL,window.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
+  // Public login entry -> username/password sign-in in /app/ (no OAuth).
   const loginModal=document.getElementById("loginModal"),homeGoogle=document.getElementById("homeGoogleLogin"),loginStatus=document.getElementById("homeLoginStatus");
-  const openLogin=()=>{if(!loginModal)return;loginModal.classList.add("open");loginModal.setAttribute("aria-hidden","false");document.body.style.overflow="hidden";};
+  const openLogin=()=>{if(!loginModal){location.href="app/";return}loginModal.classList.add("open");loginModal.setAttribute("aria-hidden","false");document.body.style.overflow="hidden";};
   const closeLogin=()=>{if(!loginModal)return;loginModal.classList.remove("open");loginModal.setAttribute("aria-hidden","true");document.body.style.overflow="";};
   document.querySelectorAll("[data-open-login]").forEach(el=>el.addEventListener("click",e=>{e.preventDefault();openLogin();}));
   document.querySelectorAll("[data-close-login]").forEach(el=>el.addEventListener("click",closeLogin));
   document.addEventListener("keydown",e=>{if(e.key==="Escape")closeLogin()});
-  let existingSession=null;
-  const sessionResult=await sb.auth.getSession();existingSession=sessionResult.data?.session||null;
-  if(existingSession&&homeGoogle){homeGoogle.querySelectorAll("span")[1].textContent="Signed in";if(loginStatus)loginStatus.textContent="Signed in as "+(existingSession.user.email||"your Google account")+". Your session will be remembered on this device.";}
-  if(homeGoogle)homeGoogle.addEventListener("click",async()=>{
-   if(existingSession){if(loginStatus)loginStatus.textContent="You are signed in as "+(existingSession.user.email||"your Google account")+". Your session is remembered on this device.";homeGoogle.querySelectorAll("span")[1].textContent="Signed in";return}
-   homeGoogle.disabled=true;homeGoogle.querySelectorAll("span")[1].textContent="Connecting to Google…";
-   if(loginStatus)loginStatus.textContent="Opening secure Google sign-in…";
-   const {error}=await sb.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin+"/"}});
-   if(error){if(loginStatus)loginStatus.textContent=error.message;homeGoogle.disabled=false;homeGoogle.querySelectorAll("span")[1].textContent="Try Google sign-in again";}
-  });
+  const sessionResult=await sb.auth.getSession();
+  const existingSession=sessionResult.data?.session||null;
+  if(homeGoogle){
+   const label=homeGoogle.querySelectorAll("span")[1];
+   if(existingSession){
+    const username=existingSession.user.app_metadata?.username||"your account";
+    if(label)label.textContent="Open Gym Management";
+    if(loginStatus)loginStatus.textContent="Signed in as "+username+". Your session will be remembered on this device.";
+   }else if(label)label.textContent="Sign in to Gym Management";
+   homeGoogle.addEventListener("click",()=>{location.href="app/";});
+  }
   // Free-trial form -> leads table (owner/staff see it in the app)
   const form=document.getElementById("trialForm");
   if(form)form.addEventListener("submit",async e=>{

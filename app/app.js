@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id);
-const sb=window.supabase?window.supabase.createClient(window.SUPABASE_URL,window.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}):null;
+const sb=window.supabase?window.supabase.createClient(window.SUPABASE_URL,window.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}}):null;
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money=v=>"₹"+Number(v||0).toLocaleString("en-IN");
 const today=()=>new Date().toISOString().slice(0,10);
@@ -7,9 +7,26 @@ const addDays=(d,n)=>{const x=new Date(d+"T00:00:00");x.setDate(x.getDate()+n);r
 const daysLeft=d=>d?Math.ceil((new Date(d+"T00:00:00")-new Date(today()+"T00:00:00"))/864e5):null;
 const fmtD=d=>d?new Date(d+"T00:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"}):"—";
 const DAYS=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
-let S={user:null,profile:null,role:"member",page:"overview",search:"",prefill:{},mustCompleteProfile:false,
+let S={user:null,profile:null,role:"member",gym:null,username:null,mustChangePassword:false,accounts:[],accountsError:"",gyms:[],gymsError:"",page:"overview",search:"",prefill:{},mustCompleteProfile:false,
  data:{members:[],staff:[],people:[],directory:[],plans:[],payments:[],attendance:[],classes:[],bookings:[],leads:[],notices:[],tasks:[],events:[],notifications:[],staffAttendance:[],salaryPayments:[],expenses:[],inventoryItems:[],posSales:[],posSaleItems:[],workoutPlans:[],dietPlans:[],bodyMeasurements:[],progressPhotos:[],freezeRequests:[],settings:{gym_name:"7DaysFitness",show_management_menu:true},websiteTrainers:[]}};
-const isOwner=()=>S.role==="owner", isStaff=()=>["owner","staff"].includes(S.role);
+const isSuper=()=>S.role==="super_admin", isOwner=()=>["owner","super_admin"].includes(S.role), isStaff=()=>["owner","staff","super_admin"].includes(S.role);
+const roleText=r=>String(r||"member").replace(/_/g," ").toUpperCase();
+const gymIdOf=g=>g?.id||g?.gym_id||null, gymCodeOf=g=>g?.code||g?.gym_code||"", gymNameOf=g=>g?.name||g?.gym_name||"";
+const gymIsActive=g=>g?.is_active!==undefined?!!g.is_active:g?.active!==undefined?!!g.active:!/(inactive|disabled|suspended)/i.test(String(g?.status||"active"));
+const accountIdOf=a=>a?.id||a?.account_id||a?.user_id||null;
+const accountIsActive=a=>a?.is_active!==undefined?!!a.is_active:a?.active!==undefined?!!a.active:!/(inactive|disabled|suspended)/i.test(String(a?.status||"active"));
+async function invokeFn(name,body){
+ const {data,error}=await sb.functions.invoke(name,{body});
+ if(error){let detail=data?.error||"";try{if(!detail&&error.context?.json){const b=await error.context.json();detail=b?.error||b?.message||""}}catch(_){}throw new Error(detail||error.message||"Request failed. Please try again.")}
+ if(data?.error)throw new Error(data.error);
+ return data;
+}
+const listFrom=(data,...keys)=>{if(Array.isArray(data))return data;for(const k of keys)if(Array.isArray(data?.[k]))return data[k];if(Array.isArray(data?.data))return data.data;return[]};
+async function fetchAccounts(){if(!isOwner())return;try{const data=await invokeFn("account-admin",{action:"list_accounts"});S.accounts=listFrom(data,"accounts");S.accountsError=""}catch(err){S.accountsError=err.message||"Could not load accounts."}}
+async function fetchGyms(){if(!isSuper())return;try{const data=await invokeFn("gym-admin",{action:"list_gyms"});S.gyms=listFrom(data,"gyms");S.gymsError=""}catch(err){S.gymsError=err.message||"Could not load gyms."}}
+function stashLoginContext(ctx){try{sessionStorage.setItem("7df_login_context",JSON.stringify(ctx))}catch(_){}}
+function readLoginContext(){try{return JSON.parse(sessionStorage.getItem("7df_login_context")||"null")}catch(_){return null}}
+function clearLoginContext(){try{sessionStorage.removeItem("7df_login_context")}catch(_){}}
 S.posCart=[];
 const myMember=()=>S.data.members.find(m=>m.user_id===S.user?.id)||null;
 const memberName=id=>S.data.members.find(m=>m.id===id)?.name||"Member";
@@ -23,7 +40,7 @@ const hasPerm=k=>{
  const aliases={members:["can_manage_members","members"],checkin:["can_scan_attendance","attendance"],attendance:["can_scan_attendance","attendance"],payments:["can_collect_fees","payments"],memberships:["can_assign_plans","plans"],leads:["can_manage_enquiries","leads"],pos:["can_use_pos","pos"],reports:["can_view_financials","reports"]};
  return (aliases[k]||[k]).some(key=>p[key]===true);
 };
-const canPage=pg=>S.role!=="staff"||["overview","staffprofile"].includes(pg)||hasPerm(PAGE_PERM[pg]||pg);
+const canPage=pg=>isOwner()||S.role!=="staff"||["overview","staffprofile"].includes(pg)||hasPerm(PAGE_PERM[pg]||pg);
 const assignedMembers=id=>S.data.members.filter(m=>m.trainer_id===id);
 const staffToday=id=>S.data.staffAttendance.find(a=>a.staff_id===id&&a.attendance_date===today());
 const staffMonthAtt=(id,month=today().slice(0,7))=>S.data.staffAttendance.filter(a=>a.staff_id===id&&a.attendance_date.slice(0,7)===month);
@@ -93,21 +110,22 @@ const ENT={
 /* ---------- Navigation by role ---------- */
 const NAV={
  gate:[["overview","◫","Management access"]],
- owner:[["overview","◫","Dashboard"],["leads","✉","Enquiries"],["members","♙","Members"],["checkin","✓","Attendance & QR"],["memberships","▤","Plans & Training"],["store","▣","Store & POS"],["payments","₹","Finance & Reports"],["staff","♟","Staff & Permissions"],["settings","⚙","Settings & Migration"]],
+ owner:[["overview","◫","Dashboard"],["leads","✉","Enquiries"],["members","♙","Members"],["checkin","✓","Attendance & QR"],["memberships","▤","Plans & Training"],["store","▣","Store & POS"],["payments","₹","Finance & Reports"],["staff","♟","Staff & Permissions"],["accounts","♙","Accounts"],["settings","⚙","Settings & Migration"]],
+ super_admin:[["global","◎","Global Admin"],["overview","◫","Dashboard"],["leads","✉","Enquiries"],["members","♙","Members"],["checkin","✓","Attendance & QR"],["memberships","▤","Plans & Training"],["store","▣","Store & POS"],["payments","₹","Finance & Reports"],["staff","♟","Staff & Permissions"],["accounts","♙","Accounts"],["settings","⚙","Settings & Migration"]],
  staff:[["overview","◫","My Dashboard"],["store","▣","Store POS"],["leads","✉","Enquiries"],["members","♙","Members Directory"],["checkin","✓","QR Gate & Attendance"],["memberships","▤","Plans"],["payments","₹","Fee Collection"],["classes","◷","Classes"],["reports","📊","Financial Reports"],["tasks","☑","My Tasks"],["staffprofile","♟","My Profile"],["notices","📣","Notices"]],
  member:[["overview","◫","Home"],["training","♜","My Training"],["payments","₹","Payments & Dues"],["profile","♙","My Profile"]]
 };
-const TITLES={overview:"Overview",store:"Store & POS",checkin:"Attendance",members:"Members",payments:"Finance & Reports",classes:"Classes",staff:"Staff & Permissions",memberships:"Plans & Training",leads:"Leads / Free Trials",notices:"Notices",tasks:"Tasks",reports:"Reports & Analytics",settings:"Settings & Migration",attendance:"Attendance",training:"My Training",notifications:"Expiry Reminders",staffprofile:"My Staff Profile",profile:"My Profile",website:"Website Editor",store:"Store & POS",people:"People & Access"};
+const TITLES={overview:"Overview",store:"Store & POS",checkin:"Attendance",members:"Members",payments:"Finance & Reports",classes:"Classes",staff:"Staff & Permissions",memberships:"Plans & Training",leads:"Leads / Free Trials",notices:"Notices",tasks:"Tasks",reports:"Reports & Analytics",settings:"Settings & Migration",attendance:"Attendance",training:"My Training",notifications:"Expiry Reminders",staffprofile:"My Staff Profile",profile:"My Profile",website:"Website Editor",store:"Store & POS",people:"Accounts",accounts:"Accounts",global:"Global Admin"};
 function renderNav(){
- $("nav").innerHTML=`<div class="nav-label">${S.role.toUpperCase()} WORKSPACE</div>`+
-  NAV[S.role].filter(([p])=>canPage(p)).map(([p,i,l])=>`<button class="nav-btn ${S.page===p?"active":""}" data-nav="${p}" aria-current="${S.page===p?"page":"false"}"><span class="nav-icon">${i}</span>${l}</button>`).join("");
- const name=S.profile?.full_name||myMember()?.name||S.user?.email||"Gym user";
- $("gymName").textContent=S.data.settings.gym_name||"7DaysFitness";
- $("roleLabel").textContent=S.role.toUpperCase()+" · GYM MANAGEMENT";
- $("sideName").textContent=name;$("sideRole").textContent=S.role;
+ $("nav").innerHTML=`<div class="nav-label">${roleText(S.role)} WORKSPACE${S.gym?.code?" · "+esc(S.gym.code):""}</div>`+
+  (NAV[S.role]||NAV.member).filter(([p])=>canPage(p)).map(([p,i,l])=>`<button class="nav-btn ${S.page===p?"active":""}" data-nav="${p}" aria-current="${S.page===p?"page":"false"}"><span class="nav-icon">${i}</span>${l}</button>`).join("");
+ const name=S.profile?.full_name||myMember()?.name||S.username||"Gym user";
+ $("gymName").textContent=S.data.settings.gym_name||S.gym?.name||"7DaysFitness";
+ $("roleLabel").textContent=roleText(S.role)+" · GYM MANAGEMENT";
+ $("sideName").textContent=name;$("sideRole").textContent=roleText(S.role)+(S.username?" · "+S.username:"")+(S.gym?.code?" · "+S.gym.code:"");
  $("profileName").textContent=name;$("avatar").textContent=name.trim()[0]?.toUpperCase()||"7";
  $("pageTitle").textContent=TITLES[S.page]||"Overview";
- $("breadcrumb").textContent=S.role.toUpperCase()+" / "+(TITLES[S.page]||"").toUpperCase();
+ $("breadcrumb").textContent=roleText(S.role)+" / "+(TITLES[S.page]||"").toUpperCase();
 }
 function head(title,sub,action=""){return `<div class="page-head"><div><h1>${title}</h1><p class="subtitle">${sub}</p></div>${action}</div>`}
 function stat(label,value,note,cls=""){return `<div class="stat ${cls}"><div class="stat-label">${label}</div><div class="stat-value">${value}</div><div class="stat-note">${note}</div></div>`}
@@ -123,7 +141,7 @@ function pageOverview(){
  if(S.role==="gate")return head("Welcome to 7 Days Fitness","Shared management access is active.")+`<div class="hero-card"><span class="pill">ENTRY ACCESS</span><h2>Management portal</h2><p>Sign in with your individual account to open your authorised workspace.</p></div>`;
  const d=S.data,t=today();
  if(S.role==="member"){const m=myMember();
-  if(!m)return head("My gym","Your member record is not linked to this Google account yet.")+`<div class="card">${empty("Ask the front desk to link the Gmail address you used to sign in to your member record. Your membership, attendance and training will appear here.")}</div>`;
+  if(!m)return head("My gym","Your member record is not linked to this login yet.")+`<div class="card">${empty("Ask the gym owner to create your login and link it to your member record. Your membership, attendance and training will appear here.")}</div>`;
   const dl=daysLeft(m.expiry_date),att=d.attendance.filter(a=>a.member_id===m.id);
   return head("Namaste, "+esc(m.name.split(" ")[0])+" 👋","Your membership and training at a glance.")+
   `<div class="hero-card"><span class="pill">${esc(planName(m))}</span><h2>${m.status==="Frozen"?"Membership on hold":dl===null?"Membership active":dl<0?"Membership expired":dl+" days remaining"}</h2>
@@ -226,7 +244,7 @@ function pageCheckin(){
 }
 function pageMembers(){
  const list=S.data.members.filter(m=>match(m.name,m.phone,m.email,memberCode(m),planName(m),m.status,m.gender,m.address));
- return head("Members",isOwner()?"Manage member records, memberships and linked Google accounts. Members see their own plan, dues and attendance.":"Authorised staff: look up and edit members as permitted.",`<div class="row">${hasPerm("members")?addBtn("member","Add Member"):""}</div>`)+
+ return head("Members",isOwner()?"Manage member records, memberships and member logins. Members see their own plan, dues and attendance.":"Authorised staff: look up and edit members as permitted.",`<div class="row">${hasPerm("members")?addBtn("member","Add Member"):""}</div>`)+
  `<div class="stats">${stat("Total",S.data.members.length,"Member records","lime")}${stat("Active",S.data.members.filter(isActiveMember).length,"Currently valid")}${stat("Expired",S.data.members.filter(isExpired).length,"Need renewal","orange")}${stat("Inactive / Frozen",S.data.members.filter(m=>["Inactive","Frozen"].includes(m.status)).length,"On hold or inactive")}</div>`+
  `<section class="card member-directory"><div class="card-head"><div><h2>Member directory</h2><p>Member records, membership status, balances and quick actions.</p></div>${searchBox("Search name, phone, Member ID, plan…")}</div>`+
  `<div class="member-toolbar"><div class="row"><button class="btn small" data-member-filter="">All</button><button class="btn small" data-member-filter="Active">Active</button><button class="btn small" data-member-filter="Expired">Expired</button><button class="btn small" data-member-filter="Frozen">Frozen</button><button class="btn small" data-member-filter="Inactive">Inactive</button></div><button class="btn small" data-export="members">⬇ Export CSV</button></div>`+
@@ -251,7 +269,7 @@ function staffDetail(id){
   ${staffToday(id)?(staffToday(id).checked_out_at?`<span class="pill grey">Attendance done today</span>`:`<button class="btn small" data-staff-checkout="${staffToday(id).id}">Check out</button>`):`<button class="btn primary small" data-staff-checkin="${id}">Check in</button>`}
   ${isOwner()?`<button class="btn small" data-staff-day="${id}" data-day-type="Half day">Mark half day</button><button class="btn small" data-staff-day="${id}" data-day-type="Absent">Mark absent</button><button class="btn small"<button class="btn small" data-add="salary" data-staff="${id}">Pay salary</button><button class="btn small" data-edit="staff" data-id="${id}">Edit role / permissions</button>`:""}
  </div>
- <h3 class="section-title">Login</h3><p class="muted">Login phone <b>${esc(st.phone||"not set")}</b></p>${isOwner()||hasPerm("can_view_salary")?`<h3 class="section-title">Salary this month</h3><p class="muted">Full ${salaryCalc(st).full} · Half ${salaryCalc(st).half} · Absent ${salaryCalc(st).absent} · Leave ${salaryCalc(st).leave}<br>Gross ${money(salaryCalc(st).gross)} − deduction ${money(salaryCalc(st).deduction)} = <b>payable ${money(salaryCalc(st).net)}</b></p>`:""}<h3 class="section-title">Roles & permissions (owner-controlled)</h3>${permPills(st)}
+ <h3 class="section-title">Login</h3><p class="muted">${st.user_id?"Login account linked. Manage it in Accounts.":"No login yet — create one for this staff record in Accounts."}</p>${isOwner()||hasPerm("can_view_salary")?`<h3 class="section-title">Salary this month</h3><p class="muted">Full ${salaryCalc(st).full} · Half ${salaryCalc(st).half} · Absent ${salaryCalc(st).absent} · Leave ${salaryCalc(st).leave}<br>Gross ${money(salaryCalc(st).gross)} − deduction ${money(salaryCalc(st).deduction)} = <b>payable ${money(salaryCalc(st).net)}</b></p>`:""}<h3 class="section-title">Roles & permissions (owner-controlled)</h3>${permPills(st)}
  <h3 class="section-title">Assigned members (${assigned.length})</h3>
  <div class="list">${assigned.map(m=>item(esc(m.name),`${esc(memberCode(m))} · ${esc(planName(m))} · till ${fmtD(m.expiry_date)} · Last visit ${fmtD(lastVisit(m.id))}`,`<button class="btn small" data-member-detail="${m.id}">Profile</button>`,expiryPill(m))).join("")||empty(st.is_trainer?"No members assigned yet. Assign trainer from member Edit.":"Not a trainer / no assigned members.")}</div>
  <h3 class="section-title">Staff attendance history (${att.length})</h3>
@@ -263,11 +281,11 @@ function pageStaff(){
  const list=S.data.staff.filter(st=>match(st.name,st.phone,st.email,st.role,st.specialty,st.status));
  const t=today(),month=t.slice(0,7);
  return head("Staff & Permissions","Manage staff profiles, attendance, assigned members, salary records and owner-controlled permissions.",
-  `<div class="row"><button class="btn" data-nav="people">People & Access</button><button class="btn" data-nav="tasks">Team Tasks</button><button class="btn" data-export="staff">⬇ Staff CSV</button><button class="btn" data-add="salary">Pay Salary</button>${addBtn("staff","Add Trainer / Staff")}</div>`)+
+  `<div class="row"><button class="btn" data-nav="accounts">Accounts</button><button class="btn" data-nav="tasks">Team Tasks</button><button class="btn" data-export="staff">⬇ Staff CSV</button><button class="btn" data-add="salary">Pay Salary</button>${addBtn("staff","Add Trainer / Staff")}</div>`)+
  `<div class="stats">${stat("Team members",S.data.staff.length,"Staff records","lime")}${stat("Trainers",S.data.staff.filter(x=>x.is_trainer).length,"Coaches on the floor")}
  ${stat("Present today",S.data.staffAttendance.filter(a=>a.attendance_date===t&&!a.checked_out_at).length,"Staff checked in now")}
  ${stat("Salary paid this month",money(S.data.salaryPayments.filter(x=>x.salary_month===month&&x.status==="Paid").reduce((a,x)=>a+Number(x.amount||0),0)),"Monthly salary records","orange")}</div>
- <div class="card"><div class="card-head"><div><h2>Your team</h2><p>Same email in staff record + Supabase Auth = staff login auto-linked. Permissions set by owner in Edit.</p></div>${searchBox("Search staff / trainer…")}</div>
+ <div class="card"><div class="card-head"><div><h2>Your team</h2><p>Staff sign in with the Gym ID, username and password created by the owner in Accounts. Permissions are set by the owner in Edit.</p></div>${searchBox("Search staff / trainer…")}</div>
  <div class="list">${list.map(st=>{const a=staffToday(st.id);return `<div class="item">${memberAvatar(st,52)}<div class="item-main">
   <strong>${esc(st.name)} ${st.is_trainer?`<span class="pill">${st.is_public?"Trainer · Website":"Trainer"}</span>`:statusPill(st.status)}</strong>
   <small>${esc(st.role||"Staff")}${st.specialty?" · "+esc(st.specialty):""} · ${esc(st.phone)}${st.email?" · "+esc(st.email):""}<br>
@@ -352,7 +370,7 @@ function pagePayments(){
   :pending.map(p=>item(esc(memberName(p.member_id)),"Due "+money(p.due_amount)+" of "+money(p.total_fee)+" · Paid "+money(p.amount)+" · "+fmtD(p.paid_on),'<button class="btn small" data-receipt="'+p.id+'">Receipt</button>',statusPill(p.payment_status))).join("");
  const pendingCard=pendingCount?'<div class="card"><div class="card-head"><div><h2>Pending fees</h2><p>'+(isStaffCollector?"Member balances awaiting collection":"Latest balance per membership period")+'</p></div>${hasPerm("notifications")?`<button class="btn small" data-nav="notifications">Payment reminders</button>`:""}</div><div class="list">'+pendingList+'</div></div>':"";
  return head(S.role==="member"?"My Payments":S.role==="staff"?"My Fee Collections":"Finance & Reports",S.role==="member"?"Your payment history, pending fees and downloadable receipts.":S.role==="staff"&&!hasPerm("can_view_financials")?"Only the collections recorded by your staff login are shown here. Company-wide revenue and P&L are owner-controlled.":"Membership fee collection — cash / UPI / online, full or partial, pending fees, refunds and auto receipts.",
-  `<div class="row">${S.role==="owner"?'<button class="btn" data-nav="reports">Reports & Analytics</button>':""}<button class="btn" data-export="payments">⬇ CSV</button>${S.role!=="member"&&hasPerm("payments")?addBtn("payment","Record Payment"):""}</div>`)+
+  `<div class="row">${isOwner()?'<button class="btn" data-nav="reports">Reports & Analytics</button>':""}<button class="btn" data-export="payments">⬇ CSV</button>${S.role!=="member"&&hasPerm("payments")?addBtn("payment","Record Payment"):""}</div>`)+
  `<div class="stats">${stat("Today collection",money(collection(mine.filter(p=>p.paid_on===t))),"Daily collection report","lime")}
  ${stat("Monthly collection",money(collection(mine.filter(p=>(p.paid_on||"").slice(0,7)===t.slice(0,7)))),"Monthly collection report")}
  ${stat("Pending fees",money(pendingTotal),pendingCount+" member balances","orange")}
@@ -483,7 +501,7 @@ function pageProfileSetup(){
   <label class="field"><span>Phone number</span><input name="phone" type="tel" required maxlength="20" autocomplete="tel" value="${esc(p.phone||"")}" placeholder="Mobile number"></label>
   <label class="field"><span>Date of birth</span><input name="date_of_birth" type="date" value="${esc(p.date_of_birth||"")}"></label>
   <label class="field"><span>Gender</span><select name="gender"><option value="">Prefer not to say</option><option ${p.gender==="Male"?"selected":""}>Male</option><option ${p.gender==="Female"?"selected":""}>Female</option><option ${p.gender==="Other"?"selected":""}>Other</option></select></label>
-  <label class="field"><span>Account identifier</span><input value="${esc(S.user?.email||"")}" disabled></label>
+  <label class="field"><span>Username</span><input value="${esc(S.username||"")}" disabled></label>
   <label class="field wide"><span>Address</span><textarea name="address" rows="2" maxlength="300" placeholder="Your area / city">${esc(p.address||"")}</textarea></label>
   <label class="field wide"><span>Profile photo</span><input name="photo_file" type="file" accept="image/*"><small class="muted">Optional · a clear face photo helps the owner recognise you.</small></label>
   ${p.photo_url?`<div class="wide row">${memberAvatar({name:p.full_name||"You",photo_url:p.photo_url},64)}<small class="muted">Current profile photo</small></div>`:""}
@@ -492,7 +510,7 @@ function pageProfileSetup(){
 }
 function pageProfile(){
  const m=myMember();
- if(!m)return head("My Profile","Your gym profile will appear here once your membership is linked.")+`<div class="card">${empty("No member record linked to this login yet. Ask the front desk to link your registered phone number.")}</div>`;
+ if(!m)return head("My Profile","Your gym profile will appear here once your membership is linked.")+`<div class="card">${empty("No member record linked to this login yet. Ask the gym owner to create your login and link it to your member record.")}</div>`;
  const month=attMonth||today().slice(0,7),[calYear,calMonth]=month.split("-").map(Number),daysInMonth=new Date(calYear,calMonth,0).getDate(),monthOffset=new Date(calYear,calMonth-1,1).getDay();
  const visits=S.data.attendance.filter(x=>x.member_id===m.id),visitDays=new Set(visits.filter(x=>(x.checkin_date||"").slice(0,7)===month).map(x=>Number(x.checkin_date.slice(8,10))));
  const calendarCells=[...Array(monthOffset).fill('<span class="calendar-blank"></span>'),...Array.from({length:daysInMonth},(_,i)=>{const day=i+1;return `<span class="calendar-day ${visitDays.has(day)?"present":""}">${day}</span>`})].join("");
@@ -652,7 +670,7 @@ function websiteTrainerForm(id){
 function pageSettings(){
  const g=S.data.settings;
  const f=(n,l,v="",type="text")=>`<label class="field"><span>${l}</span><input name="${n}" type="${type}" value="${esc(v||"")}"></label>`;
- return head("Settings & Migration","Gym configuration, public website controls, people access and data migration.",`<div class="row"><button class="btn" data-nav="website">Website Editor</button><button class="btn" data-nav="people">People & Access</button><button class="btn" data-nav="notices">Notices</button><button class="btn" data-nav="tasks">Team Tasks</button></div>`)+
+ return head("Settings & Migration","Gym configuration, public website controls, accounts and data migration.",`<div class="row"><button class="btn" data-nav="website">Website Editor</button><button class="btn" data-nav="accounts">Accounts</button><button class="btn" data-nav="notices">Notices</button><button class="btn" data-nav="tasks">Team Tasks</button></div>`)+
  `<div class="card"><div class="card-head"><div><h2>Gym information</h2><p>Saved here → shown on website Visit page and app header.</p></div></div>
  <form id="settingsForm" class="form-grid">
   ${f("gym_name","Gym name",g.gym_name)}${f("phone","Phone",g.phone,"tel")}
@@ -667,10 +685,10 @@ function pageSettings(){
  </form></div>
  <div class="card"><div class="card-head"><div><h2>Owner login accounts</h2><p>Create another owner login for this same gym. The existing owner login will remain unchanged.</p></div></div>
   <form id="ownerAccountForm" class="form-grid">
-   <label class="field"><span>Gym ID</span><input value="7daysfitness@863" readonly></label>
-   <label class="field"><span>New owner username</span><input name="username" type="text" autocomplete="off" value="7days@suhan797" required minlength="3" maxlength="64"></label>
+   <label class="field"><span>Gym ID</span><input value="${esc(S.gym?.code||"")}" readonly></label>
+   <label class="field"><span>New owner username</span><input name="username" type="text" autocomplete="off" placeholder="Choose username" required minlength="3" maxlength="64"></label>
    <label class="field"><span>New owner password</span><input name="password" type="password" autocomplete="new-password" placeholder="At least 8 characters" required minlength="8" maxlength="128"></label>
-   <label class="field"><span>Owner name (optional)</span><input name="full_name" type="text" value="7 Days Fitness Owner" maxlength="100"></label>
+   <label class="field"><span>Owner name (optional)</span><input name="full_name" type="text" placeholder="Owner name" maxlength="100"></label>
    <p class="muted wide">Only an already signed-in owner can create another owner account. Passwords are stored securely and are never displayed later.</p>
    <div class="form-actions"><button class="btn primary" type="submit">Create owner login</button></div>
   </form>
@@ -759,14 +777,14 @@ async function importGgmsFile(file){
  if(!parsed.rows.length)throw new Error("No valid new members found. Check the Name and Phone columns.");
  const summary="Ready to import "+parsed.rows.length+" members. Skipped "+parsed.duplicates.length+" duplicate phone numbers and "+parsed.invalid.length+" invalid rows. Continue?";
  if(!confirm(summary))return {cancelled:true};
- const memberRows=parsed.rows.map(x=>x.member);
+ const memberRows=parsed.rows.map(x=>({...x.member,...(S.gym?.id?{gym_id:S.gym.id}:{})}));
  const {data:inserted,error}=await sb.from("members").insert(memberRows).select("*");
  if(error)throw error;
  S.data.members.push(...(inserted||[]));
  const payments=[];
  for(const m of inserted||[]){
   const source=parsed.rows.find(x=>x.member.phone===m.phone);
-  if(source?.payment)payments.push({...source.payment,member_id:m.id,payment_type:"Membership fee",recorded_by:S.user?.id||null,receipt_no:"7DF-IMP-"+Date.now().toString(36).toUpperCase()+"-"+Math.random().toString(36).slice(2,5).toUpperCase()});
+  if(source?.payment)payments.push({...source.payment,...(S.gym?.id?{gym_id:S.gym.id}:{}),member_id:m.id,payment_type:"Membership fee",recorded_by:S.user?.id||null,receipt_no:"7DF-IMP-"+Date.now().toString(36).toUpperCase()+"-"+Math.random().toString(36).slice(2,5).toUpperCase()});
  }
  let paymentError=null;
  if(payments.length){const result=await sb.from("payments").insert(payments).select("*");if(result.error)paymentError=result.error;else S.data.payments.push(...(result.data||[]))}
@@ -774,28 +792,102 @@ async function importGgmsFile(file){
  return {imported:(inserted||[]).length,duplicates:parsed.duplicates.length,invalid:parsed.invalid.length,payments:payments.length,paymentError};
 }
 
-function pagePeople(){
- const people=[...S.data.people].sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||"")));
- const pending=people.filter(p=>!p.profile_completed).length;
- const staff=people.filter(p=>p.role==="staff").length;
- return head("People & Access","All provisioned owner, staff and member accounts. Manage who receives Staff access.",
-  `<div class="row">${searchBox("Search name or Gmail…")}</div>`)+
- `<div class="stats">${stat("Registered people",people.length,"Owner, staff and member accounts","lime")}${stat("Profiles to complete",pending,"Waiting for details","orange")}${stat("Appointed staff",staff,"Team accounts")}</div>
- <div class="card"><div class="card-head"><div><h2>Registered people</h2><p>Google accounts appear here after sign-in. Only an Owner can appoint Staff.</p></div></div>
- <div class="list">${people.filter(p=>match(p.full_name,p.email,p.phone,p.role)).map(p=>{
-  const photo=p.photo_url?`<img class="member-photo" style="width:48px;height:48px" src="${esc(p.photo_url)}" alt="">`:`<span class="member-photo fallback" style="width:48px;height:48px">${esc((p.full_name||p.email||"?")[0])}</span>`;
-  const state=!p.profile_completed?"Profile incomplete":p.role==="owner"?"Owner":p.role==="staff"?"Staff":"Member";
-  const action=p.role==="owner"?`<span class="pill">Protected Owner</span>`:p.role==="staff"?`<button class="btn small danger" data-revoke-staff="${p.id}">Remove Staff access</button>`:p.profile_completed?`<button class="btn small primary" data-appoint-staff="${p.id}">Appoint as Staff</button>`:`<span class="pill warn">Awaiting profile</span>`;
-  return `<div class="item">${photo}<div class="item-main"><strong>${esc(p.full_name||"Name not added")} ${statusPill(state)}</strong><small>${esc(p.phone||"No phone added")} · ${esc(p.role||"member")} account${p.date_of_birth?" · DOB "+fmtD(p.date_of_birth):""}${p.gender?" · "+esc(p.gender):""}<br>${esc(p.address||"Address not added")} · Joined ${fmtD((p.created_at||"").slice(0,10))}</small></div><div class="item-actions">${action}</div></div>`;
- }).join("")||empty("No registered profiles yet.")}</div></div>`;
+function pageGlobal(){
+ if(!isSuper())return head("Global Admin","Super admin only.")+`<div class="card">${empty("This page is only available to the super admin.")}</div>`;
+ const gyms=[...S.gyms].sort((a,b)=>String(gymNameOf(a)).localeCompare(String(gymNameOf(b))));
+ return head("Global Admin","Create gyms, manage their owners and enter a gym workspace.",
+  `<div class="row"><button class="btn" data-refresh-gyms>↻ Refresh gyms</button></div>`)+
+ `<div class="stats">${stat("Gyms",gyms.length,"All gyms on the platform","lime")}${stat("Active gyms",gyms.filter(gymIsActive).length,"Currently enabled")}${stat("Selected gym",esc(S.gym?.name||S.gym?.code||"None"),S.gym?.code?esc(S.gym.code):"Enter a gym to open its workspace","orange")}</div>
+ ${S.gymsError?`<div class="card">${empty("Could not load gyms: "+esc(S.gymsError))}</div>`:""}
+ <div class="card"><div class="card-head"><div><h2>Create gym + first owner</h2><p>The owner signs in with the Gym ID, username and password below.</p></div></div>
+  <form id="createGymForm" class="form-grid">
+   <label class="field"><span>Gym name</span><input name="name" required maxlength="120" placeholder="e.g. 7DaysFitness"></label>
+   <label class="field"><span>Gym ID (code)</span><input name="gym_code" required maxlength="64" placeholder="e.g. 7daysfitness@863"></label>
+   <label class="field"><span>Owner full name</span><input name="owner_full_name" required maxlength="100" placeholder="Owner name"></label>
+   <label class="field"><span>Owner username</span><input name="owner_username" required minlength="3" maxlength="64" autocomplete="off" placeholder="Choose username"></label>
+   <label class="field"><span>Owner password</span><input name="owner_password" type="password" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="At least 8 characters"></label>
+   <p class="muted wide">Passwords are stored securely and are never displayed later.</p>
+   <div class="form-actions"><button class="btn primary" type="submit">Create gym + owner</button></div>
+  </form></div>
+ <div class="card"><div class="card-head"><div><h2>All gyms</h2><p>Enter a gym to open its owner workspace, or activate / deactivate it.</p></div>${searchBox("Search gym name or Gym ID…")}</div>
+  <div class="list">${gyms.filter(g=>match(gymNameOf(g),gymCodeOf(g),g.status)).map(g=>{
+   const id=gymIdOf(g),active=gymIsActive(g),selected=S.gym?.id&&String(S.gym.id)===String(id);
+   return item(esc(gymNameOf(g)||"Gym"),"Gym ID <b>"+esc(gymCodeOf(g)||"—")+"</b>"+(selected?" · currently selected":""),
+    `<button class="btn small primary" data-enter-gym="${esc(id)}" data-gym-name="${esc(gymNameOf(g))}" data-gym-code="${esc(gymCodeOf(g))}">${selected?"Re-enter gym":"Enter gym"}</button><button class="btn small" data-create-gym-owner="${esc(id)}" data-gym-name="${esc(gymNameOf(g))}">Create owner</button><button class="btn small ${active?"danger":""}" data-gym-toggle="${esc(id)}" data-gym-name="${esc(gymNameOf(g))}" data-gym-code="${esc(gymCodeOf(g))}" data-gym-active="${active?"1":"0"}">${active?"Deactivate":"Activate"}</button>`,
+    active?'<span class="pill">Active</span>':'<span class="pill grey">Inactive</span>');
+  }).join("")||empty(S.gymsError?"Gyms could not be loaded.":"No gyms yet. Create the first gym above.")}</div></div>`;
 }
-const PAGES={overview:pageOverview,training:pageTraining,store:pageStore,people:pagePeople,checkin:pageCheckin,members:pageMembers,staff:pageStaff,memberships:pagePlans,payments:pagePayments,classes:pageClasses,leads:pageLeads,notices:pageNotices,tasks:pageTasks,reports:pageReports,website:pageWebsite,settings:pageSettings,attendance:pageAttendance,notifications:pageNotifications,staffprofile:pageStaffProfile,profile:pageProfile};
+function recordNameForAccount(a){
+ const rid=a.record_id||a.member_id||a.staff_id;
+ if(!rid)return "";
+ return S.data.members.find(m=>String(m.id)===String(rid))?.name||S.data.staff.find(s=>String(s.id)===String(rid))?.name||"";
+}
+function pageAccounts(){
+ if(!isOwner())return head("Accounts","Owner only.")+`<div class="card">${empty("Only the gym owner can manage login accounts.")}</div>`;
+ const accounts=[...S.accounts].sort((a,b)=>String(a.username||"").localeCompare(String(b.username||"")));
+ const unlinkedMembers=S.data.members.filter(m=>!m.user_id);
+ const unlinkedStaff=S.data.staff.filter(s=>!s.user_id);
+ const recordOptions=[
+  ...unlinkedMembers.map(m=>`<option value="member:${esc(m.id)}">Member · ${esc(m.name)} · ${esc(m.phone||"")}</option>`),
+  ...unlinkedStaff.map(s=>`<option value="staff:${esc(s.id)}">Staff · ${esc(s.name)} · ${esc(s.role||"Staff")}</option>`)].join("");
+ return head("Accounts","Login accounts for "+esc(S.gym?.name||S.data.settings.gym_name||"this gym")+(S.gym?.code?" · Gym ID <b>"+esc(S.gym.code)+"</b>":"")+". Create logins, reset passwords and activate or deactivate accounts.",
+  `<div class="row"><button class="btn" data-refresh-accounts>↻ Refresh accounts</button></div>`)+
+ `<div class="stats">${stat("Accounts",accounts.length,"Owner, staff and member logins","lime")}${stat("Active",accounts.filter(accountIsActive).length,"Currently enabled")}${stat("Records without login",unlinkedMembers.length+unlinkedStaff.length,unlinkedMembers.length+" members · "+unlinkedStaff.length+" staff","orange")}</div>
+ ${S.accountsError?`<div class="card">${empty("Could not load accounts: "+esc(S.accountsError))}</div>`:""}
+ <div class="grid2">
+ <div class="card"><div class="card-head"><div><h2>Create login for existing record</h2><p>For a member or staff record that has no login yet.</p></div></div>
+  <form id="createRecordLoginForm" class="form-grid">
+   <label class="field wide"><span>Member / staff record</span><select name="record" required><option value="">Select a record without a login</option>${recordOptions}</select></label>
+   ${recordOptions?"":'<p class="muted wide">Every member and staff record already has a login.</p>'}
+   <label class="field"><span>Account role</span><select name="role"><option value="member">Member</option><option value="staff">Staff</option><option value="owner">Owner (staff records only)</option></select></label>
+   <label class="field"><span>Username</span><input name="username" required minlength="3" maxlength="64" autocomplete="off" placeholder="Choose username"></label>
+   <label class="field wide"><span>Password</span><input name="password" type="password" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="At least 8 characters"></label>
+   <p class="muted wide">They sign in with Gym ID <b>${esc(S.gym?.code||"")}</b>, this username and password. Passwords are never displayed later.</p>
+   <div class="form-actions"><button class="btn primary" type="submit" ${recordOptions?"":"disabled"}>Create login</button></div>
+  </form></div>
+ <div class="card"><div class="card-head"><div><h2>Create owner login</h2><p>Another owner account for this same gym. Existing owners stay unchanged.</p></div></div>
+  <form id="createOwnerAccountForm" class="form-grid">
+   <label class="field"><span>Gym ID</span><input value="${esc(S.gym?.code||"")}" readonly></label>
+   <label class="field"><span>Owner full name</span><input name="full_name" maxlength="100" placeholder="Owner name"></label>
+   <label class="field"><span>Username</span><input name="username" required minlength="3" maxlength="64" autocomplete="off" placeholder="Choose username"></label>
+   <label class="field"><span>Password</span><input name="password" type="password" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="At least 8 characters"></label>
+   <div class="form-actions"><button class="btn primary" type="submit">Create owner login</button></div>
+  </form>
+  <div class="card-head" style="margin-top:18px"><div><h2>Change my password</h2><p>Update the password for your own login.</p></div></div>
+  <form id="changeOwnPasswordForm" class="form-grid">
+   <label class="field"><span>Current password</span><input name="current_password" type="password" required autocomplete="current-password"></label>
+   <label class="field"><span>New password</span><input name="password" type="password" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="At least 8 characters"></label>
+   <div class="form-actions"><button class="btn" type="submit">Change my password</button></div>
+  </form></div>
+ </div>
+ <div class="card"><div class="card-head"><div><h2>All accounts</h2><p>Reset a password or activate / deactivate an account. Existing passwords are never shown.</p></div>${searchBox("Search username, name or role…")}</div>
+  <div class="list">${accounts.filter(a=>match(a.username,a.full_name,a.name,a.role)).map(a=>{
+   const id=accountIdOf(a),active=accountIsActive(a),linked=recordNameForAccount(a);
+   const label=a.full_name||a.name||linked||a.username||"Account";
+   return item(esc(label),"Username <b>"+esc(a.username||"—")+"</b> · "+esc(roleText(a.role))+(linked&&linked!==label?" · linked to "+esc(linked):""),
+    `<button class="btn small" data-reset-account="${esc(id)}" data-account-label="${esc(a.username||label)}">Reset password</button><button class="btn small ${active?"danger":""}" data-account-toggle="${esc(id)}" data-account-active="${active?"1":"0"}" data-account-label="${esc(a.username||label)}">${active?"Deactivate":"Activate"}</button>`,
+    active?'<span class="pill">Active</span>':'<span class="pill grey">Inactive</span>');
+  }).join("")||empty(S.accountsError?"Accounts could not be loaded.":"No accounts yet.")}</div></div>`;
+}
+function pageChangePassword(){
+ return head("Change your password","For security, set a new password before continuing.")+
+ `<div class="card" style="max-width:560px"><form id="changeOwnPasswordForm" class="form-grid">
+  <label class="field wide"><span>Current password</span><input name="current_password" type="password" required autocomplete="current-password"></label>
+  <label class="field wide"><span>New password</span><input name="password" type="password" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="At least 8 characters"></label>
+  <div class="form-actions"><button class="btn primary" type="submit">Change password & continue</button></div>
+ </form></div>`;
+}
+const PAGES={overview:pageOverview,training:pageTraining,store:pageStore,people:pageAccounts,accounts:pageAccounts,global:pageGlobal,checkin:pageCheckin,members:pageMembers,staff:pageStaff,memberships:pagePlans,payments:pagePayments,classes:pageClasses,leads:pageLeads,notices:pageNotices,tasks:pageTasks,reports:pageReports,website:pageWebsite,settings:pageSettings,attendance:pageAttendance,notifications:pageNotifications,staffprofile:pageStaffProfile,profile:pageProfile};
 function render(){
+ if(S.mustChangePassword){
+  renderNav();const content=$("content");content.dataset.page="change-password";content.classList.remove("page-enter");
+  content.innerHTML=pageChangePassword();void content.offsetWidth;content.classList.add("page-enter");return;
+ }
  if(S.mustCompleteProfile){
   renderNav();const content=$("content");content.dataset.page="profile-setup";content.classList.remove("page-enter");
   content.innerHTML=pageProfileSetup();void content.offsetWidth;content.classList.add("page-enter");return;
  }
- if(!PAGES[S.page]||!canPage(S.page)||(!NAV[S.role].some(n=>n[0]===S.page)&&S.role!=="owner"&&S.role!=="member"))S.page="overview";
+ if(!PAGES[S.page]||!canPage(S.page)||(!(NAV[S.role]||[]).some(n=>n[0]===S.page)&&!isOwner()&&S.role!=="member"))S.page=isSuper()&&!S.gym?.id?"global":"overview";
  renderNav();
  const content=$("content");content.dataset.page=S.page;content.classList.remove("page-enter");
  content.innerHTML=(PAGES[S.page]||pageOverview)();
@@ -805,34 +897,6 @@ function render(){
 
 /* ---------- Member detail / renewal / freeze / receipt / QR ---------- */
 function showModal(title,html){$("modalTitle").textContent=title;$("modalBody").innerHTML=html;$("modal").classList.remove("hidden")}
-function linkMemberAccountForm(id){
- const m=S.data.members.find(x=>x.id===id);if(!m||!isOwner())return;
- const used=new Set(S.data.members.filter(x=>x.id!==id&&x.user_id).map(x=>x.user_id));
- const accounts=S.data.people.filter(p=>p.role==="member"&&(!used.has(p.id)||p.id===m.user_id));
- const exact=accounts.find(p=>String(p.email||"").toLowerCase()===String(m.email||"").toLowerCase());
- showModal("Link Google account — "+m.name,`
-  <p class="muted">Choose the Google account that belongs to this member. Member email: <b>${esc(m.email||"not set")}</b>. This only links the login; it does not change membership or payment data.</p>
-  <form id="linkMemberAccountForm" class="form-grid">
-   <label class="field wide"><span>Google account</span><select name="user_id" required>
-    <option value="">Select a registered member account</option>
-    ${accounts.map(p=>`<option value="${p.id}" ${(exact?.id===p.id||m.user_id===p.id)?"selected":""}>${esc(p.full_name||p.email||"Member")} · ${esc(p.email||"No email")}</option>`).join("")}
-   </select></label>
-   ${accounts.length?"":`<p class="muted wide">No eligible member accounts found. Ask the member to sign in once with Google, then refresh.</p>`}
-   <div class="form-actions"><button type="button" class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" type="submit" ${accounts.length?"":"disabled"}>Save account link</button></div>
-  </form>`);
- $("linkMemberAccountForm")?.addEventListener("submit",async e=>{
-  e.preventDefault();const userId=new FormData(e.target).get("user_id");if(!userId)return;
-  const linked=S.data.members.find(x=>x.user_id===userId&&x.id!==id);
-  if(linked)return alert("That Google account is already linked to "+linked.name+".");
-  const btn=e.submitter;btn.disabled=true;btn.textContent="Linking…";
-  try{
-   const {data,error}=await sb.from("members").update({user_id:userId}).eq("id",id).select("*").single();
-   if(error)throw error;
-   const at=S.data.members.findIndex(x=>x.id===id);if(at>=0)S.data.members[at]=data;
-   closeModal();render();toast("Google account linked ✓");
-  }catch(err){alert("Could not link account: "+err.message);btn.disabled=false;btn.textContent="Save account link"}
- });
-}
 function memberDetail(id){
  const m=S.data.members.find(x=>x.id===id);if(!m)return;
  const pays=S.data.payments.filter(p=>p.member_id===id).sort((a,b)=>(b.paid_on||"").localeCompare(a.paid_on||""));
@@ -849,7 +913,7 @@ function memberDetail(id){
  <div class="qr-box small-qr">${qrSVG(m,130)}<small>${esc(memberCode(m))}</small></div></div>
  <div class="row" style="margin:14px 0">
   <button class="btn primary small" data-renew="${m.id}">Renew membership</button>
-  ${isOwner()?`<button class="btn small primary" data-link-member="${m.id}">${m.user_id?"Change linked Gmail":"Link Google account"}</button>`:""}
+  ${isOwner()?(m.user_id?'<span class="pill">Login linked</span>':'<button class="btn small primary" data-nav="accounts">Create member login</button>'):""}
   ${m.status==="Frozen"?`<button class="btn small" data-unfreeze="${m.id}">Unfreeze (extend expiry)</button>`:`<button class="btn small" data-freeze="${m.id}">Freeze / Hold</button>`}
   <button class="btn small" data-add="payment" data-member="${m.id}">Record payment</button>
   <button class="btn small" data-download-qr="${m.id}">⬇ QR</button>
@@ -973,7 +1037,7 @@ function openForm(type,record=null,prefill={}){
   if(t==="select"){const os=(opts?opts():[]);return `<label class="field ${wide||""}"><span>${l}</span><select name="${n}" ${req?"required":""}><option value="">— Select —</option>${os.map(o=>`<option value="${esc(o.v)}" ${String(val(n))===String(o.v)?"selected":""}>${esc(o.l)}</option>`).join("")}</select></label>`}
   if(t==="textarea")return `<label class="field ${wide||""}"><span>${l}</span><textarea name="${n}" rows="3" ${req?"required":""}>${esc(val(n))}</textarea></label>`;
   return `<label class="field ${wide||""}"><span>${l}</span><input name="${n}" type="${t}" value="${esc(String(val(n)).slice(0,t==="time"?5:100))}" ${req?"required":""} ${t==="number"?'step="any" min="0"':""}></label>`}).join("")}
-  ${!record&&isOwner()&&(type==="member"||type==="staff")?'<div class="wide card" style="margin:4px 0;padding:14px"><h3 style="margin:0 0 6px">Login access (optional)</h3><p class="muted">Create their gym app login now. Leave both fields blank to add only the record.</p>${type==="staff"?'<label class="field"><span>Account access</span><select name="login_role"><option value="staff">Staff login</option><option value="owner">Owner login</option></select></label>':'<input type="hidden" name="login_role" value="member">'}<label class="field"><span>Login username</span><input name="login_username" type="text" autocomplete="off" placeholder="Choose username" maxlength="64"></label><label class="field"><span>Login password</span><input name="login_password" type="password" autocomplete="new-password" placeholder="At least 8 characters" minlength="8" maxlength="128"></label><small class="muted">Choose Member, Staff or Owner access. Password is securely stored and cannot be viewed later.</small></div>':''}
+  ${!record&&isOwner()&&(type==="member"||type==="staff")?`<div class="wide card" style="margin:4px 0;padding:14px"><h3 style="margin:0 0 6px">Login access (optional)</h3><p class="muted">Create their gym app login now. Leave both fields blank to add only the record.</p>${type==="staff"?'<label class="field"><span>Account access</span><select name="login_role"><option value="staff">Staff login</option><option value="owner">Owner login</option></select></label>':'<input type="hidden" name="login_role" value="member">'}<label class="field"><span>Login username</span><input name="login_username" type="text" autocomplete="off" placeholder="Choose username" maxlength="64"></label><label class="field"><span>Login password</span><input name="login_password" type="password" autocomplete="new-password" placeholder="At least 8 characters" minlength="8" maxlength="128"></label><small class="muted">Choose Member, Staff or Owner access. Password is securely stored and cannot be viewed later.</small></div>`:''}
   <div class="form-actions"><button type="button" class="btn" id="cancelForm">Cancel</button><button class="btn primary" type="submit">Save ${cfg.label}</button></div></form>`;
  $("modal").classList.remove("hidden");
  $("cancelForm").onclick=closeModal;
@@ -1044,6 +1108,7 @@ async function saveForm(e,type){
  try{
    if(type==="payment"&&!editing)values.recorded_by=S.user?.id||null;
  if(type==="expense"&&!editing)values.created_by=S.user?.id||null;
+ if(!editing&&S.gym?.id)values.gym_id=S.gym.id;
  const q=editing?sb.from(cfg.table).update(values).eq("id",editing.id).select(type==="staff"?"id":"*").single()
                   :sb.from(cfg.table).insert(values).select(type==="staff"?"id":"*").single();
    const {data,error}=await q;if(error)throw error;
@@ -1055,7 +1120,7 @@ async function saveForm(e,type){
   let initialPaymentError=null;
   if(type==="member"&&!editing&&initialPayment&&initialPayment.total_fee>0){
    const due=Math.max(0,initialPayment.total_fee-initialPayment.amount);
-   const {data:initialRow,error:initialError}=await sb.from("payments").insert({member_id:savedId,total_fee:initialPayment.total_fee,amount:initialPayment.amount,due_amount:due,method:initialPayment.method,payment_type:"Membership fee",payment_status:initialPayment.amount<=0?"Pending":due>0?"Partial":"Full",paid_on:today(),period_start:values.start_date||values.join_date,period_end:values.expiry_date,recorded_by:S.user?.id||null,receipt_no:"7DF-R-"+Date.now().toString(36).toUpperCase(),note:"Initial payment at member registration"}).select().single();
+   const {data:initialRow,error:initialError}=await sb.from("payments").insert({...(S.gym?.id?{gym_id:S.gym.id}:{}),member_id:savedId,total_fee:initialPayment.total_fee,amount:initialPayment.amount,due_amount:due,method:initialPayment.method,payment_type:"Membership fee",payment_status:initialPayment.amount<=0?"Pending":due>0?"Partial":"Full",paid_on:today(),period_start:values.start_date||values.join_date,period_end:values.expiry_date,recorded_by:S.user?.id||null,receipt_no:"7DF-R-"+Date.now().toString(36).toUpperCase(),note:"Initial payment at member registration"}).select().single();
    if(initialError)initialPaymentError=initialError;else S.data.payments.push(initialRow);
   }
   closeModal();render();toast(initialPaymentError?"Member saved; initial payment needs attention":"Member saved ✓");
@@ -1063,9 +1128,10 @@ async function saveForm(e,type){
   if(!editing&&(type==="member"||type==="staff")&&(loginUsername||loginPassword)){
    if(!loginUsername||!loginPassword){alert((type==="member"?"Member":"Staff")+" record saved, but login was not created. Enter both username and password when adding the record.");}
    else{
-    const {data:loginData,error:loginError}=await sb.functions.invoke("owner-provision-login",{body:{gym_id:"7daysfitness@863",username:loginUsername,password:loginPassword,role:(type==="member"?"member":(formRaw.login_role||"staff")),record_id:savedId,full_name:values.name}});
-    if(loginError||!loginData?.success){alert("Record saved, but login creation failed: "+(loginData?.error||loginError?.message||"Please create the login again from the owner tools."));}
-    else{await loadAll(false);toast(type==="member"?"Member and login created ✓":"Staff and login created ✓");}
+    try{
+     await invokeFn("account-admin",{action:"create_account",username:loginUsername,password:loginPassword,role:(type==="member"?"member":(formRaw.login_role||"staff")),record_id:savedId,full_name:values.name});
+     await loadAll(false);render();toast(type==="member"?"Member and login created ✓":"Staff and login created ✓");
+    }catch(loginErr){alert("Record saved, but login creation failed: "+loginErr.message+". Create it from Accounts.");}
    }
   }
   if(type==="payment")showReceipt(savedId);
@@ -1079,7 +1145,8 @@ async function deleteRecord(type,id,name){
  render();toast("Deleted");
 }
 async function insertRow(table,row,col){
- const {data,error}=await sb.from(table).insert(row).select().single();if(error)throw error;S.data[col].push(data);return data;
+ const payload={...(S.gym?.id?{gym_id:S.gym.id}:{}),...row};
+ const {data,error}=await sb.from(table).insert(payload).select().single();if(error)throw error;S.data[col].push(data);return data;
 }
 async function updateRow(table,id,patch,col){
  const {data,error}=await sb.from(table).update(patch).eq("id",id).select().single();if(error)throw error;
@@ -1125,20 +1192,54 @@ document.addEventListener("click",async e=>{
  if(posRemove){S.posCart=S.posCart.filter(x=>x.item_id!==posRemove.dataset.posRemove);render();return}
  if(e.target.closest("[data-close-sale]")){closeModal();return}
  const nav=e.target.closest("[data-nav]");if(nav){S.page=nav.dataset.nav;S.search="";render();window.scrollTo(0,0);return}
- const revoke=e.target.closest("[data-revoke-staff]");if(revoke){
-  if(!confirm("Remove this person's Staff access? Their staff history will be retained, but their Staff permissions will be disabled."))return;
-  revoke.disabled=true;revoke.textContent="Removing…";
-  try{const {error}=await sb.rpc("owner_revoke_staff",{p_user_id:revoke.dataset.revokeStaff});if(error)throw error;
-   await loadAll(false);render();toast("Staff access removed ✓");
-  }catch(err){alert(err.message);revoke.disabled=false;revoke.textContent="Remove Staff access"}
+ const refreshGyms=e.target.closest("[data-refresh-gyms]");if(refreshGyms){refreshGyms.disabled=true;await fetchGyms();render();return}
+ const refreshAccounts=e.target.closest("[data-refresh-accounts]");if(refreshAccounts){refreshAccounts.disabled=true;await fetchAccounts();render();return}
+ const enterGym=e.target.closest("[data-enter-gym]");if(enterGym){
+  enterGym.disabled=true;enterGym.textContent="Entering…";
+  try{
+   await invokeFn("gym-admin",{action:"switch_gym",gym_id:enterGym.dataset.enterGym});
+   const {error}=await sb.auth.refreshSession();if(error)throw error;
+   stashLoginContext({gym:{id:enterGym.dataset.enterGym,code:enterGym.dataset.gymCode||"",name:enterGym.dataset.gymName||""},username:S.username,role:S.role,must_change_password:false});
+   location.reload();
+  }catch(err){alert("Could not enter gym: "+err.message);enterGym.disabled=false;enterGym.textContent="Enter gym"}
   return;
  }
- const appoint=e.target.closest("[data-appoint-staff]");if(appoint){
-  if(!confirm("Appoint this person as Staff? They will receive Staff access to the gym software."))return;
-  appoint.disabled=true;appoint.textContent="Appointing…";
-  try{const {error}=await sb.rpc("owner_appoint_staff",{p_user_id:appoint.dataset.appointStaff});if(error)throw error;
-   await loadAll(false);render();toast("Staff appointment completed ✓");
-  }catch(err){alert(err.message);appoint.disabled=false;appoint.textContent="Appoint as Staff"}
+ const gymToggle=e.target.closest("[data-gym-toggle]");if(gymToggle){
+  const makeActive=gymToggle.dataset.gymActive!=="1";
+  if(!confirm((makeActive?"Activate":"Deactivate")+" "+(gymToggle.dataset.gymName||"this gym")+"?"))return;
+  gymToggle.disabled=true;
+  try{
+   await invokeFn("gym-admin",{action:"update_gym",gym_id:gymToggle.dataset.gymToggle,name:gymToggle.dataset.gymName||"",gym_code:gymToggle.dataset.gymCode||"",status:makeActive?"active":"suspended"});
+   await fetchGyms();render();toast(makeActive?"Gym activated ✓":"Gym deactivated");
+  }catch(err){alert(err.message);gymToggle.disabled=false}
+  return;
+ }
+ const createGymOwner=e.target.closest("[data-create-gym-owner]");if(createGymOwner){
+  showModal("Create owner — "+(createGymOwner.dataset.gymName||"gym"),`<form id="createGymOwnerForm" class="form-grid">
+   <input type="hidden" name="gym_id" value="${esc(createGymOwner.dataset.createGymOwner)}">
+   <label class="field wide"><span>Owner full name</span><input name="full_name" required maxlength="100" placeholder="Owner name"></label>
+   <label class="field"><span>Username</span><input name="username" required minlength="3" maxlength="64" autocomplete="off" placeholder="Choose username"></label>
+   <label class="field"><span>Password</span><input name="password" type="password" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="At least 8 characters"></label>
+   <p class="muted wide">Passwords are stored securely and are never displayed later.</p>
+   <div class="form-actions"><button type="button" class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" type="submit">Create owner</button></div></form>`);
+  return;
+ }
+ const resetAccount=e.target.closest("[data-reset-account]");if(resetAccount){
+  showModal("Reset password — "+(resetAccount.dataset.accountLabel||"account"),`<form id="resetAccountPasswordForm" class="form-grid">
+   <input type="hidden" name="account_id" value="${esc(resetAccount.dataset.resetAccount)}">
+   <label class="field wide"><span>New password</span><input name="password" type="password" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="At least 8 characters"></label>
+   <p class="muted wide">The existing password is never shown. Share the new password with the account holder directly.</p>
+   <div class="form-actions"><button type="button" class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" type="submit">Reset password</button></div></form>`);
+  return;
+ }
+ const accountToggle=e.target.closest("[data-account-toggle]");if(accountToggle){
+  const makeActive=accountToggle.dataset.accountActive!=="1";
+  if(!confirm((makeActive?"Activate":"Deactivate")+" account "+(accountToggle.dataset.accountLabel||"")+"?"))return;
+  accountToggle.disabled=true;
+  try{
+   await invokeFn("account-admin",{action:"set_active",account_id:accountToggle.dataset.accountToggle,is_active:makeActive});
+   await fetchAccounts();render();toast(makeActive?"Account activated ✓":"Account deactivated");
+  }catch(err){alert(err.message);accountToggle.disabled=false}
   return;
  }
  const add=e.target.closest("[data-add]");if(add){openForm(add.dataset.add,null,add.dataset.member?{member_id:add.dataset.member}:add.dataset.staff?(()=>{const st=S.data.staff.find(x=>x.id===add.dataset.staff),c=st?salaryCalc(st):{};return{staff_id:add.dataset.staff,amount:c.net??"",gross_amount:c.gross??"",deduction_amount:c.deduction??"",half_days:c.half??"",absent_days:c.absent??"",salary_month:today().slice(0,7),paid_on:today()}})():S.prefill);S.prefill={};return}
@@ -1150,7 +1251,6 @@ document.addEventListener("click",async e=>{
    closeModal();render();toast(sdt.dataset.dayType+" marked ✓")}catch(err){alert(err.message)}return}
  const wt=e.target.closest("[data-website-trainer]");if(wt)return websiteTrainerForm(wt.dataset.websiteTrainer);
  const sd=e.target.closest("[data-staff-detail]");if(sd)return staffDetail(sd.dataset.staffDetail);
- const linkMember=e.target.closest("[data-link-member]");if(linkMember)return linkMemberAccountForm(linkMember.dataset.linkMember);
  const md=e.target.closest("[data-member-detail]");if(md)return memberDetail(md.dataset.memberDetail);
  const rn=e.target.closest("[data-renew]");if(rn)return renewForm(rn.dataset.renew);
  const fz=e.target.closest("[data-freeze]");if(fz)return freezeMember(fz.dataset.freeze,false);
@@ -1222,32 +1322,85 @@ document.addEventListener("submit",async e=>{
  if(e.target.id==="websiteSettingsForm"){e.preventDefault();const v=Object.fromEntries(new FormData(e.target).entries());delete v.hero_image_file;
    v.show_management_menu=!!e.target.elements.show_management_menu.checked;
    try{const hf=e.target.elements.hero_image_file?.files?.[0];if(hf)v.hero_image_url=await uploadWebsiteImage(hf,"hero");
-    const {data,error}=await sb.from("settings").upsert({id:1,...v}).select().single();if(error)throw error;S.data.settings=data;
+    S.data.settings=await saveSettings(v);
     try{localStorage.setItem("7df_show_management_menu",v.show_management_menu?"1":"0")}catch(_){}
     render();toast("Website saved ✓ — public pages updated")}catch(err){alert(err.message+" — run updated supabase/schema.sql first.")}}
   if(e.target.id==="websiteTrainerForm"){e.preventDefault();const v=Object.fromEntries(new FormData(e.target).entries());
    try{const pf=e.target.elements.photo_file?.files?.[0];if(pf)v.photo_url=await uploadWebsiteImage(pf,"trainers");
     const {error}=await sb.rpc("save_website_trainer",{p_id:e.target.dataset.id||null,p_name:v.name,p_role:v.role||"Trainer",p_specialty:v.specialty||null,p_bio:v.bio||null,p_photo_url:v.photo_url||null,p_is_public:!!e.target.elements.is_public.checked,p_status:e.target.elements.is_active.checked?"Active":"Inactive",p_website_sort:v.website_sort?Number(v.website_sort):null});
     if(error)throw error;await loadAll(false);closeModal();render();toast("Trainer saved ✓ — website updated")}catch(err){alert(err.message+" — run updated supabase/schema.sql first.")}}
- if(e.target.id==="ownerAccountForm"){e.preventDefault();
+ if(e.target.id==="createGymForm"){e.preventDefault();
+  const form=e.target,v=Object.fromEntries(new FormData(form).entries()),btn=form.querySelector('[type="submit"]');
+  btn.disabled=true;btn.textContent="Creating gym…";
+  try{
+   await invokeFn("gym-admin",{action:"create_gym",name:String(v.name||"").trim(),gym_code:String(v.gym_code||"").trim().toLowerCase(),
+    owner:{username:String(v.owner_username||"").trim().toLowerCase(),password:String(v.owner_password||""),full_name:String(v.owner_full_name||"").trim()}});
+   form.reset();await fetchGyms();render();toast("Gym and first owner created ✓");
+  }catch(err){alert(err.message)}finally{btn.disabled=false;btn.textContent="Create gym + owner"}
+  return;
+ }
+ if(e.target.id==="createGymOwnerForm"){e.preventDefault();
+  const form=e.target,v=Object.fromEntries(new FormData(form).entries()),btn=form.querySelector('[type="submit"]');
+  btn.disabled=true;btn.textContent="Creating owner…";
+  try{
+   await invokeFn("gym-admin",{action:"create_owner",gym_id:v.gym_id,username:String(v.username||"").trim().toLowerCase(),password:String(v.password||""),full_name:String(v.full_name||"").trim()});
+   closeModal();toast("Owner login created ✓ — username: "+String(v.username||"").trim().toLowerCase());
+  }catch(err){alert(err.message);btn.disabled=false;btn.textContent="Create owner"}
+  return;
+ }
+ if(e.target.id==="createRecordLoginForm"){e.preventDefault();
+  const form=e.target,v=Object.fromEntries(new FormData(form).entries()),btn=form.querySelector('[type="submit"]');
+  const [recordRole,recordId]=String(v.record||"").split(/:(.+)/).filter(Boolean);
+  const role=String(v.role||recordRole||"member");
+  if(!recordId)return alert("Select a member or staff record first.");
+  if(recordRole==="member"&&role!=="member")return alert("A member record can only get a Member login. Choose Member as the account role.");
+  if(recordRole==="staff"&&role==="member")return alert("A staff record needs a Staff or Owner login. Choose Staff or Owner as the account role.");
+  const record=recordRole==="member"?S.data.members.find(m=>String(m.id)===String(recordId)):S.data.staff.find(s=>String(s.id)===String(recordId));
+  btn.disabled=true;btn.textContent="Creating login…";
+  try{
+   await invokeFn("account-admin",{action:"create_account",username:String(v.username||"").trim().toLowerCase(),password:String(v.password||""),full_name:record?.name||"",role,record_id:recordId});
+   form.reset();await loadAll(false);render();toast("Login created ✓ — Gym ID: "+(S.gym?.code||"")+" · username: "+String(v.username||"").trim().toLowerCase());
+  }catch(err){alert(err.message)}finally{btn.disabled=false;btn.textContent="Create login"}
+  return;
+ }
+ if(e.target.id==="createOwnerAccountForm"||e.target.id==="ownerAccountForm"){e.preventDefault();
   const form=e.target,v=Object.fromEntries(new FormData(form).entries()),btn=form.querySelector('[type="submit"]');
   btn.disabled=true;btn.textContent="Creating owner login…";
   try{
-   const {data,error}=await sb.functions.invoke("owner-create-account",{body:{gym_id:"7daysfitness@863",username:String(v.username||"").trim().toLowerCase(),password:String(v.password||""),full_name:String(v.full_name||"7 Days Fitness Owner").trim()}});
-   if(error){let detail=data?.error||"";try{if(!detail&&error.context?.json){const body=await error.context.json();detail=body?.error||""}}catch(_){}throw new Error(detail||"Owner account could not be created.")}
-   if(!data?.success)throw new Error(data?.error||"Owner account could not be created.");
-   form.reset();toast("Second owner login created ✓ — username: "+data.username);
-   alert("Owner login created successfully.\\nGym ID: 7daysfitness@863\\nUsername: "+data.username+"\\nPassword: the one you entered");
+   const username=String(v.username||"").trim().toLowerCase();
+   await invokeFn("account-admin",{action:"create_account",username,password:String(v.password||""),full_name:String(v.full_name||"").trim()||((S.gym?.name||"Gym")+" Owner"),role:"owner",record_id:null});
+   form.reset();await fetchAccounts();render();toast("Owner login created ✓ — username: "+username);
+   alert("Owner login created successfully.\nGym ID: "+(S.gym?.code||"")+"\nUsername: "+username+"\nPassword: the one you entered");
   }catch(err){alert(err.message)}finally{btn.disabled=false;btn.textContent="Create owner login"}
+  return;
+ }
+ if(e.target.id==="resetAccountPasswordForm"){e.preventDefault();
+  const form=e.target,v=Object.fromEntries(new FormData(form).entries()),btn=form.querySelector('[type="submit"]');
+  btn.disabled=true;btn.textContent="Resetting…";
+  try{
+   await invokeFn("account-admin",{action:"reset_password",account_id:v.account_id,password:String(v.password||"")});
+   closeModal();toast("Password reset ✓ — share the new password with the account holder");
+  }catch(err){alert(err.message);btn.disabled=false;btn.textContent="Reset password"}
+  return;
+ }
+ if(e.target.id==="changeOwnPasswordForm"){e.preventDefault();
+  const form=e.target,v=Object.fromEntries(new FormData(form).entries()),btn=form.querySelector('[type="submit"]');
+  btn.disabled=true;btn.textContent="Changing password…";
+  try{
+   await invokeFn("account-admin",{action:"change_own_password",current_password:String(v.current_password||""),password:String(v.password||"")});
+   S.mustChangePassword=false;
+   const ctx=readLoginContext();if(ctx)stashLoginContext({...ctx,must_change_password:false});
+   form.reset();render();toast("Password changed ✓");
+  }catch(err){alert(err.message)}finally{btn.disabled=false;btn.textContent=S.mustChangePassword?"Change password & continue":"Change my password"}
   return;
  }
  if(e.target.id==="settingsForm"){e.preventDefault();const v=Object.fromEntries(new FormData(e.target).entries());
   try{
-   const {data,error}=await sb.from("settings").upsert({id:1,...v}).select().single();if(error)throw error;S.data.settings=data;
+   S.data.settings=await saveSettings(v);
    render();toast("Settings saved ✓ — website updated")}catch(err){alert(err.message)}}
  if(e.target.id==="managementMenuForm"){e.preventDefault();const show=new FormData(e.target).get("show_management_menu")==="on";
   try{
-   const {data,error}=await sb.from("settings").upsert({id:1,show_management_menu:show}).select().single();if(error)throw error;S.data.settings=data;
+   S.data.settings=await saveSettings({show_management_menu:show});
    try{localStorage.setItem("7df_show_management_menu",show?"1":"0")}catch(_){}
    render();toast(show?"Website Menu button visible ✓":"Website Menu button hidden ✓")}catch(err){alert(err.message+" — run updated supabase/schema.sql first.")}}
  if(e.target.id==="profileSetupForm"){e.preventDefault();
@@ -1274,17 +1427,26 @@ document.addEventListener("submit",async e=>{
    render();toast("Profile saved ✓")}catch(err){alert(err.message)}}
 });
 
+async function saveSettings(values){
+ if(!S.gym?.id)throw new Error("No gym is selected. Enter a gym first, then save settings.");
+ const {data:updated,error:updateError}=await sb.from("settings").update(values).eq("gym_id",S.gym.id).select().maybeSingle();
+ if(updateError)throw updateError;
+ if(updated)return updated;
+ const {data:inserted,error:insertError}=await sb.from("settings").insert({gym_id:S.gym.id,...values}).select().single();
+ if(insertError)throw insertError;
+ return inserted;
+}
 /* ---------- Loading / auth ---------- */
 async function loadAll(show=true){
  if(S.role==="gate"){if(show)render();return}
+ if(isSuper()&&!S.gym?.id){await fetchGyms();if(show)render();return}
  const q=(t,order="created_at")=>sb.from(t).select("*").order(order,{ascending:true});
- const jobs={settings:sb.from("settings").select("*").eq("id",1).maybeSingle()};
+ const jobs={settings:S.gym?.id?sb.from("settings").select("*").eq("gym_id",S.gym.id).maybeSingle():Promise.resolve({data:null,error:null})};
  if(isOwner()){
   Object.assign(jobs,{
    plans:q("plans"),classes:q("classes"),notices:q("notices"),
    workoutPlans:q("workout_plans"),dietPlans:q("diet_plans"),
    bodyMeasurements:q("body_measurements","measured_on"),progressPhotos:q("progress_photos","taken_on"),
-   people:sb.from("profiles").select("*").order("created_at",{ascending:false}),
    directory:sb.rpc("member_assigned_trainer"),members:q("members"),payments:q("payments","paid_on"),attendance:q("attendance","checkin_date"),
    bookings:q("class_bookings","booking_date"),leads:q("leads"),tasks:q("tasks"),
    events:q("membership_events"),notifications:q("notifications"),freezeRequests:q("member_freeze_requests"),
@@ -1339,34 +1501,55 @@ async function loadAll(show=true){
    }else S.data.members=summaries;
    return
   }
-  S.data[k]=k==="settings"?(r.data||{gym_name:"7DaysFitness"}):k==="staff"&&S.role==="staff"?(r.data?[r.data]:[]):(r.data||[])});
+  S.data[k]=k==="settings"?(r.data||{gym_name:S.gym?.name||"7DaysFitness",show_management_menu:true}):k==="staff"&&S.role==="staff"?(r.data?[r.data]:[]):(r.data||[])});
  if(S.role==="staff"&&hasPerm("can_view_salary")&&S.data.staff[0]){
   const {data:ownSalary,error:salaryError}=await sb.rpc("my_staff_salary");
   if(!salaryError)S.data.staff[0].salary=ownSalary;
   else errors.push("salary permission: "+salaryError.message);
  }
- if(isOwner()){S.data.directory=S.data.staff;S.data.people=S.data.people||[]}
+ if(isOwner()){S.data.directory=S.data.staff;await fetchAccounts();if(isSuper())await fetchGyms()}
  if(S.role==="staff"&&hasPerm("website")){const wt=await sb.rpc("list_website_trainers");if(!wt.error)S.data.websiteTrainers=wt.data||[]}
  if(errors.length){$("setupBanner").innerHTML="<b>Database setup incomplete.</b> Run <code>supabase/schema.sql</code> in Supabase SQL Editor, then sign in again.<br>"+esc(errors.join(" · "));
   $("setupBanner").classList.remove("hidden")}else $("setupBanner").classList.add("hidden");
+ if(S.data.settings?.gym_name&&S.gym)S.gym={...S.gym,name:S.data.settings.gym_name};
  if(show)render();
 }
 async function enterApp(){
  $("loginScreen").classList.add("hidden");$("appShell").classList.remove("hidden");render();
 }
+function showLogin(message=""){
+ $("appShell").classList.add("hidden");$("loginScreen").classList.remove("hidden");
+ if(message){$("loginError").textContent=message;$("loginError").classList.remove("hidden")}
+}
 async function init(){
- if(!sb){$("loginScreen").classList.remove("hidden");$("loginError").textContent="Could not load the sign-in library. Check internet and refresh.";$("loginError").classList.remove("hidden");return}
+ if(!sb){showLogin("Could not load the sign-in library. Check internet and refresh.");return}
+ sb.auth.onAuthStateChange(event=>{
+  if(event==="SIGNED_OUT"){clearLoginContext();S.user=null;S.profile=null;S.gym=null;S.username=null;showLogin()}
+ });
  const {data:{session},error}=await sb.auth.getSession();
- if(error){$("loginScreen").classList.remove("hidden");$("loginError").textContent=error.message;$("loginError").classList.remove("hidden");return}
- if(!session){$("loginScreen").classList.remove("hidden");$("appShell").classList.add("hidden");return}
+ if(error){showLogin(error.message);return}
+ if(!session){showLogin();return}
  S.user=session.user;
+ const meta=session.user.app_metadata||{};
+ const ctx=readLoginContext()||{};
  const {data:profile,error:profileError}=await sb.from("profiles").select("*").eq("id",S.user.id).maybeSingle();
- if(profileError||!profile){
-  $("loginScreen").classList.remove("hidden");$("loginError").textContent=profileError?.message||"Your account profile was not created. Please contact the gym owner."; $("loginError").classList.remove("hidden");return;
+ const metaRole=meta.super_admin===true?"super_admin":(meta.role||null);
+ if((profileError||!profile)&&!metaRole){
+  showLogin(profileError?.message||"Your account profile was not created. Please contact the gym owner.");return;
  }
- S.profile=profile;S.role=profile.role||"member";
- S.page="overview";
- S.mustCompleteProfile=!profile.profile_completed&&S.role!=="owner";
+ S.profile=profile||null;
+ S.role=metaRole||ctx.role||profile?.role||"member";
+ const metaGymId=meta.gym_id||null;
+ const ctxGym=ctx.gym&&(!metaGymId||String(ctx.gym.id)===String(metaGymId))?ctx.gym:null;
+ S.gym=(metaGymId||meta.gym_code||ctxGym)?{
+  id:metaGymId||ctxGym?.id||profile?.gym_id||null,
+  code:meta.gym_code||ctxGym?.code||ctxGym?.gym_code||"",
+  name:ctxGym?.name||ctxGym?.gym_name||profile?.gym_name||""
+ }:null;
+ S.username=meta.username||ctx.username||profile?.username||null;
+ S.mustChangePassword=meta.must_change_password===true||profile?.must_change_password===true||(meta.must_change_password===undefined&&profile?.must_change_password===undefined&&ctx.must_change_password===true);
+ S.page=isSuper()&&!S.gym?.id?"global":"overview";
+ S.mustCompleteProfile=!!profile&&!profile.profile_completed&&!isOwner();
  await enterApp();await loadAll();
 }
 $("passwordLoginForm").addEventListener("submit",async e=>{
@@ -1375,18 +1558,18 @@ $("passwordLoginForm").addEventListener("submit",async e=>{
  const btn=$("passwordLoginBtn");btn.disabled=true;btn.textContent="Signing in…";$("loginError").classList.add("hidden");
  try{
   if(!gymId||!username||!password)throw new Error("Enter your gym ID, username and password.");
-  const {data,error}=await sb.functions.invoke("gym-login",{body:{gym_id:gymId,username,password}});
-  if(error){
-   let detail=data?.error||"";
-   try{if(!detail&&error.context?.json){const body=await error.context.json();detail=body?.error||""}}catch(_){}
-   throw new Error(detail||"Sign-in service is unavailable. Please try again.");
-  }
+  const data=await invokeFn("gym-login",{gym_id:gymId,username,password});
   if(!data?.access_token||!data?.refresh_token)throw new Error(data?.error||"Sign-in could not be completed.");
+  S.gym=data.gym?{id:gymIdOf(data.gym),code:gymCodeOf(data.gym)||gymId,name:gymNameOf(data.gym)}:{id:null,code:gymId,name:""};
+  S.username=data.username||username;
+  S.role=data.role||"member";
+  S.mustChangePassword=data.must_change_password===true;
+  stashLoginContext({gym:S.gym,username:S.username,role:S.role,must_change_password:S.mustChangePassword});
   const {error:sessionError}=await sb.auth.setSession({access_token:data.access_token,refresh_token:data.refresh_token});
   if(sessionError)throw sessionError;
   location.reload();
  }catch(err){$("loginError").textContent=err.message||"Sign-in failed. Check your details and try again.";$("loginError").classList.remove("hidden");btn.disabled=false;btn.textContent="Sign in"}
 });
-$("signOutBtn").onclick=async()=>{await sb.auth.signOut();location.reload()};
+$("signOutBtn").onclick=async()=>{clearLoginContext();await sb.auth.signOut();location.reload()};
 
 init();

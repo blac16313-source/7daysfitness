@@ -10,7 +10,7 @@
     <h2>Welcome to your gym.</h2>
     <p class="muted">Sign in with the username and password provided by your gym.</p>
     <form id="passwordLoginForm" class="form-grid">
-      <label class="field wide"><span>Gym ID</span><input name="gym_id" autocomplete="organization" placeholder="e.g. 7daysfitness" required></label>
+      <label class="field wide"><span>Gym ID</span><input name="gym_id" autocomplete="organization" placeholder="e.g. 7daysfitness@863" required></label>
       <label class="field wide"><span>Username</span><input name="username" autocomplete="username" placeholder="Your assigned username" required></label>
       <label class="field wide"><span>Password</span><input name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required></label>
       <div class="form-actions"><button class="btn primary big wide" id="passwordLoginBtn" type="submit">Sign in</button></div>
@@ -22,7 +22,7 @@
   <aside class="sidebar">
     <div class="brand"><div class="brand-icon">7</div><div><strong id="gymName">7DaysFitness</strong><small id="roleLabel">GYM MANAGEMENT</small></div></div>
     <nav id="nav"></nav>
-    <div class="sidebar-bottom"><strong id="sideName">—</strong><br><span id="sideRole">—</span><br><a href="#" onclick="install7DaysFitness();return false">⬇ Install software</a></div>
+    <div class="sidebar-bottom"><strong id="sideName">—</strong><br><span id="sideRole">—</span><br><a href="#" id="installLink" onclick="install7DaysFitness();return false">⬇ Install software</a></div>
   </aside>
   <main class="main">
     <header class="topbar">
@@ -41,5 +41,5 @@
 <div id="toast" class="toast hidden"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
-<script src="config.js"></script><script src="app.js?v=20261230loginfix2"></script>
-<script src="../pwa.js?v=20261226install1"></script></body></html>
+<script src="config.js"></script><script src="app.js?v=20261230multigym1"></script>
+<script src="../pwa.js?v=20261230multigym1"></script></body></html>
