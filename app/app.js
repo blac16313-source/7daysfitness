@@ -1339,12 +1339,19 @@ async function init(){
  S.mustCompleteProfile=!profile.profile_completed&&S.role!=="owner";
  await enterApp();await loadAll();
 }
-$("googleLoginBtn").addEventListener("click",async()=>{
- const btn=$("googleLoginBtn");btn.disabled=true;btn.textContent="Connecting to Google…";
- $("loginError").classList.add("hidden");
- const redirectTo=window.location.origin+window.location.pathname;
- const {error}=await sb.auth.signInWithOAuth({provider:"google",options:{redirectTo}});
- if(error){$("loginError").textContent="Google sign-in failed: "+error.message;$("loginError").classList.remove("hidden");btn.disabled=false;btn.textContent="Continue with Google"}
+$("passwordLoginForm").addEventListener("submit",async e=>{
+ e.preventDefault();
+ const form=e.currentTarget,fd=new FormData(form),gymId=String(fd.get("gym_id")||"").trim().toLowerCase(),username=String(fd.get("username")||"").trim(),password=String(fd.get("password")||"");
+ const btn=$("passwordLoginBtn");btn.disabled=true;btn.textContent="Signing in…";$("loginError").classList.add("hidden");
+ try{
+  if(!gymId||!username||!password)throw new Error("Enter your gym ID, username and password.");
+  if(gymId!=="7daysfitness")throw new Error("This gym ID is not activated yet.");
+  const loginEmail=username.includes("@")?username:"";
+  if(!loginEmail)throw new Error("This login currently requires the account email as the username. Gym usernames will be enabled with the secure account-provisioning service.");
+  const {error}=await sb.auth.signInWithPassword({email:loginEmail,password});
+  if(error)throw error;
+  location.reload();
+ }catch(err){$("loginError").textContent=err.message||"Sign-in failed. Check your details and try again.";$("loginError").classList.remove("hidden");btn.disabled=false;btn.textContent="Sign in"}
 });
 $("signOutBtn").onclick=async()=>{await sb.auth.signOut();location.reload()};
 
