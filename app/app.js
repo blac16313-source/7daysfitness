@@ -1341,11 +1341,11 @@ async function init(){
 }
 $("passwordLoginForm").addEventListener("submit",async e=>{
  e.preventDefault();
- const form=e.currentTarget,fd=new FormData(form),gymId=String(fd.get("gym_id")||"").trim().toLowerCase(),username=String(fd.get("username")||"").trim().toLowerCase(),password=String(fd.get("password")||"");
+ const form=e.currentTarget,fd=new FormData(form),gymId=String(fd.get("gym_id")||"").trim().toLowerCase(),username=String(fd.get("username")||"").trim().toLowerCase();
  const btn=$("passwordLoginBtn");btn.disabled=true;btn.textContent="Signing in…";$("loginError").classList.add("hidden");
  try{
-  if(!gymId||!username||!password)throw new Error("Enter your gym ID, username and password.");
-  const {data,error}=await sb.functions.invoke("gym-login",{body:{gym_id:gymId,username,password}});
+  if(!gymId||!username)throw new Error("Enter your gym ID and username.");
+  const {data,error}=await sb.functions.invoke("gym-login",{body:{gym_id:gymId,username}});
   if(error){
    let detail=data?.error||"";
    try{if(!detail&&error.context?.json){const body=await error.context.json();detail=body?.error||""}}catch(_){}
