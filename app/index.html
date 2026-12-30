@@ -8,10 +8,11 @@
   <div class="login-box">
     <div class="brand"><div class="brand-icon">7</div><div><strong id="loginGymName">7DaysFitness</strong><small>GYM MANAGEMENT</small></div></div>
     <h2>Welcome to your gym.</h2>
-    <p class="muted">Temporary testing access · use your gym ID and assigned username.</p>
+    <p class="muted">Sign in with the username and password provided by your gym.</p>
     <form id="passwordLoginForm" class="form-grid">
       <label class="field wide"><span>Gym ID</span><input name="gym_id" autocomplete="organization" placeholder="e.g. 7daysfitness" required></label>
       <label class="field wide"><span>Username</span><input name="username" autocomplete="username" placeholder="Your assigned username" required></label>
+      <label class="field wide"><span>Password</span><input name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required></label>
       <div class="form-actions"><button class="btn primary big wide" id="passwordLoginBtn" type="submit">Sign in</button></div>
     </form>
     <p id="loginError" class="error hidden"></p>
