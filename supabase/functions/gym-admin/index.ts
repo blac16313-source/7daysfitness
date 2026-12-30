@@ -40,7 +40,7 @@ function asString(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
-const USERNAME_RE = /^[A-Za-z0-9._-]{2,64}$/;
+const USERNAME_RE = /^[A-Za-z0-9._-]{1,32}(@[A-Za-z0-9._-]{1,31})?$/;
 const GYM_CODE_RE = /^[A-Za-z0-9][A-Za-z0-9@._-]{1,63}$/;
 const GYM_STATUSES = ["active", "suspended", "pending"];
 
@@ -308,7 +308,7 @@ Deno.serve(async (req: Request) => {
           return json({ error: "A gym name and valid gym code are required" }, 400);
         }
         if (!USERNAME_RE.test(ownerUsername)) {
-          return json({ error: "Owner username must be 2-64 letters, numbers, dots, dashes or underscores" }, 400);
+          return json({ error: "Owner username must be letters, numbers, dots, dashes or underscores, optionally with one @ (like name@owner1)" }, 400);
         }
         if (ownerPassword.length < 8) {
           return json({ error: "Owner password must be at least 8 characters" }, 400);
@@ -425,7 +425,7 @@ Deno.serve(async (req: Request) => {
         const fullName = asString(body.full_name) || username;
         if (!gymId) return json({ error: "gym_id is required" }, 400);
         if (!USERNAME_RE.test(username)) {
-          return json({ error: "Username must be 2-64 letters, numbers, dots, dashes or underscores" }, 400);
+          return json({ error: "Username must be letters, numbers, dots, dashes or underscores, optionally with one @ (like name@owner1)" }, 400);
         }
         if (password.length < 8) {
           return json({ error: "Password must be at least 8 characters" }, 400);

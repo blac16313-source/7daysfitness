@@ -15,12 +15,31 @@ const gymIdOf=g=>g?.id||g?.gym_id||null, gymCodeOf=g=>g?.code||g?.gym_code||"", 
 const gymIsActive=g=>g?.is_active!==undefined?!!g.is_active:g?.active!==undefined?!!g.active:!/(inactive|disabled|suspended)/i.test(String(g?.status||"active"));
 const accountIdOf=a=>a?.id||a?.account_id||a?.user_id||null;
 const accountIsActive=a=>a?.is_active!==undefined?!!a.is_active:a?.active!==undefined?!!a.active:!/(inactive|disabled|suspended)/i.test(String(a?.status||"active"));
-async function invokeFn(name,body){
+async function sessionExpired(){
+ clearLoginContext();
+ try{await sb.auth.signOut()}catch(_){}
+ S.user=null;S.profile=null;S.gym=null;S.username=null;
+ showLogin("Your session expired. Please log in again, then retry.");
+ const err=new Error("Your session expired. Please log in again, then retry.");
+ err.sessionExpired=true;
+ return err;
+}
+async function invokeFn(name,body,retried=false){
  const {data,error}=await sb.functions.invoke(name,{body});
- if(error){let detail=data?.error||"";try{if(!detail&&error.context?.json){const b=await error.context.json();detail=b?.error||b?.message||""}}catch(_){}throw new Error(detail||error.message||"Request failed. Please try again.")}
+ if(error){let detail=data?.error||"";try{if(!detail&&error.context?.json){const b=await error.context.json();detail=b?.error||b?.message||""}}catch(_){}
+  // A password change revokes the session server-side; the stored JWT
+  // then fails auth as "Not signed in" while the UI still looks logged
+  // in. Refresh once, retry once, otherwise go cleanly to login.
+  if(name!=="gym-login"&&/not signed in/i.test(detail||"")){
+   if(!retried){const r=await sb.auth.refreshSession().catch(()=>null);
+    if(r?.data?.session)return invokeFn(name,body,true)}
+   throw await sessionExpired();
+  }
+  throw new Error(detail||error.message||"Request failed. Please try again.")}
  if(data?.error)throw new Error(data.error);
  return data;
 }
+function reportErr(err){if(err?.sessionExpired)return;toast(err?.message||"Something went wrong. Please try again.")}
 const listFrom=(data,...keys)=>{if(Array.isArray(data))return data;for(const k of keys)if(Array.isArray(data?.[k]))return data[k];if(Array.isArray(data?.data))return data.data;return[]};
 async function fetchAccounts(){if(!isOwner())return;try{const data=await invokeFn("account-admin",{action:"list_accounts"});S.accounts=listFrom(data,"accounts");S.accountsError=""}catch(err){S.accountsError=err.message||"Could not load accounts."}}
 async function fetchGyms(){if(!isSuper())return;try{const data=await invokeFn("gym-admin",{action:"list_gyms"});S.gyms=listFrom(data,"gyms");S.gymsError=""}catch(err){S.gymsError=err.message||"Could not load gyms."}}
@@ -1201,7 +1220,7 @@ document.addEventListener("click",async e=>{
    const {error}=await sb.auth.refreshSession();if(error)throw error;
    stashLoginContext({gym:{id:enterGym.dataset.enterGym,code:enterGym.dataset.gymCode||"",name:enterGym.dataset.gymName||""},username:S.username,role:S.role,must_change_password:false});
    location.reload();
-  }catch(err){alert("Could not enter gym: "+err.message);enterGym.disabled=false;enterGym.textContent="Enter gym"}
+  }catch(err){reportErr(err);enterGym.disabled=false;enterGym.textContent="Enter gym"}
   return;
  }
  const gymToggle=e.target.closest("[data-gym-toggle]");if(gymToggle){
@@ -1211,7 +1230,7 @@ document.addEventListener("click",async e=>{
   try{
    await invokeFn("gym-admin",{action:"update_gym",gym_id:gymToggle.dataset.gymToggle,name:gymToggle.dataset.gymName||"",gym_code:gymToggle.dataset.gymCode||"",status:makeActive?"active":"suspended"});
    await fetchGyms();render();toast(makeActive?"Gym activated ✓":"Gym deactivated");
-  }catch(err){alert(err.message);gymToggle.disabled=false}
+  }catch(err){reportErr(err);gymToggle.disabled=false}
   return;
  }
  const createGymOwner=e.target.closest("[data-create-gym-owner]");if(createGymOwner){
@@ -1239,7 +1258,7 @@ document.addEventListener("click",async e=>{
   try{
    await invokeFn("account-admin",{action:"set_active",account_id:accountToggle.dataset.accountToggle,is_active:makeActive});
    await fetchAccounts();render();toast(makeActive?"Account activated ✓":"Account deactivated");
-  }catch(err){alert(err.message);accountToggle.disabled=false}
+  }catch(err){reportErr(err);accountToggle.disabled=false}
   return;
  }
  const add=e.target.closest("[data-add]");if(add){openForm(add.dataset.add,null,add.dataset.member?{member_id:add.dataset.member}:add.dataset.staff?(()=>{const st=S.data.staff.find(x=>x.id===add.dataset.staff),c=st?salaryCalc(st):{};return{staff_id:add.dataset.staff,amount:c.net??"",gross_amount:c.gross??"",deduction_amount:c.deduction??"",half_days:c.half??"",absent_days:c.absent??"",salary_month:today().slice(0,7),paid_on:today()}})():S.prefill);S.prefill={};return}
@@ -1336,7 +1355,7 @@ document.addEventListener("submit",async e=>{
    await invokeFn("gym-admin",{action:"create_gym",name:String(v.name||"").trim(),gym_code:String(v.gym_code||"").trim().toLowerCase(),
     owner:{username:String(v.owner_username||"").trim().toLowerCase(),password:String(v.owner_password||""),full_name:String(v.owner_full_name||"").trim()}});
    form.reset();await fetchGyms();render();toast("Gym and first owner created ✓");
-  }catch(err){alert(err.message)}finally{btn.disabled=false;btn.textContent="Create gym + owner"}
+  }catch(err){reportErr(err)}finally{btn.disabled=false;btn.textContent="Create gym + owner"}
   return;
  }
  if(e.target.id==="createGymOwnerForm"){e.preventDefault();
@@ -1345,7 +1364,7 @@ document.addEventListener("submit",async e=>{
   try{
    await invokeFn("gym-admin",{action:"create_owner",gym_id:v.gym_id,username:String(v.username||"").trim().toLowerCase(),password:String(v.password||""),full_name:String(v.full_name||"").trim()});
    closeModal();toast("Owner login created ✓ — username: "+String(v.username||"").trim().toLowerCase());
-  }catch(err){alert(err.message);btn.disabled=false;btn.textContent="Create owner"}
+  }catch(err){reportErr(err);btn.disabled=false;btn.textContent="Create owner"}
   return;
  }
  if(e.target.id==="createRecordLoginForm"){e.preventDefault();
@@ -1360,7 +1379,7 @@ document.addEventListener("submit",async e=>{
   try{
    await invokeFn("account-admin",{action:"create_account",username:String(v.username||"").trim().toLowerCase(),password:String(v.password||""),full_name:record?.name||"",role,record_id:recordId});
    form.reset();await loadAll(false);render();toast("Login created ✓ — Gym ID: "+(S.gym?.code||"")+" · username: "+String(v.username||"").trim().toLowerCase());
-  }catch(err){alert(err.message)}finally{btn.disabled=false;btn.textContent="Create login"}
+  }catch(err){reportErr(err)}finally{btn.disabled=false;btn.textContent="Create login"}
   return;
  }
  if(e.target.id==="createOwnerAccountForm"||e.target.id==="ownerAccountForm"){e.preventDefault();
@@ -1371,7 +1390,7 @@ document.addEventListener("submit",async e=>{
    await invokeFn("account-admin",{action:"create_account",username,password:String(v.password||""),full_name:String(v.full_name||"").trim()||((S.gym?.name||"Gym")+" Owner"),role:"owner",record_id:null});
    form.reset();await fetchAccounts();render();toast("Owner login created ✓ — username: "+username);
    alert("Owner login created successfully.\nGym ID: "+(S.gym?.code||"")+"\nUsername: "+username+"\nPassword: the one you entered");
-  }catch(err){alert(err.message)}finally{btn.disabled=false;btn.textContent="Create owner login"}
+  }catch(err){reportErr(err)}finally{btn.disabled=false;btn.textContent="Create owner login"}
   return;
  }
  if(e.target.id==="resetAccountPasswordForm"){e.preventDefault();
@@ -1380,18 +1399,22 @@ document.addEventListener("submit",async e=>{
   try{
    await invokeFn("account-admin",{action:"reset_password",account_id:v.account_id,password:String(v.password||"")});
    closeModal();toast("Password reset ✓ — share the new password with the account holder");
-  }catch(err){alert(err.message);btn.disabled=false;btn.textContent="Reset password"}
+  }catch(err){reportErr(err);btn.disabled=false;btn.textContent="Reset password"}
   return;
  }
  if(e.target.id==="changeOwnPasswordForm"){e.preventDefault();
   const form=e.target,v=Object.fromEntries(new FormData(form).entries()),btn=form.querySelector('[type="submit"]');
   btn.disabled=true;btn.textContent="Changing password…";
   try{
-   await invokeFn("account-admin",{action:"change_own_password",current_password:String(v.current_password||""),password:String(v.password||"")});
+   const changed=await invokeFn("account-admin",{action:"change_own_password",current_password:String(v.current_password||""),password:String(v.password||"")});
+   if(changed?.access_token&&changed?.refresh_token){
+    const {error:sessionError}=await sb.auth.setSession({access_token:changed.access_token,refresh_token:changed.refresh_token});
+    if(sessionError)throw await sessionExpired();
+   }else if(changed?.session_expired){throw await sessionExpired()}
    S.mustChangePassword=false;
    const ctx=readLoginContext();if(ctx)stashLoginContext({...ctx,must_change_password:false});
    form.reset();render();toast("Password changed ✓");
-  }catch(err){alert(err.message)}finally{btn.disabled=false;btn.textContent=S.mustChangePassword?"Change password & continue":"Change my password"}
+  }catch(err){reportErr(err)}finally{btn.disabled=false;btn.textContent=S.mustChangePassword?"Change password & continue":"Change my password"}
   return;
  }
  if(e.target.id==="settingsForm"){e.preventDefault();const v=Object.fromEntries(new FormData(e.target).entries());

@@ -42,7 +42,7 @@ function asString(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
-const USERNAME_RE = /^[A-Za-z0-9._-]{2,64}$/;
+const USERNAME_RE = /^[A-Za-z0-9._-]{1,32}(@[A-Za-z0-9._-]{1,31})?$/;
 const ROLES = ["owner", "staff", "member"];
 
 // Synthetic login email: <username>@<gym_code sanitised>.local
@@ -207,7 +207,22 @@ Deno.serve(async (req: Request) => {
       await admin.from("super_admin_accounts")
         .update({ must_change_password: false })
         .eq("user_id", caller.id);
-      return json({ ok: true, must_change_password: false });
+      // Updating the password revokes every existing session, including
+      // the caller's — their JWT then fails getUser with "Not signed in"
+      // on the next request. Mint a fresh session (app_metadata gym
+      // context is already stamped on the user) and return it so the
+      // frontend can setSession and stay signed in.
+      const { data: fresh, error: freshError } = await anon.auth
+        .signInWithPassword({ email: caller.email, password: newPassword });
+      if (freshError || !fresh.session) {
+        return json({ ok: true, must_change_password: false, session_expired: true });
+      }
+      return json({
+        ok: true,
+        must_change_password: false,
+        access_token: fresh.session.access_token,
+        refresh_token: fresh.session.refresh_token,
+      });
     }
 
     // Everything else: owner of the JWT gym, or super admin in that gym.
@@ -266,7 +281,7 @@ Deno.serve(async (req: Request) => {
         const role = asString(body.role);
         const recordId = asString(body.record_id) || null;
         if (!USERNAME_RE.test(username)) {
-          return json({ error: "Username must be 2-64 letters, numbers, dots, dashes or underscores" }, 400);
+          return json({ error: "Username must be letters, numbers, dots, dashes or underscores, optionally with one @ (like name@owner1)" }, 400);
         }
         if (password.length < 8) {
           return json({ error: "Password must be at least 8 characters" }, 400);
