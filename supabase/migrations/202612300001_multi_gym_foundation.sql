@@ -96,11 +96,12 @@ begin
     execute format('alter table public.%I add column if not exists gym_id uuid',t);
     execute format('update public.%I set gym_id=$1 where gym_id is null',t) using gym_id_value;
     execute format('alter table public.%I alter column gym_id set not null',t);
-    execute format('alter table public.%I add constraint %I foreign key (gym_id) references public.gyms(id)',t,t||'_gym_id_fkey')
-      where not exists (
-        select 1 from pg_constraint
-        where conname=t||'_gym_id_fkey' and conrelid=to_regclass('public.'||t)
-      );
+    if not exists (
+      select 1 from pg_constraint
+      where conname=t||'_gym_id_fkey' and conrelid=to_regclass('public.'||t)
+    ) then
+      execute format('alter table public.%I add constraint %I foreign key (gym_id) references public.gyms(id)',t,t||'_gym_id_fkey');
+    end if;
     execute format('create index if not exists %I on public.%I(gym_id)',t||'_gym_id_idx',t);
   end loop;
 end $$;
