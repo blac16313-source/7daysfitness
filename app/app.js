@@ -667,7 +667,7 @@ function pageSettings(){
  </form></div>
  <div class="card"><div class="card-head"><div><h2>Owner login accounts</h2><p>Create another owner login for this same gym. The existing owner login will remain unchanged.</p></div></div>
   <form id="ownerAccountForm" class="form-grid">
-   <label class="field"><span>Gym ID</span><input value="7daysfitness@783" readonly></label>
+   <label class="field"><span>Gym ID</span><input value="7daysfitness@863" readonly></label>
    <label class="field"><span>New owner username</span><input name="username" type="text" autocomplete="off" value="7days@suhan797" required minlength="3" maxlength="64"></label>
    <label class="field"><span>New owner password</span><input name="password" type="password" autocomplete="new-password" placeholder="At least 8 characters" required minlength="8" maxlength="128"></label>
    <label class="field"><span>Owner name (optional)</span><input name="full_name" type="text" value="7 Days Fitness Owner" maxlength="100"></label>
@@ -1063,7 +1063,7 @@ async function saveForm(e,type){
   if(!editing&&(type==="member"||type==="staff")&&(loginUsername||loginPassword)){
    if(!loginUsername||!loginPassword){alert((type==="member"?"Member":"Staff")+" record saved, but login was not created. Enter both username and password when adding the record.");}
    else{
-    const {data:loginData,error:loginError}=await sb.functions.invoke("owner-provision-login",{body:{gym_id:"7daysfitness@783",username:loginUsername,password:loginPassword,role:(type==="member"?"member":(formRaw.login_role||"staff")),record_id:savedId,full_name:values.name}});
+    const {data:loginData,error:loginError}=await sb.functions.invoke("owner-provision-login",{body:{gym_id:"7daysfitness@863",username:loginUsername,password:loginPassword,role:(type==="member"?"member":(formRaw.login_role||"staff")),record_id:savedId,full_name:values.name}});
     if(loginError||!loginData?.success){alert("Record saved, but login creation failed: "+(loginData?.error||loginError?.message||"Please create the login again from the owner tools."));}
     else{await loadAll(false);toast(type==="member"?"Member and login created ✓":"Staff and login created ✓");}
    }
@@ -1233,11 +1233,11 @@ document.addEventListener("submit",async e=>{
   const form=e.target,v=Object.fromEntries(new FormData(form).entries()),btn=form.querySelector('[type="submit"]');
   btn.disabled=true;btn.textContent="Creating owner login…";
   try{
-   const {data,error}=await sb.functions.invoke("owner-create-account",{body:{gym_id:"7daysfitness@783",username:String(v.username||"").trim().toLowerCase(),password:String(v.password||""),full_name:String(v.full_name||"7 Days Fitness Owner").trim()}});
+   const {data,error}=await sb.functions.invoke("owner-create-account",{body:{gym_id:"7daysfitness@863",username:String(v.username||"").trim().toLowerCase(),password:String(v.password||""),full_name:String(v.full_name||"7 Days Fitness Owner").trim()}});
    if(error){let detail=data?.error||"";try{if(!detail&&error.context?.json){const body=await error.context.json();detail=body?.error||""}}catch(_){}throw new Error(detail||"Owner account could not be created.")}
    if(!data?.success)throw new Error(data?.error||"Owner account could not be created.");
    form.reset();toast("Second owner login created ✓ — username: "+data.username);
-   alert("Owner login created successfully.\\nGym ID: 7daysfitness@783\\nUsername: "+data.username+"\\nPassword: the one you entered");
+   alert("Owner login created successfully.\\nGym ID: 7daysfitness@863\\nUsername: "+data.username+"\\nPassword: the one you entered");
   }catch(err){alert(err.message)}finally{btn.disabled=false;btn.textContent="Create owner login"}
   return;
  }
