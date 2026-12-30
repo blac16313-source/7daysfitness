@@ -796,3 +796,13 @@ body{background:#eef2f6!important;color:#25364a!important}
  .stat-value{font-size:21px!important}
  .card{padding:12px!important}
 }
+
+/* Dashboard KPI and report tiles are real navigation controls */
+.ggms-kpi,.ggms-tile{
+ width:100%;font:inherit;text-align:left;cursor:pointer;
+ border:0;appearance:none;-webkit-appearance:none;
+ transition:transform .14s ease,filter .14s ease,box-shadow .14s ease;
+}
+.ggms-kpi:hover,.ggms-tile:hover{transform:translateY(-2px);filter:brightness(1.035);box-shadow:0 5px 15px #203c5518}
+.ggms-kpi:focus-visible,.ggms-tile:focus-visible{outline:3px solid #347eae;outline-offset:3px}
+.ggms-kpi small,.ggms-kpi strong,.ggms-kpi em{display:block}
