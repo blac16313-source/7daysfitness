@@ -123,7 +123,7 @@ function pageOverview(){
  if(S.role==="gate")return head("Welcome to 7 Days Fitness","Shared management access is active.")+`<div class="hero-card"><span class="pill">ENTRY ACCESS</span><h2>Management portal</h2><p>Sign in with your individual account to open your authorised workspace.</p></div>`;
  const d=S.data,t=today();
  if(S.role==="member"){const m=myMember();
-  if(!m)return head("My gym","Your member record is not linked to this phone number yet.")+`<div class="card">${empty("Ask the front desk to link your registered phone number to your member record. Your membership, attendance and training will appear here.")}</div>`;
+  if(!m)return head("My gym","Your member record is not linked to this Google account yet.")+`<div class="card">${empty("Ask the front desk to link the Gmail address you used to sign in to your member record. Your membership, attendance and training will appear here.")}</div>`;
   const dl=daysLeft(m.expiry_date),att=d.attendance.filter(a=>a.member_id===m.id);
   return head("Namaste, "+esc(m.name.split(" ")[0])+" 👋","Your membership and training at a glance.")+
   `<div class="hero-card"><span class="pill">${esc(planName(m))}</span><h2>${m.status==="Frozen"?"Membership on hold":dl===null?"Membership active":dl<0?"Membership expired":dl+" days remaining"}</h2>
@@ -796,6 +796,34 @@ function render(){
 
 /* ---------- Member detail / renewal / freeze / receipt / QR ---------- */
 function showModal(title,html){$("modalTitle").textContent=title;$("modalBody").innerHTML=html;$("modal").classList.remove("hidden")}
+function linkMemberAccountForm(id){
+ const m=S.data.members.find(x=>x.id===id);if(!m||!isOwner())return;
+ const used=new Set(S.data.members.filter(x=>x.id!==id&&x.user_id).map(x=>x.user_id));
+ const accounts=S.data.people.filter(p=>p.role==="member"&&(!used.has(p.id)||p.id===m.user_id));
+ const exact=accounts.find(p=>String(p.email||"").toLowerCase()===String(m.email||"").toLowerCase());
+ showModal("Link Google account — "+m.name,`
+  <p class="muted">Choose the Google account that belongs to this member. Member email: <b>${esc(m.email||"not set")}</b>. This only links the login; it does not change membership or payment data.</p>
+  <form id="linkMemberAccountForm" class="form-grid">
+   <label class="field wide"><span>Google account</span><select name="user_id" required>
+    <option value="">Select a registered member account</option>
+    ${accounts.map(p=>`<option value="${p.id}" ${(exact?.id===p.id||m.user_id===p.id)?"selected":""}>${esc(p.full_name||p.email||"Member")} · ${esc(p.email||"No email")}</option>`).join("")}
+   </select></label>
+   ${accounts.length?"":`<p class="muted wide">No eligible member accounts found. Ask the member to sign in once with Google, then refresh.</p>`}
+   <div class="form-actions"><button type="button" class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" type="submit" ${accounts.length?"":"disabled"}>Save account link</button></div>
+  </form>`);
+ $("linkMemberAccountForm")?.addEventListener("submit",async e=>{
+  e.preventDefault();const userId=new FormData(e.target).get("user_id");if(!userId)return;
+  const linked=S.data.members.find(x=>x.user_id===userId&&x.id!==id);
+  if(linked)return alert("That Google account is already linked to "+linked.name+".");
+  const btn=e.submitter;btn.disabled=true;btn.textContent="Linking…";
+  try{
+   const {data,error}=await sb.from("members").update({user_id:userId}).eq("id",id).select("*").single();
+   if(error)throw error;
+   const at=S.data.members.findIndex(x=>x.id===id);if(at>=0)S.data.members[at]=data;
+   closeModal();render();toast("Google account linked ✓");
+  }catch(err){alert("Could not link account: "+err.message);btn.disabled=false;btn.textContent="Save account link"}
+ });
+}
 function memberDetail(id){
  const m=S.data.members.find(x=>x.id===id);if(!m)return;
  const pays=S.data.payments.filter(p=>p.member_id===id).sort((a,b)=>(b.paid_on||"").localeCompare(a.paid_on||""));
@@ -812,6 +840,7 @@ function memberDetail(id){
  <div class="qr-box small-qr">${qrSVG(m,130)}<small>${esc(memberCode(m))}</small></div></div>
  <div class="row" style="margin:14px 0">
   <button class="btn primary small" data-renew="${m.id}">Renew membership</button>
+  ${isOwner()?`<button class="btn small primary" data-link-member="${m.id}">${m.user_id?"Change linked Gmail":"Link Google account"}</button>`:""}
   ${m.status==="Frozen"?`<button class="btn small" data-unfreeze="${m.id}">Unfreeze (extend expiry)</button>`:`<button class="btn small" data-freeze="${m.id}">Freeze / Hold</button>`}
   <button class="btn small" data-add="payment" data-member="${m.id}">Record payment</button>
   <button class="btn small" data-download-qr="${m.id}">⬇ QR</button>
@@ -1103,6 +1132,7 @@ document.addEventListener("click",async e=>{
    closeModal();render();toast(sdt.dataset.dayType+" marked ✓")}catch(err){alert(err.message)}return}
  const wt=e.target.closest("[data-website-trainer]");if(wt)return websiteTrainerForm(wt.dataset.websiteTrainer);
  const sd=e.target.closest("[data-staff-detail]");if(sd)return staffDetail(sd.dataset.staffDetail);
+ const linkMember=e.target.closest("[data-link-member]");if(linkMember)return linkMemberAccountForm(linkMember.dataset.linkMember);
  const md=e.target.closest("[data-member-detail]");if(md)return memberDetail(md.dataset.memberDetail);
  const rn=e.target.closest("[data-renew]");if(rn)return renewForm(rn.dataset.renew);
  const fz=e.target.closest("[data-freeze]");if(fz)return freezeMember(fz.dataset.freeze,false);
