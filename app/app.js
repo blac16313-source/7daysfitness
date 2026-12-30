@@ -973,6 +973,7 @@ function openForm(type,record=null,prefill={}){
   if(t==="select"){const os=(opts?opts():[]);return `<label class="field ${wide||""}"><span>${l}</span><select name="${n}" ${req?"required":""}><option value="">— Select —</option>${os.map(o=>`<option value="${esc(o.v)}" ${String(val(n))===String(o.v)?"selected":""}>${esc(o.l)}</option>`).join("")}</select></label>`}
   if(t==="textarea")return `<label class="field ${wide||""}"><span>${l}</span><textarea name="${n}" rows="3" ${req?"required":""}>${esc(val(n))}</textarea></label>`;
   return `<label class="field ${wide||""}"><span>${l}</span><input name="${n}" type="${t}" value="${esc(String(val(n)).slice(0,t==="time"?5:100))}" ${req?"required":""} ${t==="number"?'step="any" min="0"':""}></label>`}).join("")}
+  ${!record&&(type==="member"||type==="staff")?'<div class="wide card" style="margin:4px 0;padding:14px"><h3 style="margin:0 0 6px">Login access (optional)</h3><p class="muted">Create their gym app login now. Leave both fields blank to add only the record.</p><label class="field"><span>Login username</span><input name="login_username" type="text" autocomplete="off" placeholder="Choose username" maxlength="64"></label><label class="field"><span>Login password</span><input name="login_password" type="password" autocomplete="new-password" placeholder="At least 8 characters" minlength="8" maxlength="128"></label><small class="muted">Role will be '+(type==="member"?"Member":"Staff")+'. Password is securely stored and cannot be viewed later.</small></div>':''}
   <div class="form-actions"><button type="button" class="btn" id="cancelForm">Cancel</button><button class="btn primary" type="submit">Save ${cfg.label}</button></div></form>`;
  $("modal").classList.remove("hidden");
  $("cancelForm").onclick=closeModal;
@@ -1034,7 +1035,7 @@ async function photoFromForm(form){
 }
 async function saveForm(e,type){
  e.preventDefault();const btn=e.target.querySelector('[type=submit]');btn.disabled=true;btn.textContent="Saving…";
- const values=cleanValues(type,e.target),cfg=ENT[type],col=COLLECTION[type];
+ const formRaw=Object.fromEntries(new FormData(e.target).entries());const loginUsername=String(formRaw.login_username||"").trim().toLowerCase(),loginPassword=String(formRaw.login_password||"");const values=cleanValues(type,e.target),cfg=ENT[type],col=COLLECTION[type];
  const initialPayment=type==="member"&&!editing&&(isOwner()||hasPerm("payments"))?{total_fee:Number(values.initial_total_fee||S.data.plans.find(p=>p.id===values.plan_id)?.price||0),amount:Number(values.initial_paid_amount||0),method:values.initial_payment_method||"Cash"}:null;
  delete values.initial_total_fee;delete values.initial_paid_amount;delete values.initial_payment_method;
  if(type==="member"||type==="staff"||type==="progressPhoto"){const ph=await photoFromForm(e.target);if(ph)values.photo_url=ph;if(type==="progressPhoto"&&!ph)throw new Error("Choose a progress photo to upload.");}
@@ -1059,6 +1060,14 @@ async function saveForm(e,type){
   }
   closeModal();render();toast(initialPaymentError?"Member saved; initial payment needs attention":"Member saved ✓");
   if(initialPaymentError)alert("Member was saved, but the initial payment could not be recorded: "+initialPaymentError.message+". Open Fee Collection and record it separately.");
+  if(!editing&&(type==="member"||type==="staff")&&(loginUsername||loginPassword)){
+   if(!loginUsername||!loginPassword){alert((type==="member"?"Member":"Staff")+" record saved, but login was not created. Enter both username and password when adding the record.");}
+   else{
+    const {data:loginData,error:loginError}=await sb.functions.invoke("owner-provision-login",{body:{gym_id:"7daysfitness@783",username:loginUsername,password:loginPassword,role:type,record_id:savedId,full_name:values.name}});
+    if(loginError||!loginData?.success){alert("Record saved, but login creation failed: "+(loginData?.error||loginError?.message||"Please create the login again from the owner tools."));}
+    else{await loadAll(false);toast(type==="member"?"Member and login created ✓":"Staff and login created ✓");}
+   }
+  }
   if(type==="payment")showReceipt(savedId);
  }catch(err){alert("Could not save: "+err.message);btn.disabled=false;btn.textContent="Save "+cfg.label}
 }
