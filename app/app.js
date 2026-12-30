@@ -668,7 +668,7 @@ function pageSettings(){
  <div class="card"><div class="card-head"><div><h2>Owner login accounts</h2><p>Create another owner login for this same gym. The existing owner login will remain unchanged.</p></div></div>
   <form id="ownerAccountForm" class="form-grid">
    <label class="field"><span>Gym ID</span><input value="7daysfitness@783" readonly></label>
-   <label class="field"><span>New owner username</span><input name="username" type="text" autocomplete="off" placeholder="Enter username" required minlength="3" maxlength="64"></label>
+   <label class="field"><span>New owner username</span><input name="username" type="text" autocomplete="off" value="7days@suhan797" required minlength="3" maxlength="64"></label>
    <label class="field"><span>New owner password</span><input name="password" type="password" autocomplete="new-password" placeholder="At least 8 characters" required minlength="8" maxlength="128"></label>
    <label class="field"><span>Owner name (optional)</span><input name="full_name" type="text" value="7 Days Fitness Owner" maxlength="100"></label>
    <p class="muted wide">Only an already signed-in owner can create another owner account. Passwords are stored securely and are never displayed later.</p>
