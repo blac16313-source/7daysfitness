@@ -1526,9 +1526,29 @@ async function init(){
  sb.auth.onAuthStateChange(event=>{
   if(event==="SIGNED_OUT"){clearLoginContext();S.user=null;S.profile=null;S.gym=null;S.username=null;showLogin()}
  });
- const {data:{session},error}=await sb.auth.getSession();
+ let {data:{session},error}=await sb.auth.getSession();
  if(error){showLogin(error.message);return}
  if(!session){showLogin();return}
+ // A persisted pre-takeover session lacks the gym_id/role app_metadata
+ // that gym-login stamps into the JWT. RLS current_gym_id() then filters
+ // every tenant table to 0 rows while the UI looks logged in. Refresh
+ // once (picks up metadata stamped server-side since issue); if the
+ // claims are still missing, sign out cleanly instead of showing an
+ // empty dashboard. A super admin without a gym may still open the
+ // global dashboard, where no tenant data is loaded.
+ const sessionClaims=ses=>{const m=ses?.user?.app_metadata||{};return{gymId:/^[0-9a-fA-F-]{36}$/.test(m.gym_id||"")?m.gym_id:null,role:m.super_admin===true?"super_admin":(m.role||null)}};
+ let claims=sessionClaims(session);
+ if(!claims.role||(!claims.gymId&&claims.role!=="super_admin")){
+  const refreshed=await sb.auth.refreshSession().catch(()=>null);
+  if(refreshed?.data?.session){session=refreshed.data.session;claims=sessionClaims(session)}
+ }
+ if(!claims.role||(!claims.gymId&&claims.role!=="super_admin")){
+  clearLoginContext();
+  await sb.auth.signOut().catch(()=>{});
+  S.user=null;S.profile=null;S.gym=null;S.username=null;
+  showLogin("Please log in again to load your gym data.");
+  return;
+ }
  S.user=session.user;
  const meta=session.user.app_metadata||{};
  const ctx=readLoginContext()||{};
