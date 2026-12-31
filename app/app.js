@@ -132,7 +132,7 @@ function stashLoginContext(ctx){try{sessionStorage.setItem("7df_login_context",J
 function readLoginContext(){try{return JSON.parse(sessionStorage.getItem("7df_login_context")||"null")}catch(_){return null}}
 function clearLoginContext(){try{sessionStorage.removeItem("7df_login_context")}catch(_){}}
 S.posCart=[];
-S.ui={waTab:'queue',waFilter:'all',dashTab:'overview',memberTab:'view',memberPlan:'',memberGender:'',memberSort:'name',memberShown:50,leadTab:'view',report:'all-membership',repFrom:'',repTo:'',attDate:null,classTab:'manage',engTab:'diet',generalTab:'inventory',dietType:'All',invTab:'product'};
+S.ui={waTab:'queue',waFilter:'all',dashTab:'overview',memberTab:'view',memberPlan:'',memberGender:'',memberSort:'name',memberShown:50,leadTab:'view',report:'all-membership',repFrom:'',repTo:'',attDate:null,classTab:'manage',engTab:'diet',generalTab:'inventory',dietType:'All',invTab:'product',navOpen:{},attTab:'all',oldTab:'diet',dietView:'saved',workoutView:'saved',repPreset:'all',repEntries:'100',repSearch:'',memberPreset:'all',memberFrom:'',memberTo:'',memberEntries:'50',memberDue:'',offerEntries:'10',feedbackEntries:'10'};
 const myMember=()=>S.data.members.find(m=>m.user_id===S.user?.id)||null;
 const memberName=id=>S.data.members.find(m=>m.id===id)?.name||"Member";
 const staffName=id=>(S.data.staff.find(s=>s.id===id)||S.data.directory.find(s=>s.id===id))?.name||"—";
@@ -229,16 +229,120 @@ const NAV={
 };
 const TITLES={overview:"Overview",store:"Store & POS",checkin:"Attendance",members:"Members",payments:"Finance & Reports",classes:"Classes",staff:"Staff & Permissions",memberships:"Plans & Training",leads:"Leads / Free Trials",notices:"Notices",tasks:"Tasks",reports:"Reports & Analytics",settings:"Settings & Migration",attendance:"Attendance",training:"My Training",notifications:"Expiry Reminders",staffprofile:"My Staff Profile",profile:"My Profile",website:"Website Editor",store:"Store & POS",people:"Accounts",accounts:"Accounts",global:"Global Admin",engagement:"Diet · Workout · Measurement",general:"Events · Offers · QR · Feedback",ggmsreports:"Reports",myprofile:"My Profile",whatsapp:"WhatsApp Automation"};
 const NAV_GROUPS={global:"WORKSPACE",overview:"WORKSPACE",members:"MEMBERS",memberships:"MEMBERS",leads:"COMMUNICATE",whatsapp:"COMMUNICATE",notices:"COMMUNICATE",payments:"BILLING",store:"BILLING",ggmsreports:"ANALYTICS",checkin:"OPERATIONS",classes:"OPERATIONS",engagement:"ENGAGEMENT",general:"FINANCE",staff:"GENERAL",accounts:"GENERAL",tasks:"GENERAL",settings:"GENERAL",myprofile:"GENERAL",training:"MY GYM",attendance:"MY GYM"};
+/* ---- GGMS menu tree (design9): dark navy, coloured icon chips,
+   expandable bullet sub-options deep-linking to page/tab/filter ---- */
+function navTree(){
+ let R=[];try{R=REPORTS.map(([v,l])=>[l,"ggmsreports|report="+v])}catch(_){}
+ const tree=[
+  ["WORKSPACE",[
+   {id:"dash",label:"Dashboard",icon:"◫",color:"blue",page:"overview"},
+   ...(isSuper()?[{id:"global",label:"Global Admin",icon:"◎",color:"slate",page:"global"}]:[])]],
+  ["MEMBERS",[
+   {id:"membership",label:"Membership",icon:"♙",color:"blue",page:"members",subs:[
+     ["Add Member","members|memberTab=view;_add=member"],
+     ["Live Memberships","members|memberTab=live"],["VIP Memberships","members|memberTab=vip"],
+     ["PT Subscriptions","members|memberTab=pt"],["GroupX Subscriptions","members|memberTab=groupx"],
+     ["Sports Subscriptions","members|memberTab=sports"],["Expired Memberships","members|memberTab=expired"],
+     ["Upgrade Plan","members|memberTab=upgrade"],["Blocked Memberships","members|memberTab=blocked"],
+     ["Deleted Memberships","members|memberTab=deleted"]]},
+   {id:"memberprofile",label:"Member Profile",icon:"☺",color:"blue",page:"members",deep:"members|memberTab=view"}]],
+  ["COMMUNICATE",[
+   {id:"enquiry",label:"Enquiry",icon:"✉",color:"green",page:"leads",subs:[
+     ["Add Enquiry","leads|leadTab=view;_add=lead"],["Bulk Enquiry Upload","leads|leadTab=bulk"],
+     ["View Enquiry","leads|leadTab=view"],["View Booking","leads|leadTab=booking"],
+     ["Today's Followups","leads|leadTab=today"],["Delayed Followup","leads|leadTab=delayed"],
+     ["Uninterested Enquiry","leads|leadTab=uninterested"],["Category Wise Enquiry","leads|leadTab=category"]]},
+   {id:"whatsapp",label:"WhatsApp Automation",icon:"💬",color:"teal",page:"whatsapp"},
+   {id:"notices",label:"Notices",icon:"📣",color:"slate",page:"notices"}]],
+  ["BILLING",[
+   {id:"payments",label:"Payments & Fees",icon:"₹",color:"green",page:"payments"},
+   {id:"plans",label:"Membership Plans",icon:"▤",color:"blue",page:"memberships"},
+   {id:"store",label:"Store & POS",icon:"▣",color:"slate",page:"store"},
+   {id:"expenses",label:"Expenses",icon:"🧾",color:"red",page:"ggmsreports",deep:"ggmsreports|report=profit-loss"}]],
+  ["ANALYTICS",[
+   {id:"reports",label:"Reports",icon:"📊",color:"purple",page:"ggmsreports",subs:R}]],
+  ["OPERATIONS",[
+   {id:"attendance",label:"Attendance",icon:"✓",color:"red",page:"checkin",subs:[
+     ["Add Attendance","checkin|attTab=add"],["Today's Attendance","checkin|attTab=today"],
+     ["Date-wise Attendance","checkin|attTab=date"],["View Attendance","checkin|attTab=view"]]},
+   {id:"classes",label:"Class Booking",icon:"◷",color:"red",page:"classes",subs:[
+     ["Scheduling Category","classes|classTab=category"],["Scheduling Plan","classes|classTab=plan"],
+     ["Manage Class","classes|classTab=manage"],["Booking Calendar","classes|classTab=calendar"],
+     ["Manage Booking","classes|classTab=booking"],["Booking Report","classes|classTab=report"]]}]],
+  ["ENGAGEMENT",[
+   {id:"diet",label:"Diet Plan Adv",icon:"🥗",color:"pink",page:"engagement",deep:"engagement|engTab=diet"},
+   {id:"assigndiet",label:"Assign Diet Plan",icon:"🥗",color:"pink",page:"engagement",deep:"engagement|engTab=assign-diet"},
+   {id:"workout",label:"Workout Plan Adv",icon:"🏋️",color:"pink",page:"engagement",deep:"engagement|engTab=workout"},
+   {id:"assignworkout",label:"Assign Workout Plan",icon:"🏋️",color:"pink",page:"engagement",deep:"engagement|engTab=assign-workout"},
+   {id:"measure",label:"Measurement Adv",icon:"📏",color:"pink",page:"engagement",deep:"engagement|engTab=measurement"},
+   {id:"old",label:"Old",icon:"↩",color:"pink",page:"engagement",subs:[
+     ["Diet Plan","engagement|engTab=old;oldTab=diet"],
+     ["Measurement","engagement|engTab=old;oldTab=measurement"],
+     ["Workout Plan","engagement|engTab=old;oldTab=workout"]]}]],
+  ["FINANCE",[
+   {id:"events",label:"Events Management",icon:"📅",color:"teal",page:"general",subs:[
+     ["Add Events","general|generalTab=events;_add=gymEvent"],
+     ["Manage Events","general|generalTab=events"]]}]],
+  ["GENERAL",[
+   {id:"inventory",label:"Inventory Management",icon:"▦",color:"slate",page:"general",subs:[
+     ["Manage Product","general|generalTab=inventory;invTab=product"],
+     ["Manage Purchase","general|generalTab=inventory;invTab=purchase"],
+     ["Manage Sale","general|generalTab=inventory;invTab=sale"],
+     ["Reports","general|generalTab=inventory;invTab=reports"]]},
+   {id:"attqr",label:"Attendance QR Code",icon:"▩",color:"slate",page:"general",deep:"general|generalTab=attendance-qr"},
+   {id:"gymqr",label:"Gym QR Code",icon:"▩",color:"slate",page:"general",deep:"general|generalTab=gym-qr"},
+   {id:"offers",label:"Offers/Gallery",icon:"🖼",color:"slate",page:"general",deep:"general|generalTab=offers"},
+   {id:"feedback",label:"Manage Feedback",icon:"✎",color:"slate",page:"general",deep:"general|generalTab=feedback"}]],
+  ["MANAGE",[
+   {id:"staff",label:"Staff & Permissions",icon:"♟",color:"slate",page:"staff"},
+   {id:"accounts",label:"Accounts",icon:"♙",color:"blue",page:"accounts"},
+   {id:"website",label:"Website Editor",icon:"🌐",color:"teal",page:"website"},
+   {id:"tasks",label:"Team Tasks",icon:"☑",color:"slate",page:"tasks"},
+   {id:"settings",label:"Settings & Migration",icon:"⚙",color:"slate",page:"settings"}]],
+  ["ACCOUNT",[
+   {id:"myprofile",label:"My Profile",icon:"☺",color:"green",page:"myprofile"}]]
+ ];
+ if(S.role==="member")return [["MY GYM",[
+   {id:"dash",label:"Home",icon:"◫",color:"blue",page:"overview"},
+   {id:"training",label:"My Training",icon:"🏋️",color:"pink",page:"training"},
+   {id:"classes",label:"Classes & Booking",icon:"◷",color:"red",page:"classes"},
+   {id:"attendance",label:"My Attendance / QR",icon:"✓",color:"red",page:"attendance"},
+   {id:"payments",label:"Payments & Dues",icon:"₹",color:"green",page:"payments"},
+   {id:"notices",label:"Notices",icon:"📣",color:"slate",page:"notices"},
+   {id:"myprofile",label:"My Profile",icon:"☺",color:"green",page:"myprofile"}]]];
+ if(S.role==="gate")return [["WORKSPACE",[{id:"dash",label:"Management access",icon:"◫",color:"blue",page:"overview"}]]];
+ return tree.map(([g,items])=>[g,items.filter(it=>canPage(it.page))]).filter(([,items])=>items.length);
+}
+function navAllowedPages(){return navTree().flatMap(([,items])=>items.map(i=>i.page))}
+function deepActive(deep){
+ const [page,qs]=String(deep).split("|");if(S.page!==page)return false;
+ return (qs||"").split(";").filter(x=>x&&!x.startsWith("_add")).every(pair=>{
+  const [k,v]=pair.split("=");return String(S.ui[k]??"")===v});
+}
 function renderNav(){
- const items=(NAV[S.role]||NAV.member).filter(([p])=>canPage(p));
- let lastGroup="";
+ const tree=navTree();
+ S.ui.navOpen=S.ui.navOpen||{};
+ const itemHtml=it=>{
+  const hasSubs=it.subs&&it.subs.length;
+  const subActive=hasSubs&&it.subs.some(([,d])=>deepActive(d));
+  const selfActive=it.deep?deepActive(it.deep):(!hasSubs&&S.page===it.page);
+  const active=selfActive||subActive;
+  const open=hasSubs&&(S.ui.navOpen[it.id]!==undefined?S.ui.navOpen[it.id]:active);
+  const main=hasSubs
+   ?`<button class="nav-btn ${active?"active":""}" data-navparent="${it.id}" data-page="${it.page}" aria-expanded="${open}"><span class="nav-chip chip-${it.color}">${it.icon}</span><span class="nav-text">${it.label}</span><span class="nav-chev">${open?"▾":"▸"}</span></button>`
+   :`<button class="nav-btn ${active?"active":""}" ${it.deep?`data-navdeep="${it.deep}"`:`data-nav="${it.page}"`} aria-current="${active?"page":"false"}"><span class="nav-chip chip-${it.color}">${it.icon}</span><span class="nav-text">${it.label}</span></button>`;
+  const subs=hasSubs&&open?`<div class="nav-subs">${it.subs.map(([l,d])=>
+   `<button class="nav-sub ${deepActive(d)?"active":""}" data-navdeep="${d}"><span class="nav-dot">•</span>${l}</button>`).join("")}</div>`:"";
+  return main+subs;
+ };
  $("nav").innerHTML=`<div class="nav-label">${roleText(S.role)} WORKSPACE${S.gym?.code?" · "+esc(S.gym.code):""}</div>`+
-  items.map(([p,i,l])=>{const g=NAV_GROUPS[p]||"MENU";const gh=g!==lastGroup?`<div class="nav-group">${g}</div>`:"";lastGroup=g;return gh+`<button class="nav-btn ${S.page===p?"active":""}" data-nav="${p}" aria-current="${S.page===p?"page":"false"}"><span class="nav-icon">${i}</span><span>${l}</span></button>`}).join("");
+  tree.map(([g,items])=>`<div class="nav-group">${g}</div>`+items.map(itemHtml).join("")).join("");
  const bn=$("bottomNav");
  if(bn){const want=S.role==="member"?["overview","training","classes","attendance"]:["overview","members","checkin","leads"];
-  const main=want.map(w=>items.find(([p])=>p===w)).filter(Boolean);
+  const flat=tree.flatMap(([,items])=>items);
+  const main=want.map(w=>flat.find(i=>i.page===w)).filter(Boolean);
   const short={overview:S.role==="member"?"Home":"Dashboard",members:"Members",checkin:"Attendance",leads:"Enquiry",training:"Training",classes:"Classes",attendance:"Attendance"};
-  bn.innerHTML=main.map(([p,i,l])=>`<button type="button" class="bottom-btn ${S.page===p?"active":""}" data-nav="${p}"><span class="bottom-icon">${i}</span><span>${short[p]||l}</span></button>`).join("")+
+  bn.innerHTML=main.map(i=>`<button type="button" class="bottom-btn ${S.page===i.page?"active":""}" data-nav="${i.page}"><span class="bottom-icon">${i.icon}</span><span>${short[i.page]||i.label}</span></button>`).join("")+
    `<button type="button" class="bottom-btn" data-open-menu><span class="bottom-icon">☰</span><span>Menu</span></button>`;}
  const name=S.profile?.full_name||myMember()?.name||S.username||"Gym user";
  $("gymName").textContent=S.data.settings.gym_name||S.gym?.name||"7DaysFitness";
@@ -247,6 +351,16 @@ function renderNav(){
  $("profileName").textContent=name;$("avatar").textContent=name.trim()[0]?.toUpperCase()||"7";
  $("pageTitle").textContent=TITLES[S.page]||"Overview";
  $("breadcrumb").textContent=roleText(S.role)+" / "+(TITLES[S.page]||"").toUpperCase();
+}
+function navDeep(deep){
+ const [page,qs]=String(deep).split("|");let add=null;
+ (qs||"").split(";").filter(Boolean).forEach(pair=>{const [k,v]=pair.split("=");
+  if(k==="_add")add=v;else S.ui[k]=v});
+ if(page==="members")S.ui.memberShown=Number(S.ui.memberEntries)||50;
+ if(page==="checkin"&&S.ui.attTab==="today")S.ui.attDate=today();
+ S.page=page;S.search="";document.body.classList.remove("nav-open");
+ render();window.scrollTo(0,0);
+ if(add)openForm(add);
 }
 function head(title,sub,action=""){return `<div class="page-head"><div><h1>${title}</h1><p class="subtitle">${sub}</p></div>${action}</div>`}
 function toneOf(label){const L=String(label||"").toUpperCase();
@@ -1040,7 +1154,7 @@ function render(){
   renderNav();const content=$("content");content.dataset.page="profile-setup";content.classList.remove("page-enter");
   content.innerHTML=pageProfileSetup();void content.offsetWidth;content.classList.add("page-enter");return;
  }
- if(!PAGES[S.page]||!canPage(S.page)||(!(NAV[S.role]||[]).some(n=>n[0]===S.page)&&!isOwner()&&S.role!=="member"&&S.role!=="staff"))S.page=isSuper()&&!S.gym?.id?"global":"overview";
+ if(!PAGES[S.page]||!canPage(S.page)||(!isOwner()&&!navAllowedPages().includes(S.page)))S.page=isSuper()&&!S.gym?.id?"global":"overview";
  renderNav();
  const content=$("content");content.dataset.page=S.page;content.classList.remove("page-enter");
  content.innerHTML=(PAGES[S.page]||pageOverview)();
@@ -1376,6 +1490,14 @@ document.addEventListener("click",async e=>{
  if(e.target.closest("[data-close-sale]")){closeModal();return}
  if(e.target.closest("[data-open-menu]")){document.body.classList.add("nav-open");return}
  if(e.target.closest("[data-close-menu]")){document.body.classList.remove("nav-open");return}
+ const navParent=e.target.closest("[data-navparent]");
+ if(navParent){const id=navParent.dataset.navparent;S.ui.navOpen=S.ui.navOpen||{};
+  const wasOpen=S.ui.navOpen[id]!==undefined?S.ui.navOpen[id]:navParent.getAttribute("aria-expanded")==="true";
+  S.ui.navOpen[id]=!wasOpen;
+  if(S.page!==navParent.dataset.page){S.page=navParent.dataset.page;S.search="";window.scrollTo(0,0)}
+  render();return}
+ const navDeepEl=e.target.closest("[data-navdeep]");
+ if(navDeepEl){navDeep(navDeepEl.dataset.navdeep);return}
  const nav=e.target.closest("[data-nav]");if(nav){document.body.classList.remove("nav-open");S.page=nav.dataset.nav;S.search="";render();window.scrollTo(0,0);return}
  const refreshGyms=e.target.closest("[data-refresh-gyms]");if(refreshGyms){refreshGyms.disabled=true;await fetchGyms();render();return}
  const refreshAccounts=e.target.closest("[data-refresh-accounts]");if(refreshAccounts){refreshAccounts.disabled=true;await fetchAccounts();render();return}
@@ -1857,9 +1979,54 @@ function reportTable(cols,rows,emptyMsg){
  if(!rows.length)return empty(emptyMsg||"No records for the selected period. Nothing is shown because there is no data yet.");
  return `<div class="ggms-table-wrap"><table class="ggms-table"><thead><tr>${cols.map(c=>`<th>${esc(c)}</th>`).join("")}</tr></thead>
  <tbody>${rows.slice(0,300).map(r=>`<tr>${r.map(c=>`<td>${esc(c??"—")}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
- ${rows.length>300?`<p class="muted">Showing first 300 of ${rows.length} rows · CSV export has all rows.</p>`:`<p class="muted">${rows.length} row(s)</p>`}`;
+ ${rows.length>300?`<p class="muted">Showing first 300 of ${rows.length} rows · export has all filtered rows.</p>`:""}`;
 }
 const sumBy=(list,fn)=>list.reduce((a,x)=>a+Number(fn(x)||0),0);
+/* ---- Smart Filters + export (design9) ---- */
+function presetRange(preset){
+ const t=today(),d=new Date(t+"T00:00:00");
+ const iso=x=>x.toISOString().slice(0,10);
+ if(preset==="today")return[t,t];
+ if(preset==="yesterday"){const y=addDays(t,-1);return[y,y]}
+ if(preset==="week"){const dow=(d.getDay()+6)%7;return[addDays(t,-dow),t]}
+ if(preset==="month")return[t.slice(0,7)+"-01",t];
+ if(preset==="last-month"){const f=new Date(d.getFullYear(),d.getMonth()-1,1),l=new Date(d.getFullYear(),d.getMonth(),0);return[iso(f),iso(l)]}
+ if(preset==="30d")return[addDays(t,-29),t];
+ if(preset==="90d")return[addDays(t,-89),t];
+ if(preset==="year")return[t.slice(0,4)+"-01-01",t];
+ return["",""];
+}
+const DATE_PRESETS=[["all","All dates"],["today","Today"],["yesterday","Yesterday"],["week","This week"],["month","This month"],["last-month","Last month"],["30d","Last 30 days"],["90d","Last 90 days"],["year","This year"],["custom","Custom range…"]];
+function exportBar(kind){
+ return `<div class="export-bar">
+  <button class="btn small export-excel" data-smart-export="${kind}:excel">Excel</button>
+  <button class="btn small export-pdf" data-smart-export="${kind}:pdf">PDF</button>
+  <button class="btn small export-print" data-smart-export="${kind}:print">Print</button></div>`;
+}
+function entriesSelect(key,val){
+ return `<label class="smart-field"><span>Show</span><select class="search" data-ggms-change="${key}">
+  ${["10","25","50","100","all"].map(v=>`<option value="${v}" ${String(val)===v?"selected":""}>${v==="all"?"All":v}</option>`).join("")}
+  </select><span>entries</span></label>`;
+}
+function printTable(title,cols,rows,foot,mode){
+ const gym=S.data.settings.gym_name||S.gym?.name||"7DaysFitness";
+ const html=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(title)} — ${esc(gym)}</title>
+ <style>body{font-family:Arial,sans-serif;padding:28px;color:#1c2733}h1{font-size:20px;margin:0}h2{font-size:14px;color:#555;margin:4px 0 16px}
+ table{border-collapse:collapse;width:100%;font-size:12px}th,td{border:1px solid #ccd4dd;padding:7px 8px;text-align:left}
+ th{background:#141a2e;color:#fff}tr:nth-child(even) td{background:#f4f6fa}.foot{margin-top:14px;font-weight:bold}
+ @media print{body{padding:8px}}</style></head><body>
+ <h1>${esc(gym)}</h1><h2>${esc(title)} · ${rows.length} row(s) · ${fmtD(today())}</h2>
+ <table><thead><tr>${cols.map(c=>`<th>${esc(c)}</th>`).join("")}</tr></thead>
+ <tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c??"—")}</td>`).join("")}</tr>`).join("")}</tbody></table>
+ ${foot?`<p class="foot">${esc(foot)}</p>`:""}
+ <script>window.onload=()=>window.print()<\/script></body></html>`;
+ if(mode==="pdf"){downloadFile(title.replace(/[^a-z0-9]+/gi,"-").toLowerCase()+"-print.html",html);
+  toast("PDF print file downloaded — open it and Save as PDF");return}
+ const w=window.open("","_blank");
+ if(w){w.document.write(html);w.document.close()}
+ else{downloadFile(title.replace(/[^a-z0-9]+/gi,"-").toLowerCase()+"-print.html",html);
+  toast("Popup blocked — print file downloaded instead")}
+}
 
 /* ---------- Dashboard: Overview + Profit & Loss ---------- */
 function dashGroups(){
@@ -2071,7 +2238,8 @@ function memberListHtml(list){
  if(!list.length)return empty("No members in this list yet.");
  const showCreds=isOwner();
  S._memberList=list;S._memberShowCreds=showCreds;
- if(!S.ui.memberShown||S.ui.memberShown<MEMBER_CHUNK)S.ui.memberShown=MEMBER_CHUNK;
+ {const chunk=S.ui.memberEntries==="all"?list.length:Number(S.ui.memberEntries)||MEMBER_CHUNK;
+  if(!S.ui.memberShown)S.ui.memberShown=chunk}
  const shown=Math.min(S.ui.memberShown,list.length);
  const rows=list.slice(0,shown).map(m=>memberRowHtml(m,showCreds)).join("");
  return `<div class="mtable-wrap member-scroll" id="memberScrollWrap"><table class="mtable ${showCreds?"with-creds":""}">
@@ -2087,7 +2255,8 @@ function loadMoreMembers(){
  if(!tbody||!list.length)return;
  const from=Math.min(S.ui.memberShown||MEMBER_CHUNK,list.length);
  if(from>=list.length)return;
- const to=Math.min(from+MEMBER_CHUNK,list.length);
+ const chunk=S.ui.memberEntries==="all"?list.length:Number(S.ui.memberEntries)||MEMBER_CHUNK;
+ const to=Math.min(from+chunk,list.length);
  S.ui.memberShown=to;
  tbody.insertAdjacentHTML("beforeend",list.slice(from,to).map(m=>memberRowHtml(m,S._memberShowCreds)).join(""));
  const count=$("memberScrollCount");
@@ -2119,15 +2288,26 @@ function pageMembersGGMS(){
  else list=list.filter(m=>!m.deleted_at);
  if(S.ui.memberPlan)list=list.filter(m=>planName(m)===S.ui.memberPlan||m.plan_id===S.ui.memberPlan);
  if(S.ui.memberGender)list=list.filter(m=>(m.gender||"")===S.ui.memberGender);
+ {const t=today(),mp=S.ui.memberPreset;
+  if(mp==="joined-today")list=list.filter(m=>m.join_date===t);
+  else if(mp==="joined-month")list=list.filter(m=>(m.join_date||"").slice(0,7)===t.slice(0,7));
+  else if(mp==="joined-30d")list=list.filter(m=>m.join_date&&m.join_date>=addDays(t,-29));
+  else if(mp==="expiring-7")list=list.filter(m=>{const d=daysLeft(m.expiry_date);return d!==null&&d>=0&&d<=7});
+  else if(mp==="expiring-30")list=list.filter(m=>{const d=daysLeft(m.expiry_date);return d!==null&&d>=0&&d<=30});
+  else if(mp==="due")list=list.filter(m=>pendingOf(m)>0);
+  else if(mp==="custom"){if(S.ui.memberFrom)list=list.filter(m=>(m.join_date||"")>=S.ui.memberFrom);
+   if(S.ui.memberTo)list=list.filter(m=>(m.join_date||"9999")<=S.ui.memberTo)}}
+ if(S.ui.memberDue==="due")list=list.filter(m=>pendingOf(m)>0);
+ else if(S.ui.memberDue==="clear")list=list.filter(m=>pendingOf(m)<=0);
  list=list.filter(m=>match(m.name,m.phone,m.email,memberCode(m),planName(m),m.status,m.category,m.address));
  const sort=S.ui.memberSort;
  list.sort((a,b)=>sort==="expiry"?String(a.expiry_date||"9999").localeCompare(String(b.expiry_date||"9999"))
   :sort==="joined"?String(b.join_date||"").localeCompare(String(a.join_date||""))
   :sort==="due"?pendingOf(b)-pendingOf(a):a.name.localeCompare(b.name));
+ S._memberFiltered=list;
  const freeze=S.data.freezeRequests.filter(r=>r.status==="Pending");
  return head("Members",titles[tab]||"View Members",
-   `<div class="row">${hasPerm("members")?addBtn("member","Add Member"):""}
-    <button class="btn" data-ggms-export-members>⬇ Export to Excel (CSV)</button></div>`)
+   `<div class="row">${hasPerm("members")?addBtn("member","Add Member"):""}</div>`)
  + ggmsTabs("memberTab",[["view","Member Profile / View"],["live","Live"],["vip","VIP"],["pt","PT"],
     ["groupx","GroupX"],["sports","Sports"],["expired","Expired"],["upgrade","Upgrade Plan"],
     ["blocked","Blocked"],["deleted","Deleted"]])
@@ -2137,17 +2317,29 @@ function pageMembersGGMS(){
     ${stat("Blocked / Deleted",S.data.members.filter(m=>m.is_blocked&&!m.deleted_at).length+" / "+S.data.members.filter(m=>m.deleted_at).length,"Restorable by owner")}</div>`
  + (tab==="upgrade"?`<div class="card"><div class="card-head"><div><h2>Upgrade Plan</h2>
      <p>Pick a member below and tap Upgrade — choose the new plan, amount paid and gift days. Expiry extends from the later of today / current expiry.</p></div></div></div>`:"")
- + `<div class="card"><div class="card-head"><div><h2>${titles[tab]||"View Members"}</h2><p>${list.length} member(s)</p></div>
-    <div class="row">${searchBox("Search name / mobile…")}
-    <select class="search" data-ggms-change="memberPlan" style="max-width:170px">
+ + `<div class="card smart-card"><div class="smart-head"><span class="smart-pill">Smart Filters</span>
+    <span class="muted">${list.length} member(s) match</span></div>
+    <div class="smart-grid">
+     <label class="smart-field grow"><span>Search</span>${searchBox("Search by name or mobile…")}</label>
+     <label class="smart-field"><span>Plan</span><select class="search" data-ggms-change="memberPlan">
       <option value="">All Plans</option>
-      ${[...new Set(S.data.members.map(m=>planName(m)))].map(p=>`<option ${S.ui.memberPlan===p?"selected":""}>${esc(p)}</option>`).join("")}</select>
-    <select class="search" data-ggms-change="memberGender" style="max-width:140px">
+      ${[...new Set(S.data.members.map(m=>planName(m)))].map(p=>`<option ${S.ui.memberPlan===p?"selected":""}>${esc(p)}</option>`).join("")}</select></label>
+     <label class="smart-field"><span>Gender</span><select class="search" data-ggms-change="memberGender">
       <option value="">All Gender</option>
-      ${["Female","Male","Other"].map(g=>`<option ${S.ui.memberGender===g?"selected":""}>${g}</option>`).join("")}</select>
-    <select class="search" data-ggms-change="memberSort" style="max-width:160px">
-      ${[["name","Sort: Name"],["expiry","Sort: Expiry"],["joined","Sort: Recently joined"],["due","Sort: Due amount"]].map(([v,l])=>`<option value="${v}" ${sort===v?"selected":""}>${l}</option>`).join("")}</select>
-    </div></div>${memberListHtml(list)}</div>`
+      ${["Female","Male","Other"].map(g=>`<option ${S.ui.memberGender===g?"selected":""}>${g}</option>`).join("")}</select></label>
+     <label class="smart-field"><span>Date filter</span><select class="search" data-ggms-change="memberPreset">
+      ${[["all","All dates"],["joined-today","Joined today"],["joined-month","Joined this month"],["joined-30d","Joined last 30 days"],["expiring-7","Expiring in 1–7 days"],["expiring-30","Expiring in 30 days"],["due","Due pending"],["custom","Joined custom range…"]].map(([v,l])=>`<option value="${v}" ${S.ui.memberPreset===v?"selected":""}>${l}</option>`).join("")}</select></label>
+     ${S.ui.memberPreset==="custom"?`<label class="smart-field"><span>Joined from</span><input type="date" class="search" data-ggms-change="memberFrom" value="${esc(S.ui.memberFrom)}"></label>
+     <label class="smart-field"><span>Joined to</span><input type="date" class="search" data-ggms-change="memberTo" value="${esc(S.ui.memberTo)}"></label>`:""}
+     <label class="smart-field"><span>Due</span><select class="search" data-ggms-change="memberDue">
+      ${[["","All"],["due","Due pending"],["clear","No due"]].map(([v,l])=>`<option value="${v}" ${S.ui.memberDue===v?"selected":""}>${l}</option>`).join("")}</select></label>
+     <label class="smart-field"><span>Sort</span><select class="search" data-ggms-change="memberSort">
+      ${[["name","Name"],["expiry","Expiry"],["joined","Recently joined"],["due","Due amount"]].map(([v,l])=>`<option value="${v}" ${sort===v?"selected":""}>${l}</option>`).join("")}</select></label>
+     ${entriesSelect("memberEntries",S.ui.memberEntries)}
+    </div>
+    <div class="smart-foot">${exportBar("members")}
+     <button class="btn small" data-clear-member-filters>Clear filters</button></div></div>`
+ + `<div class="card"><div class="card-head"><div><h2>${titles[tab]||"View Members"}</h2><p>${list.length} member(s) · scroll the table for more</p></div></div>${memberListHtml(list)}</div>`
  + (freeze.length?`<div class="card"><div class="card-head"><div><h2>Pending freeze requests</h2></div></div>
     <div class="list">${freeze.map(r=>item(esc(memberName(r.member_id)),fmtD(r.requested_start)+" – "+fmtD(r.requested_end)+(r.reason?" · "+esc(r.reason):""),
      `<button class="btn small primary" data-freeze-review="${r.id}" data-approved="true">Approve</button>
@@ -2319,21 +2511,34 @@ function reportData(key){
 }
 function pageReportsGGMS(){
  const key=S.ui.report,label=(REPORTS.find(r=>r[0]===key)||[])[1]||"Report";
- const {cols,rows,foot}=reportData(key);
+ const {cols,rows:allRows,foot}=reportData(key);
+ const q=(S.ui.repSearch||"").toLowerCase();
+ const rows=q?allRows.filter(r=>r.join(" ").toLowerCase().includes(q)):allRows;
+ const entries=S.ui.repEntries==="all"?rows.length:Number(S.ui.repEntries)||100;
+ const shown=rows.slice(0,entries);
+ S._reportExport={label,cols,rows,foot};
  const expenses=[...S.data.expenses].sort((a,b)=>String(b.expense_date).localeCompare(String(a.expense_date)));
- return head("Reports & Analytics","Every report below is a real query over your gym data. Pick a date range, then export CSV.",
+ return head("Reports & Analytics","Every report is a real query over your gym data. Filter, then export Excel / PDF / Print.",
    isOwner()?addBtn("expense","Add Expense"):"")
- + `<div class="card"><div class="card-head"><div><h2>${esc(label)}</h2><p>${rows.length} row(s)</p></div>
-    <div class="row">
-     <select class="search" data-ggms-change="report" style="max-width:240px">
-      ${REPORTS.map(([v,l])=>`<option value="${v}" ${key===v?"selected":""}>${l}</option>`).join("")}</select>
-     <label class="muted">From <input type="date" class="search" data-ggms-change="repFrom" value="${esc(S.ui.repFrom)}" style="max-width:160px"></label>
-     <label class="muted">To <input type="date" class="search" data-ggms-change="repTo" value="${esc(S.ui.repTo)}" style="max-width:160px"></label>
-     <button class="btn small" data-ggms-clear-range>Clear dates</button>
-     <button class="btn small primary" data-ggms-export-report>⬇ CSV export</button>
-    </div></div>
-    <div class="ggms-tabs">${REPORTS.map(([v,l])=>`<button class="btn small ${key===v?"primary":""}" data-ggms-report="${v}">${l}</button>`).join("")}</div>
-    ${reportTable(cols,rows)}${foot?`<p class="muted">${esc(foot)}</p>`:""}</div>`
+ + `<div class="card smart-card"><div class="smart-head"><span class="smart-pill">Smart Filters</span>
+    <span class="muted">${rows.length} of ${allRows.length} row(s)${S.ui.repFrom||S.ui.repTo?" · "+(S.ui.repFrom?fmtD(S.ui.repFrom):"…")+" → "+(S.ui.repTo?fmtD(S.ui.repTo):"…"):""}</span></div>
+    <div class="smart-grid">
+     <label class="smart-field grow"><span>Report</span>
+      <select class="search" data-ggms-change="report">
+       ${REPORTS.map(([v,l])=>`<option value="${v}" ${key===v?"selected":""}>${l}</option>`).join("")}</select></label>
+     <label class="smart-field grow"><span>Search in report</span>
+      <input class="search" id="repSearch" placeholder="Name, phone, plan…" value="${esc(S.ui.repSearch||"")}"></label>
+     <label class="smart-field"><span>Date filter</span>
+      <select class="search" data-date-preset="report">
+       ${DATE_PRESETS.map(([v,l])=>`<option value="${v}" ${S.ui.repPreset===v?"selected":""}>${l}</option>`).join("")}</select></label>
+     ${S.ui.repPreset==="custom"?`<label class="smart-field"><span>From</span><input type="date" class="search" data-ggms-change="repFrom" value="${esc(S.ui.repFrom)}"></label>
+     <label class="smart-field"><span>To</span><input type="date" class="search" data-ggms-change="repTo" value="${esc(S.ui.repTo)}"></label>`:""}
+     ${entriesSelect("repEntries",S.ui.repEntries)}
+    </div>
+    <div class="smart-foot">${exportBar("report")}
+     <button class="btn small" data-ggms-clear-range>Clear filters</button></div></div>`
+ + `<div class="card"><div class="card-head"><div><h2>${esc(label)}</h2><p>Showing ${shown.length} of ${rows.length} row(s) · export includes all filtered rows</p></div></div>
+    ${reportTable(cols,shown)}${foot?`<p class="muted"><strong>${esc(foot)}</strong></p>`:""}</div>`
  + `<div class="card"><div class="card-head"><div><h2>Operating expenses</h2>
     <p>${expenses.length} entries · total ${money(sumBy(expenses,x=>x.amount))}</p></div>
     ${isOwner()?addBtn("expense","Add Expense"):""}</div>
@@ -2342,80 +2547,171 @@ function pageReportsGGMS(){
       isOwner()?editBtn("expense",x.id)+delBtn("expense",x.id,x.category):"")).join("")||empty("No expenses recorded yet.")}</div></div>`;
 }
 
-
 /* ---------- Engagement: diet / workout / measurement ---------- */
-const DIET_GUIDE_DEFAULT="Food guide: build each meal around protein (dal, paneer, eggs, chicken, soya), add vegetables and whole grains, keep water intake high, and avoid crash diets. Edit this text in Settings.";
-const DIET_TIPS_DEFAULT="Tips: eat on time, track portions for 2 weeks, sleep 7–8 hours, and review progress every month with measurements. Edit this text in Settings.";
-const WORKOUT_GUIDE_DEFAULT="Workout guide: warm up 5–10 minutes, train each muscle group 2x per week, progress load gradually, and keep form before weight. Edit this text in Settings.";
-const WORKOUT_TIPS_DEFAULT="Tips: log every session, rest 48 hours per muscle group, and increase reps before increasing weight. Edit this text in Settings.";
-function assignForm(kind,templates){
- const opts=templates.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join("");
+const DIET_GUIDE_DEFAULT="FOOD GUIDE\n\nProtein first (every meal): dal, chana, soya, paneer, curd, milk, eggs, chicken, fish. Target roughly 1.6–2.2 g protein per kg bodyweight for muscle gain, 1.2–1.6 g for general fitness.\n\nSmart carbs: roti, rice, oats, poha, upma, banana, potato — portion by goal (less for weight loss, more around workouts for gain).\n\nVegetables & fibre: 2–3 servings daily (sabzi, salad, sprouts) for digestion and fullness.\n\nHealthy fats: mustard/olive oil in moderation, nuts, seeds, peanut butter.\n\nHydration: 2.5–3.5 litres water daily; more in summer / heavy training.\n\nAvoid: crash diets, skipping protein, sugary drinks, deep-fried snacks daily. Edit this text in Settings.";
+const DIET_TIPS_DEFAULT="DIET TIPS\n\n1. Eat on time — 3 meals + 1–2 snacks, protein in each.\n2. Track portions for 2 weeks before judging a plan.\n3. Pre-workout (60–90 min): banana / oats / toast. Post-workout: protein + carbs within 2 hours.\n4. Sleep 7–8 hours — poor sleep increases hunger and slows recovery.\n5. Weigh weekly (same time), measure monthly; adjust calories by ±150–200 kcal only.\n6. One cheat meal a week is fine; a cheat weekend is not. Edit this text in Settings.";
+const WORKOUT_GUIDE_DEFAULT="WORKOUT GUIDE\n\nWarm up 5–10 minutes (cycle/treadmill + mobility) before lifting.\n\nTrain each muscle group about 2x per week; beginners start full-body 3 days.\n\nForm before weight: full range, controlled tempo (2 sec up, 2–3 sec down).\n\nProgressive overload: add reps first, then small weight jumps, and log every session.\n\nRest 60–90 sec (isolation) to 2–3 min (heavy compounds).\n\nCool down + stretch 5 minutes. Edit this text in Settings.";
+const WORKOUT_TIPS_DEFAULT="WORKOUT TIPS\n\n1. Log weights/reps — what gets measured improves.\n2. Rest each muscle ~48 hours before training it hard again.\n3. Increase reps before increasing weight.\n4. Sleep and protein decide recovery more than supplements.\n5. Sore ≠ effective; consistent progressive training is.\n6. Deload every 6–8 weeks if performance stalls. Edit this text in Settings.";
+/* Default (sample) plan catalogue — seeded templates, labelled Default.
+   Assigning or "Use this plan" copies the template into this gym's saved
+   plans first, so assignments always reference real gym rows. */
+const DEFAULT_DIET_PLANS=[
+ {id:"def-diet-1",name:"Weight Loss — Vegetarian",diet_type:"Vegetarian",calories:1600,remark:"Sample plan · Default · Fast results, high protein, low oil",details:"Breakfast: oats + milk + banana. Mid-morning: sprouts chaat. Lunch: 2 roti, dal, sabzi, salad, curd. Evening: roasted chana + green tea. Dinner: paneer/soya sabzi + 1 roti + salad. Water 3L."},
+ {id:"def-diet-2",name:"Weight Loss — Egg",diet_type:"Eggetarian",calories:1650,remark:"Sample plan · Default · Egg protein, controlled carbs",details:"Breakfast: 3 egg whites + 1 whole egg + 1 toast. Mid: fruit. Lunch: rice (1 cup), dal, sabzi, salad. Evening: whey/curd. Dinner: egg curry + 1 roti + salad."},
+ {id:"def-diet-3",name:"Weight Loss — Non-Veg",diet_type:"Non-Vegetarian",calories:1700,remark:"Sample plan · Default · Lean chicken/fish based",details:"Breakfast: eggs + oats. Mid: buttermilk. Lunch: grilled chicken, rice, salad. Evening: sprouts. Dinner: fish/chicken + sabzi + 1 roti."},
+ {id:"def-diet-4",name:"Weight Loss — Vegan",diet_type:"Vegan",calories:1550,remark:"Sample plan · Default · Plant protein focused",details:"Breakfast: soya milk oats + peanut butter. Mid: fruit + nuts. Lunch: chana/rajma, rice, salad. Evening: roasted makhana. Dinner: tofu/soya sabzi + roti + salad."},
+ {id:"def-diet-5",name:"Muscle Gain — Vegetarian",diet_type:"Vegetarian",calories:2800,remark:"Sample plan · Default · Surplus + high protein",details:"Breakfast: paneer paratha + curd + banana shake. Mid: peanut butter sandwich. Lunch: rice, dal, paneer, sabzi. Pre-workout: banana + coffee. Post: whey/milk + dates. Dinner: soya curry + 3 roti + salad."},
+ {id:"def-diet-6",name:"Muscle Gain — Egg",diet_type:"Eggetarian",calories:2900,remark:"Sample plan · Default · Egg + dairy protein",details:"Breakfast: 4 eggs + oats + milk. Mid: banana shake. Lunch: rice, dal, sabzi, curd. Post-workout: whey + banana. Dinner: egg curry + 3 roti."},
+ {id:"def-diet-7",name:"Muscle Gain — Non-Veg",diet_type:"Non-Vegetarian",calories:3000,remark:"Sample plan · Default · Chicken/egg surplus plan",details:"Breakfast: eggs + oats + milk. Mid: chicken sandwich. Lunch: chicken, rice, dal, salad. Post: whey + banana. Dinner: fish/chicken + roti + sabzi."},
+ {id:"def-diet-8",name:"Muscle Gain — Vegan",diet_type:"Vegan",calories:2750,remark:"Sample plan · Default · Soya/tofu surplus",details:"Breakfast: tofu scramble + toast + soya milk. Mid: peanut butter banana shake. Lunch: soya chunks curry, rice, dal. Post: plant protein + banana. Dinner: chana + roti + salad."},
+ {id:"def-diet-9",name:"Pure Veg Muscle Diet (50–60 kg)",diet_type:"Vegetarian",calories:2400,remark:"Sample plan · Default · For 50–60 kg beginners",details:"Breakfast: milk + oats + banana. Mid: sprouts. Lunch: 3 roti, dal, paneer/soya, salad. Evening: curd + fruit. Dinner: 2 roti, sabzi, dal. Add 200 kcal if weight stalls 2 weeks."},
+ {id:"def-diet-10",name:"Maintenance — Balanced Veg",diet_type:"Vegetarian",calories:2100,remark:"Sample plan · Default · Stay lean, stay strong",details:"Breakfast: poha/upma + curd. Lunch: roti, dal, sabzi, salad. Evening: fruit + roasted chana. Dinner: paneer/soya + roti + salad."},
+ {id:"def-diet-11",name:"Maintenance — Non-Veg",diet_type:"Non-Vegetarian",calories:2200,remark:"Sample plan · Default · Balanced with chicken/egg",details:"Breakfast: eggs + toast. Lunch: chicken, rice, salad. Evening: curd/fruit. Dinner: dal, sabzi, 2 roti."},
+ {id:"def-diet-12",name:"High Protein — Eggetarian",diet_type:"Eggetarian",calories:2300,remark:"Sample plan · Default · Protein-first recomp",details:"Breakfast: 4 eggs + oats. Mid: whey/curd. Lunch: dal, paneer, rice, salad. Evening: sprouts. Dinner: egg bhurji + 2 roti + salad."}];
+const DEFAULT_WORKOUT_PLANS=[
+ {id:"def-wo-1",name:"Beginner Workout Plan (3 Days/Week)",days_per_week:3,remark:"Sample plan · Default · Most important for beginners — form is priority, then weight",details:"Day 1 Full body: squat, bench press, lat pulldown, shoulder press, plank. Day 2: deadlift (light), incline DB press, seated row, leg press, curls. Day 3: repeat Day 1 with small progress. 3 sets x 10–12 reps."},
+ {id:"def-wo-2",name:"Lean / Muscle Gain Plan (5 Days Split)",days_per_week:5,remark:"Sample plan · Default · Progressive overload every week",details:"Mon Chest+Triceps, Tue Back+Biceps, Wed Legs, Thu Shoulders+Abs, Fri Arms+Weak points. 4 exercises/muscle, 3–4 sets, 8–12 reps, log weights."},
+ {id:"def-wo-3",name:"General Fitness (Maintain Body)",days_per_week:4,remark:"Sample plan · Default · Form is more important than weight",details:"Upper/Lower x2. Compounds first, 3 sets x 10 reps, 20 min cardio finisher twice a week, core twice a week."},
+ {id:"def-wo-4",name:"Weight Loss",days_per_week:5,remark:"Sample plan · Default · Strength + conditioning",details:"3 days full-body strength, 2 days intervals (cycle/treadmill 30 min), daily 8–10k steps. Keep protein high to protect muscle."},
+ {id:"def-wo-5",name:"Weight Gain",days_per_week:4,remark:"Sample plan · Default · Heavy compounds + surplus diet",details:"Push/Pull/Legs/Upper. Squat, bench, deadlift, overhead press heavy 4x6–8, accessories 3x10. Minimal cardio, eat in surplus."},
+ {id:"def-wo-6",name:"Stay Active",days_per_week:3,remark:"Sample plan · Default · Light, sustainable routine",details:"Full-body machines + mobility + 20 min walk/cycle. Ideal for busy schedules and returning members."},
+ {id:"def-wo-7",name:"Muscle Gain (6 Days PPL)",days_per_week:6,remark:"Sample plan · Default · Push/Pull/Legs x2 for advanced members",details:"Push: bench, incline, shoulder press, lateral raise, triceps. Pull: deadlift/row, pulldown, face pull, curls. Legs: squat, leg press, RDL, calf. Repeat with variation."},
+ {id:"def-wo-8",name:"Strength Basics (4 Days)",days_per_week:4,remark:"Sample plan · Default · Squat/Bench/Deadlift/OHP focus",details:"Day1 Squat, Day2 Bench, Day3 Deadlift, Day4 OHP + accessories. Main lift 5x5 progressive, accessories 3x10."}];
+function assignForm(kind,templates,defaults){
+ const savedOpts=templates.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join("");
+ const defOpts=(defaults||[]).map(t=>`<option value="default:${t.id}">★ Default · ${esc(t.name)}</option>`).join("");
  const members=(isOwner()?liveMembers():liveMembers().filter(m=>m.trainer_id===myStaff()?.id));
  return `<div class="card"><div class="card-head"><div><h2>New Assignment</h2>
-  <p>${isOwner()?"Assign to any member.":"You can assign to members assigned to you as trainer."}</p></div></div>
+  <p>${isOwner()?"Assign to any member.":"You can assign to members assigned to you as trainer."} ★ Default plans are copied into your saved plans when assigned.</p></div></div>
   <form id="assign${kind}Form" class="form-grid">
    <label class="field"><span>Member *</span><select name="member_id" required>
     <option value="">— Select member —</option>
     ${members.map(m=>`<option value="${m.id}">${esc(m.name)} · ${esc(m.phone)}</option>`).join("")}</select></label>
    <label class="field"><span>${kind} plan *</span><select name="template_id" required>
-    <option value="">— Select ${kind.toLowerCase()} plan —</option>${opts}</select></label>
+    <option value="">— Select ${kind.toLowerCase()} plan —</option>
+    ${savedOpts?`<optgroup label="Saved Plans">${savedOpts}</optgroup>`:""}
+    ${defOpts?`<optgroup label="Default Plans">${defOpts}</optgroup>`:""}</select></label>
    <label class="field"><span>Start date</span><input type="date" name="starts_on" value="${today()}"></label>
    <label class="field"><span>End date</span><input type="date" name="ends_on"></label>
-   <div class="form-actions"><button class="btn primary" type="submit">Assign ${kind}</button></div>
-  </form>${templates.length?"":empty("Create a "+kind.toLowerCase()+" plan first, then assign it here.")}</div>`;
+   <div class="form-actions"><button type="button" class="btn" data-ggms-tab="engTab:${kind==="Diet"?"diet":"workout"}">Cancel</button>
+   <button class="btn primary" type="submit">Assign ${kind==="Diet"?"Diet":"Exercise"}</button></div>
+  </form></div>`;
+}
+function assignTable(kind,rows){
+ const isDiet=kind==="diet";
+ const list=[...rows].reverse().filter(x=>match(memberName(x.member_id),
+   S.data.members.find(m=>m.id===x.member_id)?.phone,x.title,x.diet_type));
+ if(!list.length)return empty("No "+kind+" assignments yet. Use New Assignment above.");
+ return `<div class="ggms-table-wrap"><table class="ggms-table assign-table"><thead><tr>
+  <th>#</th><th>Member</th><th>Phone</th><th>${isDiet?"Diet":"Workout"}</th>${isDiet?"<th>Diet Type</th>":""}<th>Date</th><th>Actions</th></tr></thead>
+  <tbody>${list.map((x,i)=>{const m=S.data.members.find(mm=>mm.id===x.member_id);
+   return `<tr><td>${i+1}</td><td><strong>${esc(memberName(x.member_id))}</strong></td>
+   <td>${m?.phone?`<a href="tel:${esc(m.phone)}">${esc(m.phone)}</a>`:"—"}</td>
+   <td>${esc(x.title)}</td>${isDiet?`<td>${esc(x.diet_type||"—")}</td>`:""}
+   <td>${fmtD(x.starts_on)}${x.ends_on?" – "+fmtD(x.ends_on):""}</td>
+   <td><div class="item-actions"><button class="btn small" data-assign-view="${kind}:${x.id}">View</button>
+   ${editBtn(kind,x.id)}${delBtn(kind,x.id,x.title)}</div></td></tr>`}).join("")}</tbody></table></div>`;
+}
+function planBand(kind){
+ const d=S.data,gym=esc(d.settings.gym_name||S.gym?.name||"Your gym");
+ if(kind==="diet")return `<div class="plan-band band-diet"><div>
+   <h2>Diet Plan Adv</h2><p>View, edit, or remove saved diet plans created from the planner.</p></div>
+   <div class="row"><span class="gym-pill">${gym}</span>
+   <button class="btn small band-btn" data-ggms-guide="food">Food Guide</button>
+   <button class="btn small band-btn" data-ggms-guide="diettips">Tips</button></div></div>`;
+ return `<div class="plan-band band-workout"><div>
+   <h2>Workout Plan Adv</h2><p>View, edit, or remove saved weekly exercise plans.</p></div>
+   <div class="row"><span class="gym-pill">${gym}</span>
+   <button class="btn small band-btn" data-plan-view="workout:default">Default Plans (${DEFAULT_WORKOUT_PLANS.length})</button>
+   <button class="btn small band-btn" data-ggms-guide="workout">Workout Guide</button>
+   <button class="btn small band-btn" data-ggms-guide="workouttips">Tips</button></div></div>`;
 }
 function pageEngagement(){
- const tab=S.ui.engTab,d=S.data,g=d.settings;
+ const tab=S.ui.engTab,d=S.data;
  const tabs=ggmsTabs("engTab",[["diet","Diet Plan Adv"],["assign-diet","Assign Diet"],
   ["workout","Workout Plan Adv"],["assign-workout","Assign Workout"],
-  ["measurement","Measurement Adv"],["photos","Progress Photos"],["old","Old (legacy view)"]]);
+  ["measurement","Measurement Adv"],["photos","Progress Photos"],["old","Old"]]);
  let body="";
  if(tab==="diet"){
-  const types=["All","Vegan","Vegetarian","Non-Vegetarian","Eggetarian"];
-  const list=d.dietTemplates.filter(x=>S.ui.dietType==="All"||x.diet_type===S.ui.dietType)
+  const view=S.ui.dietView||"saved";
+  const source=view==="default"?DEFAULT_DIET_PLANS:d.dietTemplates;
+  const types=[["All","All Plans","plate-all"],["Vegan","Vegan","plate-vegan"],
+   ["Vegetarian","Vegetarian","plate-veg"],["Non-Vegetarian","Non-Veg","plate-nonveg"],
+   ["Eggetarian","Eggetarian","plate-egg"]];
+  const list=source.filter(x=>S.ui.dietType==="All"||x.diet_type===S.ui.dietType)
     .filter(x=>match(x.name,x.diet_type,x.remark));
-  body=`<div class="card"><div class="card-head"><div><h2>Saved Diet Plans</h2>
-    <p>View, edit, or remove saved diet plans. ${d.dietTemplates.length} plan(s) · assigned ${d.dietPlans.length} time(s)</p></div>
-    <div class="row"><button class="btn small" data-ggms-guide="food">Food Guide</button>
-    <button class="btn small" data-ggms-guide="diettips">Tips</button>${addBtn("dietTemplate","Add Diet Plan")}</div></div>
-    <div class="ggms-tabs">${types.map(t=>`<button class="btn small ${S.ui.dietType===t?"primary":""}" data-ggms-diet-type="${t}">${t} (${t==="All"?d.dietTemplates.length:d.dietTemplates.filter(x=>x.diet_type===t).length})</button>`).join("")}</div>
-    ${searchBox("Search diet plans…")}
-    <div class="list">${list.map(x=>item(esc(x.name),
-      `${esc(x.diet_type)}${x.calories?" · "+x.calories+" kcal":""} · Visible in assign${x.remark?"<br>"+esc(x.remark):""}${x.details?"<br>"+esc(x.details.slice(0,160)):""}`,
-      `${editBtn("dietTemplate",x.id)}${delBtn("dietTemplate",x.id,x.name)}
-       <button class="btn small primary" data-ggms-tab="engTab:assign-diet">Assign</button>`,
-      `<span class="pill">${esc(x.diet_type)}</span>`)).join("")||empty("No diet plans yet. Tap Add Diet Plan to create your first one.")}</div></div>`;
+  body=planBand("diet")+`<div class="card">
+   <div class="plan-counts">
+    <button class="btn ${view==="saved"?"primary":""}" data-plan-view="diet:saved">Saved Plans <span class="count-badge">${d.dietTemplates.length}</span></button>
+    <button class="btn ${view==="default"?"primary":""}" data-plan-view="diet:default">Default Plans <span class="count-badge">${DEFAULT_DIET_PLANS.length}</span></button>
+    <span class="spacer"></span>${addBtn("dietTemplate","Add Diet Plan")}</div>
+   <div class="filter-plates">${types.map(([v,l,cls])=>
+    `<button class="filter-plate ${cls} ${S.ui.dietType===v?"active":""}" data-ggms-diet-type="${v}">
+     <small>${l}</small><strong>${v==="All"?source.length:source.filter(x=>x.diet_type===v).length}</strong></button>`).join("")}</div>
+   ${searchBox("Search diet plans…")}
+   ${list.length?`<div class="ggms-table-wrap" style="margin-top:12px"><table class="ggms-table plan-table">
+    <thead><tr><th>Diet Plan</th><th>Assigned Gyms</th><th>Type</th><th>Remark</th><th>Actions</th></tr></thead>
+    <tbody>${list.map(x=>{const assigned=d.dietPlans.filter(a=>a.template_id===x.id).length;
+     return `<tr><td><strong>${esc(x.name)}</strong>${x.calories?`<small>${x.calories} kcal/day</small>`:""}
+      ${view==="default"?'<small><span class="pill grey">Default / Sample plan</span></small>':""}</td>
+     <td>${view==="default"?"Sample plan · Visible in assign":esc(d.settings.gym_name||"This gym")+" · Visible in assign"+(assigned?`<small>Assigned ${assigned} time(s)</small>`:"")}</td>
+     <td><span class="pill type-${esc(String(x.diet_type).toLowerCase().replace(/[^a-z]/g,""))}">${esc(x.diet_type)}</span></td>
+     <td class="remark-cell">${esc(x.remark||"—")}</td>
+     <td><div class="item-actions">
+      <button class="btn small" data-plan-detail="diet:${view}:${x.id}">View</button>
+      ${view==="default"
+        ?`<button class="btn small" data-use-default="diet:${x.id}">Use this plan</button>
+          <button class="btn small primary" data-assign-default="diet:${x.id}">Assign</button>`
+        :`${editBtn("dietTemplate",x.id)}${delBtn("dietTemplate",x.id,x.name)}
+          <button class="btn small primary" data-ggms-tab="engTab:assign-diet">Assign</button>`}
+     </div></td></tr>`}).join("")}</tbody></table></div>`
+    :empty(view==="default"?"No default plans match this filter.":"No saved diet plans yet. Use a Default Plan above or tap Add Diet Plan.")}
+   </div>`;
  }else if(tab==="assign-diet"){
-  body=assignForm("Diet",d.dietTemplates)
-   +`<div class="card"><div class="card-head"><div><h2>Diet Assignments</h2><p>${d.dietPlans.length} assignment(s)</p></div>${searchBox("Search assignments…")}</div>
-     <div class="list">${[...d.dietPlans].reverse().filter(x=>match(memberName(x.member_id),x.title,x.diet_type))
-       .map(x=>item(esc(memberName(x.member_id)),
-        `${esc(x.title)}${x.diet_type?" · "+esc(x.diet_type):""}${x.calories?" · "+x.calories+" kcal":""} · ${fmtD(x.starts_on)}${x.ends_on?" – "+fmtD(x.ends_on):""}${x.details?"<br>"+esc(x.details.slice(0,160)):""}`,
-        `${editBtn("diet",x.id)}${delBtn("diet",x.id,x.title)}`)).join("")||empty("No diet assignments yet.")}</div></div>`;
+  body=`<div class="plan-band band-diet"><div><h2>Assign Diet Plan</h2><p>Assign diet plans to gym members.</p></div></div>`
+   +assignForm("Diet",d.dietTemplates,DEFAULT_DIET_PLANS)
+   +`<div class="card"><div class="card-head"><div><h2>Assignments <span class="count-badge">${d.dietPlans.length}</span></h2></div>${searchBox("Search assignments…")}</div>
+     ${assignTable("diet",d.dietPlans)}</div>`;
  }else if(tab==="workout"){
-  const list=d.workoutTemplates.filter(x=>match(x.name,x.remark));
-  body=`<div class="card"><div class="card-head"><div><h2>Saved Workout Plans</h2>
-    <p>View, edit, or remove saved weekly exercise plans. ${d.workoutTemplates.length} plan(s) · assigned ${d.workoutPlans.length} time(s)</p></div>
-    <div class="row"><button class="btn small" data-ggms-guide="workout">Workout Guide</button>
-    <button class="btn small" data-ggms-guide="workouttips">Tips</button>${addBtn("workoutTemplate","Add Workout Plan")}</div></div>
-    ${searchBox("Search workout plans…")}
-    <div class="list">${list.map(x=>item(esc(x.name),
-      `${x.days_per_week?x.days_per_week+" Days · ":""}Visible in assign${x.remark?"<br>"+esc(x.remark):""}${x.details?"<br>"+esc(x.details.slice(0,160)):""}`,
-      `${editBtn("workoutTemplate",x.id)}${delBtn("workoutTemplate",x.id,x.name)}
-       <button class="btn small primary" data-ggms-tab="engTab:assign-workout">Assign</button>`)).join("")
-      ||empty("No workout plans yet. Tap Add Workout Plan to create your first one.")}</div></div>`;
+  const view=S.ui.workoutView||"saved";
+  const source=view==="default"?DEFAULT_WORKOUT_PLANS:d.workoutTemplates;
+  const list=source.filter(x=>match(x.name,x.remark));
+  body=planBand("workout")+`<div class="card">
+   <div class="plan-counts">
+    <button class="btn ${view==="saved"?"primary":""}" data-plan-view="workout:saved">Saved Plans <span class="count-badge">${d.workoutTemplates.length}</span></button>
+    <button class="btn ${view==="default"?"primary":""}" data-plan-view="workout:default">Default Plans <span class="count-badge">${DEFAULT_WORKOUT_PLANS.length}</span></button>
+    <span class="spacer"></span>${addBtn("workoutTemplate","Add Workout Plan")}</div>
+   ${searchBox("Search workout plans…")}
+   ${list.length?`<div class="ggms-table-wrap" style="margin-top:12px"><table class="ggms-table plan-table">
+    <thead><tr><th>Workout Plan</th><th>Assigned Gyms</th><th>Days</th><th>Remark</th><th>Actions</th></tr></thead>
+    <tbody>${list.map(x=>{const assigned=d.workoutPlans.filter(a=>a.template_id===x.id).length;
+     return `<tr><td><strong>${esc(x.name)}</strong>
+      ${view==="default"?'<small><span class="pill grey">Default / Sample plan</span></small>':""}</td>
+     <td>${view==="default"?"Sample plan · Visible in assign":esc(d.settings.gym_name||"This gym")+" · Visible in assign"+(assigned?`<small>Assigned ${assigned} time(s)</small>`:"")}</td>
+     <td>${x.days_per_week?`<span class="pill">${x.days_per_week} Days</span>`:"—"}</td>
+     <td class="remark-cell">${esc(x.remark||"—")}</td>
+     <td><div class="item-actions">
+      <button class="btn small" data-plan-detail="workout:${view}:${x.id}">View</button>
+      ${view==="default"
+        ?`<button class="btn small" data-use-default="workout:${x.id}">Use this plan</button>
+          <button class="btn small primary" data-assign-default="workout:${x.id}">Assign</button>`
+        :`${editBtn("workoutTemplate",x.id)}${delBtn("workoutTemplate",x.id,x.name)}
+          <button class="btn small primary" data-ggms-tab="engTab:assign-workout">Assign</button>`}
+     </div></td></tr>`}).join("")}</tbody></table></div>`
+    :empty(view==="default"?"No default plans match your search.":"No saved workout plans yet. Use a Default Plan above or tap Add Workout Plan.")}
+   </div>`;
  }else if(tab==="assign-workout"){
-  body=assignForm("Workout",d.workoutTemplates)
-   +`<div class="card"><div class="card-head"><div><h2>Workout Assignments</h2><p>${d.workoutPlans.length} assignment(s)</p></div>${searchBox("Search assignments…")}</div>
-     <div class="list">${[...d.workoutPlans].reverse().filter(x=>match(memberName(x.member_id),x.title))
-       .map(x=>item(esc(memberName(x.member_id)),
-        `${esc(x.title)}${x.days_per_week?" · "+x.days_per_week+" days/week":""} · ${fmtD(x.starts_on)}${x.ends_on?" – "+fmtD(x.ends_on):""}${x.details?"<br>"+esc(x.details.slice(0,160)):""}`,
-        `${editBtn("workout",x.id)}${delBtn("workout",x.id,x.title)}`)).join("")||empty("No workout assignments yet.")}</div></div>`;
+  body=`<div class="plan-band band-workout"><div><h2>Assign Workout Plan</h2><p>Assign workout exercises to gym members.</p></div></div>`
+   +assignForm("Workout",d.workoutTemplates,DEFAULT_WORKOUT_PLANS)
+   +`<div class="card"><div class="card-head"><div><h2>Assignments <span class="count-badge">${d.workoutPlans.length}</span></h2></div>${searchBox("Search table…")}</div>
+     ${assignTable("workout",d.workoutPlans)}</div>`;
  }else if(tab==="measurement"){
   const byMember={};d.bodyMeasurements.forEach(x=>{(byMember[x.member_id]=byMember[x.member_id]||[]).push(x)});
   const ids=Object.keys(byMember).filter(id=>match(memberName(id)));
-  body=`<div class="card"><div class="card-head"><div><h2>Saved Measurements</h2>
-    <p>${ids.length} member(s) · ${d.bodyMeasurements.length} log(s). View, inspect, and remove saved measurement logs by member.</p></div>
+  body=`<div class="plan-band band-measure"><div><h2>Measurement Adv</h2>
+    <p>View, inspect, and remove saved measurement logs by member.</p></div></div>
+   <div class="card"><div class="card-head"><div><h2>Saved Measurements <span class="count-badge">${ids.length} members</span></h2>
+    <p>${d.bodyMeasurements.length} log(s) total</p></div>
     <div class="row">${searchBox("Search member…")}${addBtn("measurement","Add Measurement")}</div></div>
     ${ids.length?ids.map(id=>`<h3 style="margin:14px 0 8px">${esc(memberName(id))}</h3><div class="list">
       ${[...byMember[id]].sort((a,b)=>String(b.measured_on).localeCompare(String(a.measured_on)))
@@ -2434,15 +2730,21 @@ function pageEngagement(){
     <div class="ggms-photos">${[...d.progressPhotos].reverse().map(x=>`<figure>
       <img src="${esc(x.photo_url)}" alt=""><figcaption>${esc(memberName(x.member_id))} · ${esc(x.photo_type)} · ${fmtD(x.taken_on)}
       <br>${delBtn("progressPhoto",x.id,"photo")}</figcaption></figure>`).join("")||empty("No progress photos yet.")}</div></div>`;
- }else{ /* old legacy view: same data, merged */
-  body=`<div class="card"><div class="card-head"><div><h2>Old Diet / Measurement / Workout</h2>
-    <p>Legacy view over the same live data (merged — no separate old tables).</p></div></div>
-    <h3>Diet assignments (${d.dietPlans.length})</h3><div class="list">
-     ${d.dietPlans.map(x=>item(esc(memberName(x.member_id)),esc(x.title)+" · "+fmtD(x.starts_on))).join("")||empty("None yet.")}</div>
-    <h3>Measurements (${d.bodyMeasurements.length})</h3><div class="list">
-     ${d.bodyMeasurements.map(x=>item(esc(memberName(x.member_id)),fmtD(x.measured_on)+(x.weight_kg?" · "+x.weight_kg+" kg":""))).join("")||empty("None yet.")}</div>
-    <h3>Workout assignments (${d.workoutPlans.length})</h3><div class="list">
-     ${d.workoutPlans.map(x=>item(esc(memberName(x.member_id)),esc(x.title)+" · "+fmtD(x.starts_on))).join("")||empty("None yet.")}</div></div>`;
+ }else{ /* Old: Diet Plan / Measurement / Workout Plan legacy views, same live data */
+  const old=S.ui.oldTab||"diet";
+  const sub=ggmsTabs("oldTab",[["diet","Diet Plan"],["measurement","Measurement"],["workout","Workout Plan"]]);
+  let inner="";
+  if(old==="diet")inner=`<h3>Diet assignments (${d.dietPlans.length})</h3>${assignTable("diet",d.dietPlans)}
+   <p class="muted">Saved diet templates: ${d.dietTemplates.length} · <button class="btn small" data-ggms-tab="engTab:diet">Open Diet Plan Adv</button></p>`;
+  else if(old==="measurement")inner=`<h3>Measurements (${d.bodyMeasurements.length})</h3><div class="list">
+   ${[...d.bodyMeasurements].reverse().map(x=>item(esc(memberName(x.member_id)),fmtD(x.measured_on)+(x.weight_kg?" · "+x.weight_kg+" kg":"")+(x.waist_cm?" · Waist "+x.waist_cm:""),
+     `${editBtn("measurement",x.id)}${delBtn("measurement",x.id,"measurement")}`)).join("")||empty("No measurement logs found for this gym.")}</div>
+   <p class="muted"><button class="btn small" data-ggms-tab="engTab:measurement">Open Measurement Adv</button></p>`;
+  else inner=`<h3>Workout assignments (${d.workoutPlans.length})</h3>${assignTable("workout",d.workoutPlans)}
+   <p class="muted">Saved workout templates: ${d.workoutTemplates.length} · <button class="btn small" data-ggms-tab="engTab:workout">Open Workout Plan Adv</button></p>`;
+  body=`<div class="card"><div class="card-head"><div><h2>Old</h2>
+    <p>Legacy Diet / Measurement / Workout views over the same live data — nothing is stored twice.</p></div></div>
+    ${sub}${inner}</div>`;
  }
  return head("Engagement","Diet plans, workout plans, measurements and progress photos.", "")+tabs+body;
 }
@@ -2574,43 +2876,102 @@ function pageGeneral(){
   }
  }else if(tab==="attendance-qr"){
   const token=g.attendance_token||"";
-  body=`<div class="card qr-card"><div class="card-head"><div><h2>Attendance QR Code</h2>
-    <p>Print and place at the entrance. Members log in, open My Attendance / QR, and enter/scan this token to mark attendance for ${esc(g.gym_name||"your gym")}.</p></div>
-    <div class="row"><span class="pill">Attendance Use Only</span>
-    <button class="btn small" data-ggms-print-qr="attendance">Print QR</button></div></div>
-    <div class="qr-box" id="attendanceQrBox">${token?qrBlock(token,token):empty("Token not generated yet.")}</div>
-    <p><strong>${esc(g.gym_name||"")}</strong><br>Scan this code from the gym app to mark attendance.</p>
-    <p class="muted">Attendance Token: <code>${esc(token||"—")}</code>
-    ${isOwner()&&!token?'<button class="btn small" data-ggms-gen-token>Generate token</button>':""}</p>
-    <div class="list">
-     ${item("1. Log in to the app","Member logs in with the username/password given by the gym.")}
-     ${item("2. Open My Attendance / QR","Member opens the attendance page in their app.")}
-     ${item("3. Enter the token","Type the token printed under the QR (camera scan of the printed code also works where supported).")}
-     ${item("4. Attendance marked","Check-in is recorded; scanning again checks out.")}
+  body=`<div class="plan-band band-qr"><div><h2>Attendance QR Code</h2>
+    <p>This QR is for attendance marking inside the app. Members log in with their username and password first, then scan/enter this code to mark attendance for the selected gym.</p></div>
+    <div class="row"><button class="btn small band-btn" data-ggms-print-qr="attendance">Print QR</button>
+    <span class="gym-pill">Attendance Use Only</span></div></div>
+   <div class="card qr-card">
+    <p class="qr-gym"><strong>${esc(g.gym_name||"")}</strong><small>${esc(S.gym?.code||"")}</small></p>
+    <div class="qr-layout">
+     <div><div class="qr-box" id="attendanceQrBox">${token?qrBlock(token,token):empty("Token not generated yet.")}</div>
+      <p class="muted" style="text-align:center">Scan this code from the gym app to mark attendance for ${esc(g.gym_name||"your gym")}.</p></div>
+     <div><h3>Usage Instructions</h3>
+      <p class="muted">Use these instructions on the printed sheet or near the reception counter so members can mark attendance without staff assistance.</p>
+      <ol class="usage-steps">
+       <li><strong>Log In To The App</strong><span>Open the gym app and log in using the username and password shared by the gym.</span></li>
+       <li><strong>Open Attendance Scanner</strong><span>Go to My Attendance / QR inside the app.</span></li>
+       <li><strong>Scan This QR</strong><span>Scan the printed code, or type the token below if the camera is unavailable.</span></li>
+       <li><strong>Attendance Marked</strong><span>Once the scan is accepted, attendance will be marked for the member in the selected gym. Scanning again checks out.</span></li>
+      </ol>
+      <p class="print-tip">Print tip: use a white background, place the QR at a comfortable eye level, and do not laminate it with heavy glare. Members should scan from close range for the fastest check-in.</p>
+     </div>
     </div>
-    <p class="muted">This QR is for attendance only — it does not open the website, and login is required. Best placement: entrance / front desk.</p></div>`;
+    <p class="token-field">Attendance Token: <code>${esc(token||"—")}</code>
+    ${isOwner()&&!token?'<button class="btn small primary" data-ggms-gen-token>Generate token</button>':""}</p>
+   </div>
+   <div class="card"><h2>What This QR Does</h2><div class="list">
+    ${item("Attendance Scan Only","This QR contains the gym attendance token used by the app. It is not meant for browser opening. Members should scan it only from the attendance scanner or token field inside the app.")}
+    ${item("Login Requirement","Before scanning, the user must log in to the app using the username and password provided by the gym staff.")}
+    ${item("Best Placement","Keep this QR near the entrance, front desk, or attendance station so members can scan it immediately after entering the gym.")}
+   </div></div>`;
  }else if(tab==="gym-qr"){
   const url=location.origin+"/app/";
-  body=`<div class="card qr-card"><div class="card-head"><div><h2>Gym QR Code</h2>
-    <p>Share/print this QR so members and enquiries open ${esc(g.gym_name||"your gym")} app login. Gym ID: <b>${esc(S.gym?.code||"")}</b></p></div>
-    <button class="btn small" data-ggms-print-qr="gym">Print QR</button></div>
-    <div class="qr-box" id="gymQrBox">${qrBlock(url,url)}</div>
-    <p><strong>${esc(g.gym_name||"")}</strong><br>${esc(url)}</p></div>`;
+  body=`<div class="plan-band band-qr"><div><h2>Gym QR Code</h2>
+    <p>Share/print this QR so members and enquiries open the ${esc(g.gym_name||"your gym")} app login. Gym ID: <b>${esc(S.gym?.code||"")}</b></p></div>
+    <div class="row"><button class="btn small band-btn" data-ggms-print-qr="gym">Print QR</button>
+    <span class="gym-pill">App Login</span></div></div>
+   <div class="card qr-card">
+    <p class="qr-gym"><strong>${esc(g.gym_name||"")}</strong><small>Gym ID: ${esc(S.gym?.code||"")}</small></p>
+    <div class="qr-layout">
+     <div><div class="qr-box" id="gymQrBox">${qrBlock(url,url)}</div>
+      <p class="muted" style="text-align:center">Scan to open the gym app login.<br>${esc(url)}</p></div>
+     <div><h3>Usage Instructions</h3>
+      <ol class="usage-steps">
+       <li><strong>Scan This QR</strong><span>Point the phone camera at the code.</span></li>
+       <li><strong>Open The App</strong><span>The gym management app login opens in the browser; it can be installed from there.</span></li>
+       <li><strong>Log In</strong><span>Enter Gym ID <b>${esc(S.gym?.code||"")}</b> with the username and password given by the gym.</span></li>
+       <li><strong>Mark Attendance</strong><span>For check-in, use the separate Attendance QR at the entrance.</span></li>
+      </ol>
+      <p class="print-tip">Print tip: place near reception / trial desk so new enquiries can open the app instantly.</p>
+     </div>
+    </div>
+   </div>
+   <div class="card"><h2>What This QR Does</h2><div class="list">
+    ${item("Opens App Login","This QR opens the gym app login page. It does not mark attendance by itself.")}
+    ${item("Login Requirement","Members and staff log in with the Gym ID, username and password provided by the gym.")}
+    ${item("Best Placement","Reception, trial desk, notice board and member welcome messages.")}
+   </div></div>`;
  }else if(tab==="offers"){
-  body=`<div class="card"><div class="card-head"><div><h2>Offers / Gallery</h2><p>${d.offersGallery.length} image(s)</p></div>
-    ${addBtn("offer","Add Offer/Gallery Image")}</div>${searchBox("Search offers…")}
-    <div class="ggms-photos">${d.offersGallery.filter(x=>match(x.name,x.item_type))
-      .map(x=>`<figure>${x.image_url?`<img src="${esc(x.image_url)}" alt="">`:`<div class="qr-fallback">${esc(x.name)}</div>`}
-       <figcaption><strong>${esc(x.name)}</strong> · ${esc(x.item_type)}${x.description?"<br>"+esc(x.description):""}
-       <br>${editBtn("offer",x.id)}${delBtn("offer",x.id,x.name)}</figcaption></figure>`).join("")
-      ||empty("No offers/gallery images yet.")}</div></div>`;
+  const all=d.offersGallery.filter(x=>match(x.name,x.item_type,x.description));
+  const n=S.ui.offerEntries==="all"?all.length:Number(S.ui.offerEntries)||10;
+  const rows=all.slice(0,n);
+  body=`<div class="card"><div class="card-head"><div><h2>Offer/Gallery Image</h2>
+    <p>${d.offersGallery.length} image(s) · showing ${rows.length} of ${all.length}</p></div>
+    ${addBtn("offer","Add Offer/Gallery Image")}</div>
+    <div class="smart-grid" style="margin-bottom:12px">
+     <label class="smart-field grow"><span>Search</span>${searchBox("Search offers…")}</label>
+     ${entriesSelect("offerEntries",S.ui.offerEntries)}</div>
+    ${rows.length?`<div class="ggms-table-wrap"><table class="ggms-table plan-table">
+     <thead><tr><th>Image</th><th>Image Name</th><th>Type</th><th>Assigned Gym</th><th>Action</th></tr></thead>
+     <tbody>${rows.map(x=>`<tr>
+      <td>${x.image_url?`<img class="offer-thumb" src="${esc(x.image_url)}" alt="">`:`<span class="offer-thumb fallback">${esc((x.name||"?")[0])}</span>`}</td>
+      <td><strong>${esc(x.name)}</strong>${x.description?`<small>${esc(x.description)}</small>`:""}</td>
+      <td><span class="pill">${esc(x.item_type)}</span></td>
+      <td>${esc(g.gym_name||S.gym?.name||"This gym")}</td>
+      <td><div class="item-actions">${editBtn("offer",x.id)}${delBtn("offer",x.id,x.name)}</div></td></tr>`).join("")}
+     </tbody></table></div>
+     <p class="muted">Showing 1 to ${rows.length} of ${all.length} entries</p>`
+     :empty("No offers/gallery images yet. Tap Add Offer/Gallery Image.")}</div>`;
  }else if(tab==="feedback"){
-  body=`<div class="card"><div class="card-head"><div><h2>Manage Feedback</h2><p>${d.feedback.length} feedback entr(ies)</p></div>
-    <div class="row">${searchBox("Search feedback…")}${addBtn("feedback","Add Feedback")}</div></div>
-    <div class="list">${[...d.feedback].reverse().filter(x=>match(x.name,x.mobile,x.email,x.message))
-      .map(x=>item(esc(x.name),`${esc(x.mobile||"")}${x.email?" · "+esc(x.email):""}<br>${esc(x.message)}<br>${String(x.created_at||"").slice(0,10)}`,
-       `${editBtn("feedback",x.id)}${delBtn("feedback",x.id,"feedback")}`,statusPill(x.status))).join("")
-      ||empty("No feedback yet. Members can submit feedback from their profile page.")}</div></div>`;
+  const all=[...d.feedback].reverse().filter(x=>match(x.name,x.mobile,x.email,x.message));
+  const n=S.ui.feedbackEntries==="all"?all.length:Number(S.ui.feedbackEntries)||10;
+  const rows=all.slice(0,n);
+  body=`<div class="card"><div class="card-head"><div><h2>Feedback</h2>
+    <p>${d.feedback.length} feedback entr(ies) · showing ${rows.length} of ${all.length}</p></div>
+    ${addBtn("feedback","Add Feedback")}</div>
+    <div class="smart-grid" style="margin-bottom:12px">
+     <label class="smart-field grow"><span>Search</span>${searchBox("Search feedback…")}</label>
+     ${entriesSelect("feedbackEntries",S.ui.feedbackEntries)}</div>
+    ${rows.length?`<div class="ggms-table-wrap"><table class="ggms-table plan-table">
+     <thead><tr><th>Name</th><th>Mobile</th><th>Email</th><th>Feedback</th><th>Assigned Gym</th><th>Action</th></tr></thead>
+     <tbody>${rows.map(x=>`<tr><td><strong>${esc(x.name)}</strong><small>${String(x.created_at||"").slice(0,10)} · ${esc(x.status||"New")}</small></td>
+      <td>${x.mobile?`<a href="tel:${esc(x.mobile)}">${esc(x.mobile)}</a>`:"—"}</td>
+      <td>${esc(x.email||"—")}</td><td class="remark-cell">${esc(x.message)}</td>
+      <td>${esc(g.gym_name||S.gym?.name||"This gym")}</td>
+      <td><div class="item-actions">${editBtn("feedback",x.id)}${delBtn("feedback",x.id,"feedback")}</div></td></tr>`).join("")}
+     </tbody></table></div>
+     <p class="muted">Showing 1 to ${rows.length} of ${all.length} entries</p>`
+     :empty("No data available in table. Members can submit feedback from their profile page.")}</div>`;
  }else{ /* events */
   const upcoming=[...d.gymEvents].sort((a,b)=>String(a.event_date).localeCompare(String(b.event_date)));
   body=`<div class="card"><div class="card-head"><div><h2>Manage Events</h2><p>${upcoming.length} event(s)</p></div>
@@ -2706,11 +3067,12 @@ function pageMyProfile(){
 
 /* ---------- Attendance extras: Add / Date-wise / View ---------- */
 function attendanceExtras(){
- const d=S.data,date=S.ui.attDate||today();
+ const d=S.data,attTab=S.ui.attTab||"all";
+ const date=attTab==="today"?today():(S.ui.attDate||today());
  const dayList=d.attendance.filter(a=>a.checkin_date===date)
    .sort((a,b)=>String(a.checked_in_at||"").localeCompare(String(b.checked_in_at||"")));
  const absent=liveMembers().filter(m=>isActiveMember(m)&&!dayList.find(a=>a.member_id===m.id));
- return `<div class="card"><div class="card-head"><div><h2>Add Attendance</h2>
+ const addCard=`<div class="card"><div class="card-head"><div><h2>Add Attendance</h2>
    <p>Manual entry for any date (backdated allowed for owner/authorised staff).</p></div></div>
   <form id="addAttendanceForm" class="form-grid">
    <label class="field"><span>Member *</span><select name="member_id" required>
@@ -2721,8 +3083,8 @@ function attendanceExtras(){
     <option>Manual</option><option>QR</option></select></label>
    <label class="check"><input type="checkbox" name="override"> Override expired/blocked</label>
    <div class="form-actions"><button class="btn primary" type="submit">Mark attendance</button></div>
-  </form></div>
-  <div class="card"><div class="card-head"><div><h2>Date-wise Attendance</h2>
+  </form></div>`;
+ const dateCard=`<div class="card"><div class="card-head"><div><h2>${attTab==="today"?"Today's Attendance":attTab==="view"?"View Attendance":"Date-wise Attendance"}</h2>
    <p>${dayList.length} present · ${absent.length} active members absent on ${fmtD(date)}</p></div>
    <div class="row"><input type="date" class="search" data-ggms-change="attDate" value="${esc(date)}" style="max-width:170px">
    <button class="btn small" data-export="attendance">⬇ View Attendance CSV</button></div></div>
@@ -2733,8 +3095,12 @@ function attendanceExtras(){
      ||empty("No attendance recorded on this date.")}</div>
    ${absent.length?`<h3 style="margin:14px 0 8px">Absent active members (${absent.length})</h3>
     <p class="muted">${absent.slice(0,60).map(m=>esc(m.name)).join(", ")}${absent.length>60?"…":""}</p>`:""}
-  </div>
-  <div class="card"><div class="card-head"><div><h2>QR codes</h2></div>
+  </div>`;
+ return ggmsTabs("attTab",[["all","All"],["add","Add Attendance"],["today","Today's Attendance"],
+    ["date","Date-wise Attendance"],["view","View Attendance"]])
+  + (attTab==="all"||attTab==="add"?addCard:"")
+  + (attTab!=="add"?dateCard:"")
+  + `<div class="card"><div class="card-head"><div><h2>QR codes</h2></div>
    <div class="row"><button class="btn" data-ggms-general="attendance-qr">Attendance QR Code</button>
    <button class="btn" data-ggms-general="gym-qr">Gym QR Code</button></div></div></div>`;
 }
@@ -2794,11 +3160,24 @@ document.addEventListener("click",async e=>{
   S.page=page;S.search="";render();window.scrollTo(0,0);return}
  const rep=e.target.closest("[data-ggms-report]");
  if(rep){S.ui.report=rep.dataset.ggmsReport;S.page="ggmsreports";render();return}
- if(e.target.closest("[data-ggms-clear-range]")){S.ui.repFrom="";S.ui.repTo="";render();return}
+ if(e.target.closest("[data-ggms-clear-range]")){S.ui.repFrom="";S.ui.repTo="";S.ui.repPreset="all";S.ui.repSearch="";render();return}
+ if(e.target.closest("[data-clear-member-filters]")){S.search="";S.ui.memberPlan="";S.ui.memberGender="";
+  S.ui.memberPreset="all";S.ui.memberFrom="";S.ui.memberTo="";S.ui.memberDue="";S.ui.memberSort="name";
+  S.ui.memberShown=Number(S.ui.memberEntries)||50;render();return}
+ const smartExp=e.target.closest("[data-smart-export]");
+ if(smartExp){const [kind,mode]=smartExp.dataset.smartExport.split(":");
+  if(kind==="report"){const x=S._reportExport||{label:"Report",cols:[],rows:[]};
+   if(mode==="excel")ggmsCSV(S.ui.report,x.cols,x.rows);
+   else printTable(x.label,x.cols,x.rows,x.foot,mode)}
+  else{const list=S._memberFiltered||S.data.members.filter(m=>!m.deleted_at);
+   const cols=memberCols,rows=list.map(memberRow);
+   if(mode==="excel")ggmsCSV("members",cols,rows);
+   else printTable("View Members",cols,rows,"Total due: "+money(list.reduce((a,m)=>a+pendingOf(m),0)),mode)}
+  return}
  if(e.target.closest("[data-ggms-export-report]")){
   const {cols,rows}=reportData(S.ui.report);ggmsCSV(S.ui.report,cols,rows);return}
  if(e.target.closest("[data-ggms-export-members]")){
-  ggmsCSV("members",memberCols,S.data.members.filter(m=>!m.deleted_at).map(memberRow));return}
+  ggmsCSV("members",memberCols,(S._memberFiltered||S.data.members.filter(m=>!m.deleted_at)).map(memberRow));return}
  if(e.target.closest("[data-ggms-export-bookings]")){
   ggmsCSV("booking-report",["Class","Category","Day","Booked","Cancelled","Capacity"],
    S.data.classes.map(c=>[c.name,c.category||"",DAYS[c.weekday],
@@ -2809,6 +3188,51 @@ document.addEventListener("click",async e=>{
    S.data.inventoryItems.map(p=>[p.name,p.category||"",p.stock_qty,p.purchase_price,p.selling_price,
     Number(p.stock_qty||0)*Number(p.purchase_price||0)]));return}
  if(e.target.closest("[data-member-more]")){loadMoreMembers();return}
+ const pv=e.target.closest("[data-plan-view]");
+ if(pv){const [kind,view]=pv.dataset.planView.split(":");
+  if(kind==="diet")S.ui.dietView=view;else S.ui.workoutView=view;render();return}
+ const pd=e.target.closest("[data-plan-detail]");
+ if(pd){const [kind,view,id]=pd.dataset.planDetail.split(":");
+  const src=kind==="diet"?(view==="default"?DEFAULT_DIET_PLANS:S.data.dietTemplates)
+                        :(view==="default"?DEFAULT_WORKOUT_PLANS:S.data.workoutTemplates);
+  const x=src.find(t=>t.id===id);if(!x)return;
+  showModal(x.name,`<p>${view==="default"?'<span class="pill grey">Default / Sample plan</span> ':""}
+   ${kind==="diet"?esc(x.diet_type)+(x.calories?" · "+x.calories+" kcal/day":""):(x.days_per_week?x.days_per_week+" Days/week":"")}</p>
+   ${x.remark?`<p class="muted">${esc(x.remark)}</p>`:""}
+   <p style="white-space:pre-wrap;line-height:1.65">${esc(x.details||"No details written yet.")}</p>
+   <div class="row">${view==="default"
+     ?`<button class="btn" data-use-default="${kind}:${x.id}">Use this plan</button>
+       <button class="btn primary" data-assign-default="${kind}:${x.id}">Assign to member</button>`
+     :`<button class="btn primary" data-ggms-tab="engTab:assign-${kind}" onclick="closeModal()">Assign to member</button>`}</div>`);
+  return}
+ const av=e.target.closest("[data-assign-view]");
+ if(av){const [kind,id]=av.dataset.assignView.split(":");
+  const x=(kind==="diet"?S.data.dietPlans:S.data.workoutPlans).find(a=>a.id===id);if(!x)return;
+  const m=S.data.members.find(mm=>mm.id===x.member_id);
+  showModal(x.title,`<p><strong>${esc(memberName(x.member_id))}</strong>${m?.phone?" · "+esc(m.phone):""}</p>
+   <p class="muted">${kind==="diet"?esc(x.diet_type||"")+(x.calories?" · "+x.calories+" kcal/day":""):(x.days_per_week?x.days_per_week+" days/week":"")}
+   · ${fmtD(x.starts_on)}${x.ends_on?" – "+fmtD(x.ends_on):""}</p>
+   <p style="white-space:pre-wrap;line-height:1.65">${esc(x.details||"No details written yet.")}</p>`);
+  return}
+ const ud=e.target.closest("[data-use-default],[data-assign-default]");
+ if(ud){const isAssign=ud.hasAttribute("data-assign-default");
+  const [kind,id]=(ud.dataset.useDefault||ud.dataset.assignDefault).split(":");
+  const def=(kind==="diet"?DEFAULT_DIET_PLANS:DEFAULT_WORKOUT_PLANS).find(t=>t.id===id);if(!def)return;
+  try{
+   const existing=(kind==="diet"?S.data.dietTemplates:S.data.workoutTemplates).find(t=>t.name===def.name);
+   if(!existing){
+    if(kind==="diet")await insertRow("diet_templates",
+      {name:def.name,diet_type:def.diet_type,calories:def.calories,details:def.details,remark:def.remark},"dietTemplates");
+    else await insertRow("workout_templates",
+      {name:def.name,days_per_week:def.days_per_week,details:def.details,remark:def.remark},"workoutTemplates");
+   }
+   closeModal();
+   if(isAssign){S.ui.engTab=kind==="diet"?"assign-diet":"assign-workout";render();
+    toast("Default plan copied to Saved Plans — pick the member and Assign ✓")}
+   else{S.ui.engTab=kind;if(kind==="diet")S.ui.dietView="saved";else S.ui.workoutView="saved";render();
+    toast(existing?"Already in your Saved Plans":"Default plan added to Saved Plans ✓")}
+  }catch(err){alert(err.message)}
+  return}
  const dt=e.target.closest("[data-ggms-diet-type]");
  if(dt){S.ui.dietType=dt.dataset.ggmsDietType;render();return}
  const guide=e.target.closest("[data-ggms-guide]");
@@ -2926,10 +3350,18 @@ document.addEventListener("click",async e=>{
  }catch(err){alert(err.message)}
 });
 document.addEventListener("change",e=>{
+ const dp=e.target.closest("[data-date-preset]");
+ if(dp){S.ui.repPreset=dp.value;
+  if(dp.value!=="custom"){const [f,t]=presetRange(dp.value);S.ui.repFrom=f;S.ui.repTo=t}
+  render();return}
  const c=e.target.closest("[data-ggms-change]");
- if(c){S.ui[c.dataset.ggmsChange]=c.value;if(c.dataset.ggmsChange.startsWith("member"))S.ui.memberShown=50;render()}
+ if(c){S.ui[c.dataset.ggmsChange]=c.value;
+  if(c.dataset.ggmsChange.startsWith("member"))S.ui.memberShown=S.ui.memberEntries==="all"?100000:Number(S.ui.memberEntries)||50;
+  render()}
 });
 document.addEventListener("input",e=>{
+ if(e.target.id==="repSearch"){S.ui.repSearch=e.target.value;const pos=e.target.selectionStart;
+  render();const n=document.getElementById("repSearch");if(n){n.focus();n.setSelectionRange(pos,pos)}return}
  if(e.target.id==="globalSearch"||e.target.id==="globalSearchDash"){
   const box=$(e.target.id+"Results");if(box)box.innerHTML=globalSearchResults(e.target.value);
  }
@@ -2956,8 +3388,21 @@ document.addEventListener("submit",async e=>{
    await loadAll(false);render();toast("Profile saved ✓");
   }else if(id==="assignDietForm"||id==="assignWorkoutForm"){
    const kind=id==="assignDietForm"?"diet":"workout";
+   let templateId=v.template_id;
+   if(String(templateId).startsWith("default:")){
+    const defId=String(templateId).slice(8);
+    const def=(kind==="diet"?DEFAULT_DIET_PLANS:DEFAULT_WORKOUT_PLANS).find(t=>t.id===defId);
+    if(!def)throw new Error("Default plan not found.");
+    let existing=(kind==="diet"?S.data.dietTemplates:S.data.workoutTemplates).find(t=>t.name===def.name);
+    if(!existing){
+     existing=kind==="diet"
+      ?await insertRow("diet_templates",{name:def.name,diet_type:def.diet_type,calories:def.calories,details:def.details,remark:def.remark},"dietTemplates")
+      :await insertRow("workout_templates",{name:def.name,days_per_week:def.days_per_week,details:def.details,remark:def.remark},"workoutTemplates");
+    }
+    templateId=existing.id;
+   }
    const {error}=await sb.rpc("assign_"+kind+"_template",{
-    p_template_id:v.template_id,p_member_id:v.member_id,
+    p_template_id:templateId,p_member_id:v.member_id,
     p_starts_on:v.starts_on||null,p_ends_on:v.ends_on||null});
    if(error)throw error;
    await loadAll(false);render();toast(kind==="diet"?"Diet assigned ✓":"Workout assigned ✓");
