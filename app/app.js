@@ -155,7 +155,7 @@ function renderNav(){
  $("breadcrumb").textContent=roleText(S.role)+" / "+(TITLES[S.page]||"").toUpperCase();
 }
 function head(title,sub,action=""){return `<div class="page-head"><div><h1>${title}</h1><p class="subtitle">${sub}</p></div>${action}</div>`}
-function toneOf(label){const L=String(label||"").toUpperCase();if(/DUE|EXPIR|OVERDUE|PENDING|EXPIRED|BLOCKED|DELETED|ABSENT|EXPENSE|UNPAID/.test(L))return"clay";if(/COLLECTION|REVENUE|CASH|UPI|PAYMENT|RECEIPT|SALE|INCOME|SALARY|AMOUNT|PRICE|FEE/.test(L))return"bronze";if(/ATTENDANCE|CHECKED|PRESENT|VISIT|QR|CLASS|BOOKING|WHATSAPP|MESSAGE|NOTICE/.test(L))return"tealplate";if(/JOINING|ENQUIR|FOLLOW|LEAD|TRIAL|BIRTHDAY|NEW/.test(L))return"olive";if(/MEMBER|LIVE|ACTIVE|TOTAL|GYM|ACCOUNT|STAFF|TEAM|PLAN|PRODUCT/.test(L))return"emerald";return"charcoal"}
+function toneOf(label){const L=String(label||"").toUpperCase();if(/DUE|EXPIR|OVERDUE|PENDING|EXPIRED|BLOCKED|DELETED|ABSENT|EXPENSE|UNPAID|LEFT|IRREGULAR|FROZEN|LOSS/.test(L))return"clay";if(/COLLECTION|REVENUE|CASH|UPI|PAYMENT|RECEIPT|SALE|INCOME|SALARY|AMOUNT|PRICE|FEE|PROFIT/.test(L))return"bronze";if(/ATTENDANCE|CHECKED|PRESENT|VISIT|QR|CLASS|BOOKING|WHATSAPP|MESSAGE|NOTICE|EVENT|TRAINER|REMINDER|QUEUED/.test(L))return"tealplate";if(/JOINING|ENQUIR|FOLLOW|LEAD|TRIAL|BIRTHDAY|ANNIVERSARY|NEW|RENEW/.test(L))return"olive";if(/MEMBER|LIVE|ACTIVE|TOTAL|GYM|ACCOUNT|STAFF|TEAM|PLAN|PRODUCT|PT|GROUPX/.test(L))return"emerald";return"emerald"}
 function stat(label,value,note,cls=""){return `<div class="stat ${toneOf(label)}"><div class="stat-label">${label}</div><div class="stat-value">${value}</div><div class="stat-note">${note}</div></div>`}
 function empty(msg){return `<div class="empty">${msg}</div>`}
 function item(title,sub,actions="",pill=""){return `<div class="item"><div class="item-main"><strong>${title} ${pill}</strong><small>${sub}</small></div><div class="item-actions">${actions}</div></div>`}
@@ -1591,6 +1591,8 @@ function showLogin(message=""){
  $("appShell").classList.add("hidden");$("loginScreen").classList.remove("hidden");
  if(message){$("loginError").textContent=message;$("loginError").classList.remove("hidden")}
 }
+function applyPhoneLayout(){try{const coarse=window.matchMedia&&matchMedia("(pointer:coarse)").matches;const sw=Math.min(screen.width||9999,screen.availWidth||9999);const phone=window.innerWidth<=1024||(coarse&&sw<=1024);document.body.classList.toggle("phone-layout",!!phone)}catch(e){}}
+applyPhoneLayout();window.addEventListener("resize",applyPhoneLayout);window.addEventListener("orientationchange",applyPhoneLayout);
 async function init(){
  if(!sb){showLogin("Could not load the sign-in library. Check internet and refresh.");return}
  sb.auth.onAuthStateChange(event=>{
@@ -1788,7 +1790,7 @@ function pageDashboardGGMS(){
   <div class="row"><input class="search" id="globalSearchDash" placeholder="Search by name or mobile…" style="max-width:340px">
   <span id="globalSearchDashResults"></span></div></div>
   ${groups.map(([title,cards])=>`<div class="card"><div class="card-head"><div><h2>${title}</h2><p>${cards.length} cards · tap a card to open</p></div></div>
-   <div class="ggms-cards">${cards.map(c=>`<button class="ggms-card" data-ggms-card="${c.page}:${esc(c.extra)}"><span>${esc(c.label)}</span><strong>${esc(c.value)}</strong></button>`).join("")}</div></div>`).join("")}
+   <div class="ggms-cards">${cards.map(c=>`<button class="ggms-card ${toneOf(c.label)}" data-ggms-card="${c.page}:${esc(c.extra)}"><span>${esc(c.label)}</span><strong>${esc(c.value)}</strong></button>`).join("")}</div></div>`).join("")}
   <div class="card"><div class="card-head"><div><h2>Insights</h2><p>Computed from real data only.</p></div></div>
   <div class="list">
    ${item("Retention signal",live+" live of "+ms.length+" members ("+(ms.length?Math.round(live*100/ms.length):0)+"%). Expired: "+ms.filter(isExpired).length+".")}
