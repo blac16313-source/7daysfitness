@@ -8,7 +8,7 @@ const daysLeft=d=>d?Math.ceil((new Date(d+"T00:00:00")-new Date(today()+"T00:00:
 const fmtD=d=>d?new Date(d+"T00:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"}):"—";
 const DAYS=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
 let S={user:null,profile:null,role:"member",gym:null,username:null,mustChangePassword:false,accounts:[],accountsError:"",gyms:[],gymsError:"",page:"overview",search:"",prefill:{},mustCompleteProfile:false,
- data:{members:[],staff:[],people:[],directory:[],plans:[],payments:[],attendance:[],classes:[],bookings:[],leads:[],notices:[],tasks:[],events:[],notifications:[],staffAttendance:[],salaryPayments:[],expenses:[],inventoryItems:[],posSales:[],posSaleItems:[],workoutPlans:[],dietPlans:[],bodyMeasurements:[],progressPhotos:[],freezeRequests:[],dietTemplates:[],workoutTemplates:[],gymEvents:[],offersGallery:[],feedback:[],inventoryPurchases:[],communicationLog:[],classCategories:[],settings:{gym_name:"7DaysFitness",show_management_menu:true},websiteTrainers:[]}};
+ data:{members:[],staff:[],people:[],directory:[],plans:[],payments:[],attendance:[],classes:[],bookings:[],leads:[],notices:[],tasks:[],events:[],notifications:[],staffAttendance:[],salaryPayments:[],expenses:[],inventoryItems:[],posSales:[],posSaleItems:[],workoutPlans:[],dietPlans:[],bodyMeasurements:[],progressPhotos:[],freezeRequests:[],dietTemplates:[],workoutTemplates:[],gymEvents:[],offersGallery:[],feedback:[],inventoryPurchases:[],communicationLog:[],classCategories:[],waTemplates:[],waRules:[],waMessages:[],waStatus:null,settings:{gym_name:"7DaysFitness",show_management_menu:true},websiteTrainers:[]}};
 const isSuper=()=>S.role==="super_admin", isOwner=()=>["owner","super_admin"].includes(S.role), isStaff=()=>["owner","staff","super_admin"].includes(S.role);
 const roleText=r=>String(r||"member").replace(/_/g," ").toUpperCase();
 const gymIdOf=g=>g?.id||g?.gym_id||null, gymCodeOf=g=>g?.code||g?.gym_code||"", gymNameOf=g=>g?.name||g?.gym_name||"";
@@ -47,13 +47,13 @@ function stashLoginContext(ctx){try{sessionStorage.setItem("7df_login_context",J
 function readLoginContext(){try{return JSON.parse(sessionStorage.getItem("7df_login_context")||"null")}catch(_){return null}}
 function clearLoginContext(){try{sessionStorage.removeItem("7df_login_context")}catch(_){}}
 S.posCart=[];
-S.ui={dashTab:'overview',memberTab:'view',memberPlan:'',memberGender:'',memberSort:'name',memberPage:1,leadTab:'view',report:'all-membership',repFrom:'',repTo:'',attDate:null,classTab:'manage',engTab:'diet',generalTab:'inventory',dietType:'All',invTab:'product'};
+S.ui={waTab:'queue',waFilter:'all',dashTab:'overview',memberTab:'view',memberPlan:'',memberGender:'',memberSort:'name',memberPage:1,leadTab:'view',report:'all-membership',repFrom:'',repTo:'',attDate:null,classTab:'manage',engTab:'diet',generalTab:'inventory',dietType:'All',invTab:'product'};
 const myMember=()=>S.data.members.find(m=>m.user_id===S.user?.id)||null;
 const memberName=id=>S.data.members.find(m=>m.id===id)?.name||"Member";
 const staffName=id=>(S.data.staff.find(s=>s.id===id)||S.data.directory.find(s=>s.id===id))?.name||"—";
 const PERMS=[["can_manage_enquiries","Enquiries & CRM"],["can_manage_members","Members directory"],["can_collect_fees","Fee collection & receipts"],["can_scan_attendance","QR gate scanner & attendance logs"],["can_override_attendance","Override expired/frozen entry"],["can_assign_plans","Workout & diet builder"],["can_use_pos","Supplement store & POS"],["classes","Classes & bookings"],["notices","Notices"],["notifications","Expiry reminders"],["tasks","Assigned tasks"],["can_view_financials","Financial reports & cash flow (sensitive)"],["can_view_salary","View own salary details (sensitive)"],["website","Website editor"]];
 const myStaff=()=>S.data.staff.find(x=>x.user_id===S.user?.id)||null;
-const PAGE_PERM={members:"can_manage_members",checkin:"can_scan_attendance",attendance:"can_scan_attendance",payments:"can_collect_fees",memberships:"can_assign_plans",store:"can_use_pos",classes:"classes",leads:"can_manage_enquiries",notices:"notices",notifications:"notifications",tasks:"tasks",reports:"can_view_financials",website:"website",engagement:"can_assign_plans",general:"can_use_pos",ggmsreports:"can_view_financials"};
+const PAGE_PERM={members:"can_manage_members",checkin:"can_scan_attendance",attendance:"can_scan_attendance",payments:"can_collect_fees",memberships:"can_assign_plans",store:"can_use_pos",classes:"classes",leads:"can_manage_enquiries",notices:"notices",notifications:"notifications",tasks:"tasks",reports:"can_view_financials",website:"website",engagement:"can_assign_plans",general:"can_use_pos",ggmsreports:"can_view_financials",whatsapp:"notifications"};
 const hasPerm=k=>{
  if(isOwner())return true;
  const p=myStaff()?.permissions||{};
@@ -137,12 +137,12 @@ const ENT={
 /* ---------- Navigation by role ---------- */
 const NAV={
  gate:[["overview","◫","Management access"]],
- owner:[["overview","◫","Dashboard"],["members","♙","Members"],["leads","✉","Enquiries"],["checkin","✓","Attendance & QR"],["memberships","▤","Plans & Training"],["engagement","♜","Diet · Workout · Measure"],["classes","◷","Classes & Booking"],["store","▣","Store & POS"],["payments","₹","Finance & Reports"],["ggmsreports","📊","Reports"],["general","▦","Events · Offers · QR"],["staff","♟","Staff & Permissions"],["accounts","♙","Accounts"],["myprofile","☺","My Profile"],["settings","⚙","Settings & Migration"]],
- super_admin:[["global","◎","Global Admin"],["overview","◫","Dashboard"],["members","♙","Members"],["leads","✉","Enquiries"],["checkin","✓","Attendance & QR"],["memberships","▤","Plans & Training"],["engagement","♜","Diet · Workout · Measure"],["classes","◷","Classes & Booking"],["store","▣","Store & POS"],["payments","₹","Finance & Reports"],["ggmsreports","📊","Reports"],["general","▦","Events · Offers · QR"],["staff","♟","Staff & Permissions"],["accounts","♙","Accounts"],["myprofile","☺","My Profile"],["settings","⚙","Settings & Migration"]],
- staff:[["overview","◫","My Dashboard"],["store","▣","Store POS"],["leads","✉","Enquiries"],["members","♙","Members Directory"],["checkin","✓","QR Gate & Attendance"],["memberships","▤","Plans"],["engagement","♜","Diet · Workout · Measure"],["payments","₹","Fee Collection"],["classes","◷","Classes"],["ggmsreports","📊","Reports"],["general","▦","Events · Offers · QR"],["tasks","☑","My Tasks"],["myprofile","☺","My Profile"],["notices","📣","Notices"]],
+ owner:[["overview","◫","Dashboard"],["members","♙","Members"],["leads","✉","Enquiries"],["checkin","✓","Attendance & QR"],["memberships","▤","Plans & Training"],["engagement","♜","Diet · Workout · Measure"],["classes","◷","Classes & Booking"],["store","▣","Store & POS"],["payments","₹","Finance & Reports"],["ggmsreports","📊","Reports"],["general","▦","Events · Offers · QR"],["staff","♟","Staff & Permissions"],["accounts","♙","Accounts"],["whatsapp","💬","WhatsApp Automation"],["myprofile","☺","My Profile"],["settings","⚙","Settings & Migration"]],
+ super_admin:[["global","◎","Global Admin"],["overview","◫","Dashboard"],["members","♙","Members"],["leads","✉","Enquiries"],["checkin","✓","Attendance & QR"],["memberships","▤","Plans & Training"],["engagement","♜","Diet · Workout · Measure"],["classes","◷","Classes & Booking"],["store","▣","Store & POS"],["payments","₹","Finance & Reports"],["ggmsreports","📊","Reports"],["general","▦","Events · Offers · QR"],["staff","♟","Staff & Permissions"],["accounts","♙","Accounts"],["whatsapp","💬","WhatsApp Automation"],["myprofile","☺","My Profile"],["settings","⚙","Settings & Migration"]],
+ staff:[["overview","◫","My Dashboard"],["store","▣","Store POS"],["leads","✉","Enquiries"],["members","♙","Members Directory"],["checkin","✓","QR Gate & Attendance"],["memberships","▤","Plans"],["engagement","♜","Diet · Workout · Measure"],["payments","₹","Fee Collection"],["classes","◷","Classes"],["ggmsreports","📊","Reports"],["general","▦","Events · Offers · QR"],["tasks","☑","My Tasks"],["whatsapp","💬","WhatsApp Automation"],["myprofile","☺","My Profile"],["notices","📣","Notices"]],
  member:[["overview","◫","Home"],["training","♜","My Training"],["classes","◷","Classes & Booking"],["attendance","✓","My Attendance / QR"],["payments","₹","Payments & Dues"],["notices","📣","Notices"],["myprofile","☺","My Profile"]]
 };
-const TITLES={overview:"Overview",store:"Store & POS",checkin:"Attendance",members:"Members",payments:"Finance & Reports",classes:"Classes",staff:"Staff & Permissions",memberships:"Plans & Training",leads:"Leads / Free Trials",notices:"Notices",tasks:"Tasks",reports:"Reports & Analytics",settings:"Settings & Migration",attendance:"Attendance",training:"My Training",notifications:"Expiry Reminders",staffprofile:"My Staff Profile",profile:"My Profile",website:"Website Editor",store:"Store & POS",people:"Accounts",accounts:"Accounts",global:"Global Admin",engagement:"Diet · Workout · Measurement",general:"Events · Offers · QR · Feedback",ggmsreports:"Reports",myprofile:"My Profile"};
+const TITLES={overview:"Overview",store:"Store & POS",checkin:"Attendance",members:"Members",payments:"Finance & Reports",classes:"Classes",staff:"Staff & Permissions",memberships:"Plans & Training",leads:"Leads / Free Trials",notices:"Notices",tasks:"Tasks",reports:"Reports & Analytics",settings:"Settings & Migration",attendance:"Attendance",training:"My Training",notifications:"Expiry Reminders",staffprofile:"My Staff Profile",profile:"My Profile",website:"Website Editor",store:"Store & POS",people:"Accounts",accounts:"Accounts",global:"Global Admin",engagement:"Diet · Workout · Measurement",general:"Events · Offers · QR · Feedback",ggmsreports:"Reports",myprofile:"My Profile",whatsapp:"WhatsApp Automation"};
 function renderNav(){
  $("nav").innerHTML=`<div class="nav-label">${roleText(S.role)} WORKSPACE${S.gym?.code?" · "+esc(S.gym.code):""}</div>`+
   (NAV[S.role]||NAV.member).filter(([p])=>canPage(p)).map(([p,i,l])=>`<button class="nav-btn ${S.page===p?"active":""}" data-nav="${p}" aria-current="${S.page===p?"page":"false"}"><span class="nav-icon">${i}</span>${l}</button>`).join("");
@@ -1509,7 +1509,8 @@ async function loadAll(show=true){
    dietTemplates:q("diet_templates"),workoutTemplates:q("workout_templates"),
    gymEvents:q("gym_events","event_date"),offersGallery:q("offers_gallery"),
    feedback:q("feedback"),inventoryPurchases:q("inventory_purchases","purchased_on"),
-   communicationLog:q("communication_log"),classCategories:q("class_categories")
+   communicationLog:q("communication_log"),classCategories:q("class_categories"),
+   waTemplates:q("wa_templates"),waRules:q("wa_rules"),waMessages:sb.from("wa_messages").select("*").order("created_at",{ascending:false}).limit(300)
   });
  }else if(S.role==="staff"){
   jobs.staff=sb.rpc("my_staff_profile");
@@ -1523,7 +1524,7 @@ async function loadAll(show=true){
   if(hasPerm("leads"))jobs.leads=q("leads");
   if(hasPerm("tasks"))jobs.tasks=q("tasks");
   if(hasPerm("members")||hasPerm("payments")||hasPerm("reports"))jobs.events=q("membership_events");
-  if(hasPerm("notifications"))jobs.notifications=q("notifications");
+  if(hasPerm("notifications")){jobs.notifications=q("notifications");jobs.waTemplates=q("wa_templates");jobs.waRules=q("wa_rules");jobs.waMessages=sb.from("wa_messages").select("*").order("created_at",{ascending:false}).limit(300)}
   if(hasPerm("members")||hasPerm("plans"))jobs.plans=q("plans");
   if(hasPerm("plans")){
    jobs.workoutPlans=q("workout_plans");jobs.dietPlans=q("diet_plans");
@@ -1555,7 +1556,7 @@ async function loadAll(show=true){
    events:q("membership_events"),notifications:q("notifications"),
    dietTemplates:q("diet_templates"),workoutTemplates:q("workout_templates"),
    gymEvents:q("gym_events","event_date"),offersGallery:q("offers_gallery"),
-   classCategories:q("class_categories"),communicationLog:q("communication_log")
+   classCategories:q("class_categories"),communicationLog:q("communication_log"),waMessages:q("wa_messages")
   });
  }
  const entries=Object.entries(jobs),results=await Promise.all(entries.map(([,p])=>p));
@@ -1575,7 +1576,7 @@ async function loadAll(show=true){
   if(!salaryError)S.data.staff[0].salary=ownSalary;
   else errors.push("salary permission: "+salaryError.message);
  }
- if(isOwner()){S.data.directory=S.data.staff;await fetchAccounts();if(isSuper())await fetchGyms()}
+ if(isOwner()){S.data.directory=S.data.staff;await fetchAccounts();await waFetchStatus();if(isSuper())await fetchGyms()}
  if(S.role==="staff"&&hasPerm("website")){const wt=await sb.rpc("list_website_trainers");if(!wt.error)S.data.websiteTrainers=wt.data||[]}
  if(errors.length){$("setupBanner").innerHTML="<b>Database setup incomplete.</b> Run <code>supabase/schema.sql</code> in Supabase SQL Editor, then sign in again.<br>"+esc(errors.join(" · "));
   $("setupBanner").classList.remove("hidden")}else $("setupBanner").classList.add("hidden");
@@ -2811,5 +2812,142 @@ PAGES.attendance=()=>{
  return html;
 };
 
+
+
+/* ---------- WhatsApp Automation Center ---------- */
+const WA_TRIGGER_LABEL={welcome:"Welcome (new member)",birthday:"Birthday greeting",festival:"Festival greeting",notice_broadcast:"Notice broadcast",due_before:"Due reminder — before due date",due_on:"Due reminder — on due date",due_after:"Due reminder — after due date",expiry_before:"Expiry reminder — before expiry",expiry_after:"Expiry reminder — after expiry",enquiry_followup:"Enquiry follow-up",payment_receipt:"Payment receipt / thank-you"};
+function waRender(body,m,extra={}){
+ const gym=S.data.settings.gym_name||S.gym?.name||"7DaysFitness";
+ const vars={name:m?.name||"Member",gym,due_amount:m?money(pendingOf(m)):"₹0",expiry_date:m?fmtD(m.expiry_date):"—",plan:m?planName(m):"—",amount:extra.amount||"₹0",notice:extra.notice||"Gym notice",festival:extra.festival||"the festival",date:fmtD(today())};
+ return String(body||"").replace(/\{(\w+)\}/g,(x,k)=>vars[k]??x);
+}
+async function waFetchStatus(){
+ if(!isOwner())return;
+ try{S.data.waStatus=await invokeFn("whatsapp-send",{action:"connection_status"})}catch(e){S.data.waStatus={connected:false,error:e.message}}
+}
+function pageWhatsApp(){
+ const d=S.data,msgs=d.waMessages||[],tab=S.ui.waTab||"queue";
+ const cnt=st=>msgs.filter(m=>m.status===st).length;
+ const st=d.waStatus,connected=!!(st&&(st.connected||st.is_connected||st.has_token));
+ const sample=d.members.find(m=>pendingOf(m)>0)||d.members[0];
+ const tabs=[["queue","Queue & Log"],["templates","Templates"],["rules","Rules"],["broadcast","Broadcast Notice"],["setup","Setup Guide"]]
+  .map(([k,l])=>`<button class="btn small ${tab===k?"primary":""}" data-wa-tab="${k}">${l}</button>`).join("");
+ let body="";
+ if(tab==="templates"){
+  body=`<div class="card"><div class="card-head"><div><h2>Message templates</h2><p>Variables: {name} {gym} {due_amount} {expiry_date} {plan} {amount} {notice} {festival}. Preview uses ${sample?esc(sample.name):"a member"}'s real data.</p></div></div>
+  ${(d.waTemplates||[]).map(t=>`<form class="wa-template-form form-grid" data-id="${t.id}" style="border-top:1px solid #e5e0d2;padding:14px 0">
+   <label class="field"><span>${esc(t.name)} · ${esc(t.key)}</span><input name="name" value="${esc(t.name)}"></label>
+   <label class="field"><span>Meta template name (after approval)</span><input name="meta_template_name" value="${esc(t.meta_template_name||"")}" placeholder="e.g. due_reminder_v1"></label>
+   <label class="field wide"><span>Message</span><textarea name="body" rows="3">${esc(t.body)}</textarea></label>
+   <div class="wide" style="background:#e9f7df;border-radius:12px;padding:12px"><small>Preview</small><p style="white-space:pre-wrap;margin:6px 0 0">${esc(waRender(t.body,sample,{notice:"Gym band rahega Sunday ko",festival:"Diwali",amount:"₹1,000"}))}</p></div>
+   <label class="check"><input type="checkbox" name="is_active" ${t.is_active?"checked":""}> <span>Active</span></label>
+   <div class="form-actions"><button class="btn primary" type="submit" ${isOwner()?"":"disabled"}>Save template</button></div></form>`).join("")||empty("No templates yet — owner login se kholo, defaults seed ho jayenge.")}</div>`;
+ }else if(tab==="rules"){
+  body=`<div class="card"><div class="card-head"><div><h2>Automation rules</h2><p>Roz subah 10 baje (IST) system khud aaj ke messages queue karta hai. Ek member ko ek rule ka message din me ek hi baar jata hai. Opt-out wale members ko skip kar diya jata hai.</p></div></div>
+  <div class="list">${(d.waRules||[]).map(r=>`<form class="wa-rule-form" data-id="${r.id}" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;border-top:1px solid #e5e0d2;padding:12px 0">
+   <div style="flex:2;min-width:180px"><strong>${esc(WA_TRIGGER_LABEL[r.trigger_type]||r.trigger_type)}</strong><br><small>${esc(r.template_key||"")} · segment ${esc(r.segment||"all")}</small></div>
+   <label class="field"><span>Days before/after</span><input name="offset_days" type="number" min="0" max="60" value="${r.offset_days??0}" style="width:90px"></label>
+   <label class="field"><span>Send time</span><input name="send_time" type="time" value="${esc(String(r.send_time||"10:00").slice(0,5))}"></label>
+   <label class="check"><input type="checkbox" name="is_active" ${r.is_active?"checked":""}> <span>On</span></label>
+   <button class="btn small primary" type="submit" ${isOwner()?"":"disabled"}>Save</button></form>`).join("")||empty("No rules yet.")}</div></div>`;
+ }else if(tab==="broadcast"){
+  body=`<div class="card"><div class="card-head"><div><h2>Notice / festival broadcast</h2><p>Chune hue members ke liye personal message queue hoga — naam har message me apne aap aayega.</p></div></div>
+  <form id="waBroadcastForm" class="form-grid">
+   <label class="field"><span>Kisko bhejein</span><select name="segment"><option value="all">All members</option><option value="active">Active</option><option value="expired">Expired</option><option value="vip">VIP</option><option value="pt">PT</option><option value="groupx">GroupX</option><option value="sports">Sports</option></select></label>
+   <label class="field"><span>Template</span><select name="template_key"><option value="notice">Notice</option><option value="festival">Festival greeting</option></select></label>
+   <label class="field"><span>Festival name (festival template ke liye)</span><input name="festival" placeholder="e.g. Diwali"></label>
+   <label class="field wide"><span>Notice text</span><textarea name="notice" rows="3" placeholder="e.g. Kal gym subah 6 baje khulega"></textarea></label>
+   <div class="form-actions"><button class="btn primary" type="submit">Queue broadcast</button></div></form></div>`;
+ }else if(tab==="setup"){
+  body=`<div class="card"><div class="card-head"><div><h2>WhatsApp auto-send setup — simple steps</h2><p>Abhi tak connect nahi hai to messages queue me rahenge aur har message pe "Open WhatsApp" button se phone se bhej sakte ho. Auto-send ke liye ek baar ye setup karna hoga:</p></div></div>
+  <ol style="line-height:1.9;padding-left:20px">
+   <li><b>Meta Business account</b> banao (business.facebook.com) aur apne gym ki details daalo.</li>
+   <li><b>WhatsApp Business Account (WABA)</b> banao — ek alag number rakho jo normal WhatsApp app pe na ho.</li>
+   <li>Meta app me <b>WhatsApp product</b> add karo, <b>Phone Number ID</b> aur <b>WABA ID</b> note karo (WhatsApp Manager me dikhta hai).</li>
+   <li><b>System User</b> bana ke permanent <b>access token</b> lo (whatsapp_business_messaging permission ke saath).</li>
+   <li>Templates tab wale messages ko Meta me <b>template approval</b> ke liye bhejo (utility category). Approve ho jaye to template ka naam waha likh do.</li>
+   <li>Neeche wale form me Phone Number ID, WABA ID, sender number aur token daal ke <b>Connect</b> dabao. Token sirf server pe band rehta hai — code ya chat me kabhi nahi.</li>
+   <li><b>Verify connection</b> dabao, phir pehle ek staff number pe test message bhejo.</li>
+  </ol>
+  ${isOwner()?`<form id="waCredentialsForm" class="form-grid">
+   <label class="field"><span>Phone Number ID</span><input name="phone_number_id" value="${esc(st?.phone_number_id||"")}" required></label>
+   <label class="field"><span>WABA ID</span><input name="waba_id" value="${esc(st?.waba_id||"")}"></label>
+   <label class="field"><span>Sender number</span><input name="sender_number" value="${esc(st?.sender_number||"")}" placeholder="91…"></label>
+   <label class="field"><span>Access token ${st?.has_token?"(saved "+esc(st.token_masked||"")+" — blank chhodo to wahi rahega)":""}</span><input name="access_token" type="password" autocomplete="off" placeholder="Token yaha paste karo"></label>
+   <div class="form-actions"><button class="btn primary" type="submit">Connect WhatsApp</button>
+   <button class="btn" type="button" data-wa-verify>Verify connection</button>
+   ${connected?'<button class="btn danger" type="button" data-wa-clear>Disconnect</button>':""}</div></form>`:"<p class='muted'>Credentials sirf Owner daal sakta hai.</p>"}
+  </div>`;
+ }else{
+  const f=S.ui.waFilter||"all";
+  const list=msgs.filter(m=>f==="all"||m.status===f);
+  body=`<div class="card"><div class="card-head"><div><h2>Message queue & log</h2><p>${connected?"WhatsApp connected hai — queued messages auto-send ho sakte hain.":"WhatsApp abhi connect nahi hai — messages queue me hain, auto-send nahi hoga. Har message phone se bhej sakte ho, ya Setup Guide se connect karo."}</p></div>
+  <div class="row"><select id="waFilterSel">${["all","queued","sent","failed","skipped_optout","skipped_duplicate"].map(x=>`<option value="${x}" ${f===x?"selected":""}>${x}</option>`).join("")}</select></div></div>
+  <div class="list">${list.slice(0,100).map(m=>item(
+   esc(memberName(m.member_id)||m.phone)+" · "+esc(WA_TRIGGER_LABEL[m.template_key]||m.template_key||"Message"),
+   esc(m.rendered_text)+"<br>"+esc(m.phone)+" · "+fmtD(String(m.scheduled_for||m.created_at||today()).slice(0,10))+(m.error?" · "+esc(m.error):""),
+   `<a class="btn small primary" target="_blank" rel="noopener" href="${waLink(m.phone,m.rendered_text)}">Open WhatsApp</a>${m.status==="queued"?`<button class="btn small" data-wa-mark-sent="${m.id}">Mark sent manually</button>`:""}`,
+   statusPill(m.status))).join("")||empty("Abhi koi message queue me nahi. Upar 'Run today's automations' dabao.")}</div></div>`;
+ }
+ return head("WhatsApp Automation","Greetings, notices, due-amount reminders, expiry, birthday, welcome — personal message har member ke liye, apne aap queue.",
+  `<div class="row"><button class="btn" data-wa-run>▶ Run today's automations</button><button class="btn primary" data-wa-send ${connected?"":"disabled title='Pehle WhatsApp connect karo'"}>Send queued (${cnt("queued")})</button></div>`)+
+ `<div class="stats">${stat("Queued",cnt("queued"),connected?"Auto-send ready":"Connect WhatsApp to send","orange")}
+ ${stat("Sent",cnt("sent"),"Delivered via WhatsApp / manual")}${stat("Failed",cnt("failed"),"Check error in log","bad")}
+ ${stat("Skipped (opt-out)",cnt("skipped_optout"),"Member ne mana kiya hai","lime")}</div>
+ <div class="card" style="padding:12px"><div class="row" style="flex-wrap:wrap">${tabs}
+ <span class="pill ${connected?"":"warn"}">${connected?"● WhatsApp connected":"○ WhatsApp not connected"}</span></div></div>`+body;
+}
+PAGES.whatsapp=pageWhatsApp;
+document.addEventListener("click",async e=>{
+ const tab=e.target.closest("[data-wa-tab]");if(tab){S.ui.waTab=tab.dataset.waTab;render();return}
+ try{
+  if(e.target.closest("[data-wa-run]")){
+   const {data,error}=await sb.rpc("generate_wa_messages",{p_gym_id:S.gym.id,p_date:today()});
+   if(error)throw error;
+   await loadAll(false);render();
+   toast(`Aaj ke messages queue hue: ${data?.queued??0} · duplicate skip ${data?.skipped_duplicate??0} · opt-out skip ${data?.skipped_optout??0} ✓`);return}
+  if(e.target.closest("[data-wa-send]")){
+   const r=await invokeFn("whatsapp-send",{action:"send_queued",limit:100});
+   await loadAll(false);render();
+   toast(r?.error==="not_connected"?"WhatsApp connect nahi hai — Setup Guide dekho":`Bheje gaye: ${r?.sent??0} · failed: ${r?.failed??0}`);return}
+  if(e.target.closest("[data-wa-verify]")){
+   const r=await invokeFn("whatsapp-send",{action:"verify_connection"});
+   await waFetchStatus();render();toast(r?.ok?"Connection verified ✓":"Verify failed: "+(r?.error||"check credentials"));return}
+  if(e.target.closest("[data-wa-clear]")){
+   if(!confirm("WhatsApp disconnect kar dein? Queue waise hi rahegi."))return;
+   await invokeFn("whatsapp-send",{action:"clear_credentials"});
+   await waFetchStatus();render();toast("WhatsApp disconnected");return}
+  const ms=e.target.closest("[data-wa-mark-sent]");
+  if(ms){await updateRow("wa_messages",ms.dataset.waMarkSent,{status:"sent",sent_at:new Date().toISOString()},"waMessages");render();toast("Marked sent (manual) ✓");return}
+ }catch(err){reportErr(err)}
+});
+document.addEventListener("change",e=>{if(e.target.id==="waFilterSel"){S.ui.waFilter=e.target.value;render()}});
+document.addEventListener("submit",async e=>{
+ const form=e.target;
+ if(form.id==="waBroadcastForm"){
+  e.preventDefault();const v=Object.fromEntries(new FormData(form).entries());
+  try{
+   const {data,error}=await sb.rpc("wa_broadcast_notice",{p_gym_id:S.gym.id,p_segment:v.segment,p_body:null,p_template_key:v.template_key,p_notice:v.notice||null,p_festival:v.festival||null,p_broadcast_id:(crypto.randomUUID?crypto.randomUUID():String(Date.now())),p_date:today()});
+   if(error)throw error;
+   S.ui.waTab="queue";await loadAll(false);render();
+   toast(`Broadcast queue hua: ${data?.queued??0} members ✓`);
+  }catch(err){reportErr(err)}return}
+ if(form.id==="waCredentialsForm"){
+  e.preventDefault();const v=Object.fromEntries(new FormData(form).entries());
+  try{
+   const body={action:"save_credentials",phone_number_id:v.phone_number_id,waba_id:v.waba_id||null,sender_number:v.sender_number||null};
+   if(v.access_token)body.access_token=v.access_token;
+   await invokeFn("whatsapp-send",body);
+   await waFetchStatus();render();toast("WhatsApp credentials saved ✓ Ab Verify dabao");
+  }catch(err){reportErr(err)}return}
+ if(form.classList?.contains("wa-template-form")){
+  e.preventDefault();const v=Object.fromEntries(new FormData(form).entries());
+  try{await updateRow("wa_templates",form.dataset.id,{name:v.name,body:v.body,meta_template_name:v.meta_template_name||null,is_active:!!form.elements.is_active.checked},"waTemplates");
+   render();toast("Template saved ✓")}catch(err){reportErr(err)}return}
+ if(form.classList?.contains("wa-rule-form")){
+  e.preventDefault();const v=Object.fromEntries(new FormData(form).entries());
+  try{await updateRow("wa_rules",form.dataset.id,{offset_days:Number(v.offset_days||0),send_time:v.send_time||"10:00",is_active:!!form.elements.is_active.checked},"waRules");
+   render();toast("Rule saved ✓")}catch(err){reportErr(err)}return}
+});
 
 init();
