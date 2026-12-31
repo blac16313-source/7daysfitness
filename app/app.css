@@ -1586,3 +1586,10 @@ body.phone-layout .ggms-cards,.ggms-cards{grid-template-columns:repeat(4,minmax(
  .ggms-card strong{font-size:12px;letter-spacing:-.5px;overflow:visible}
 }
 @media(max-width:1024px){.ggms-card strong{font-size:11.5px}}
+
+/* design8: scrollable member list (progressive 50-row chunks) */
+.mtable-wrap.member-scroll{overflow:auto;max-height:min(70vh,780px);overscroll-behavior:contain;scrollbar-gutter:stable}
+.mtable-wrap.member-scroll thead th{position:sticky;top:0;z-index:5}
+@media(max-width:1024px){.mtable-wrap.member-scroll{max-height:64vh}}
+body.phone-layout .mtable-wrap.member-scroll{max-height:64vh}
+.member-scroll-foot .muted{font-weight:700}

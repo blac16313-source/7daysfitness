@@ -132,7 +132,7 @@ function stashLoginContext(ctx){try{sessionStorage.setItem("7df_login_context",J
 function readLoginContext(){try{return JSON.parse(sessionStorage.getItem("7df_login_context")||"null")}catch(_){return null}}
 function clearLoginContext(){try{sessionStorage.removeItem("7df_login_context")}catch(_){}}
 S.posCart=[];
-S.ui={waTab:'queue',waFilter:'all',dashTab:'overview',memberTab:'view',memberPlan:'',memberGender:'',memberSort:'name',memberPage:1,leadTab:'view',report:'all-membership',repFrom:'',repTo:'',attDate:null,classTab:'manage',engTab:'diet',generalTab:'inventory',dietType:'All',invTab:'product'};
+S.ui={waTab:'queue',waFilter:'all',dashTab:'overview',memberTab:'view',memberPlan:'',memberGender:'',memberSort:'name',memberShown:50,leadTab:'view',report:'all-membership',repFrom:'',repTo:'',attDate:null,classTab:'manage',engTab:'diet',generalTab:'inventory',dietType:'All',invTab:'product'};
 const myMember=()=>S.data.members.find(m=>m.user_id===S.user?.id)||null;
 const memberName=id=>S.data.members.find(m=>m.id===id)?.name||"Member";
 const staffName=id=>(S.data.staff.find(s=>s.id===id)||S.data.directory.find(s=>s.id===id))?.name||"—";
@@ -1045,7 +1045,8 @@ function render(){
  const content=$("content");content.dataset.page=S.page;content.classList.remove("page-enter");
  content.innerHTML=(PAGES[S.page]||pageOverview)();
  void content.offsetWidth;content.classList.add("page-enter");
- const s=$("search");if(s){s.addEventListener("input",()=>{S.search=s.value;const pos=s.selectionStart;render();const n=$("search");n.focus();n.setSelectionRange(pos,pos)})}
+ bindMemberScroll();
+ const s=$("search");if(s){s.addEventListener("input",()=>{S.search=s.value;S.ui.memberShown=50;const pos=s.selectionStart;render();const n=$("search");n.focus();n.setSelectionRange(pos,pos)})}
 }
 
 /* ---------- Member detail / renewal / freeze / receipt / QR ---------- */
@@ -2049,13 +2050,7 @@ function memberActions(m){
   ${editBtn("member",m.id)}`:""}
   ${m.deleted_at&&isOwner()?`<button class="btn small primary" data-ggms-restore="${m.id}">Restore</button>`:delBtn("member",m.id,m.name)}</div></details>`;
 }
-function memberListHtml(list){
- const per=10,pages=Math.max(1,Math.ceil(list.length/per));
- if(S.ui.memberPage>pages)S.ui.memberPage=pages;
- const page=list.slice((S.ui.memberPage-1)*per,S.ui.memberPage*per);
- if(!list.length)return empty("No members in this list yet.");
- const showCreds=isOwner();
- const rows=page.map(m=>{
+function memberRowHtml(m,showCreds){
   const live=isActiveMember(m)&&!m.is_blocked&&!m.deleted_at,due=pendingOf(m);
   return `<tr>
    <td class="mt-id"><strong>${esc(memberCode(m))}</strong></td>
@@ -2070,14 +2065,41 @@ function memberListHtml(list){
    ${showCreds?`<td class="mt-login">${credentialHtml(m)}</td>`:""}
    <td class="mt-actions"><div class="item-actions">${memberActions(m)}</div></td>
   </tr>`;
- }).join("");
- return `<div class="mtable-wrap"><table class="mtable ${showCreds?"with-creds":""}">
+}
+const MEMBER_CHUNK=50;
+function memberListHtml(list){
+ if(!list.length)return empty("No members in this list yet.");
+ const showCreds=isOwner();
+ S._memberList=list;S._memberShowCreds=showCreds;
+ if(!S.ui.memberShown||S.ui.memberShown<MEMBER_CHUNK)S.ui.memberShown=MEMBER_CHUNK;
+ const shown=Math.min(S.ui.memberShown,list.length);
+ const rows=list.slice(0,shown).map(m=>memberRowHtml(m,showCreds)).join("");
+ return `<div class="mtable-wrap member-scroll" id="memberScrollWrap"><table class="mtable ${showCreds?"with-creds":""}">
    <thead><tr><th>ID</th><th>Photo</th><th>Name</th><th>Plan</th><th>Expiry</th><th>Contact</th><th>Address</th><th>Due</th>${showCreds?"<th>Login · Username / Password</th>":""}<th>Actions</th></tr></thead>
-   <tbody>${rows}</tbody></table></div>
-  <p class="muted mt-hint">← Swipe the table sideways to see all columns →</p>
-  <div class="row" style="margin-top:12px"><button class="btn small" data-ggms-mpage="-1" ${S.ui.memberPage<=1?"disabled":""}>← Previous</button>
-  <span class="muted">Page ${S.ui.memberPage} of ${pages} · showing ${page.length} of ${list.length}</span>
-  <button class="btn small" data-ggms-mpage="1" ${S.ui.memberPage>=pages?"disabled":""}>Next →</button></div>`;
+   <tbody id="memberTbody">${rows}</tbody></table></div>
+  <p class="muted mt-hint">← Swipe the table sideways to see all columns · scroll down for more members ↓</p>
+  <div class="row member-scroll-foot" style="margin-top:10px;align-items:center;gap:10px">
+  <span class="muted" id="memberScrollCount">Showing ${shown} of ${list.length} member(s)${shown<list.length?" · scroll down to load more":""}</span>
+  ${shown<list.length?`<button class="btn small" data-member-more>Load more ↓</button>`:""}</div>`;
+}
+function loadMoreMembers(){
+ const list=S._memberList||[],tbody=$("memberTbody");
+ if(!tbody||!list.length)return;
+ const from=Math.min(S.ui.memberShown||MEMBER_CHUNK,list.length);
+ if(from>=list.length)return;
+ const to=Math.min(from+MEMBER_CHUNK,list.length);
+ S.ui.memberShown=to;
+ tbody.insertAdjacentHTML("beforeend",list.slice(from,to).map(m=>memberRowHtml(m,S._memberShowCreds)).join(""));
+ const count=$("memberScrollCount");
+ if(count)count.textContent=`Showing ${to} of ${list.length} member(s)`+(to<list.length?" · scroll down to load more":"");
+ const btn=document.querySelector("[data-member-more]");
+ if(btn&&to>=list.length)btn.remove();
+}
+function bindMemberScroll(){
+ const wrap=$("memberScrollWrap");if(!wrap)return;
+ wrap.addEventListener("scroll",()=>{
+  if(wrap.scrollTop+wrap.clientHeight>=wrap.scrollHeight-320)loadMoreMembers();
+ },{passive:true});
 }
 function pageMembersGGMS(){
  if(isOwner()&&S.memberCreds===null)fetchMemberCredentials();
@@ -2757,7 +2779,7 @@ function globalSearchResults(q){
 /* ---------- GGMS event handlers ---------- */
 document.addEventListener("click",async e=>{
  const tab=e.target.closest("[data-ggms-tab]");
- if(tab){const [k,v]=tab.dataset.ggmsTab.split(":");S.ui[k]=v;if(k==="memberTab")S.ui.memberPage=1;render();return}
+ if(tab){const [k,v]=tab.dataset.ggmsTab.split(":");S.ui[k]=v;if(k==="memberTab")S.ui.memberShown=50;render();return}
  if(e.target.closest("[data-dash-charts]")){S.ui.dashCharts=!S.ui.dashCharts;render();return}
  const dExp=e.target.closest("[data-dash-expand]");
  if(dExp){const open=dExp.dataset.dashExpand==="1";S.ui.dashCollapsed={};if(!open)dashGroups().forEach(([t])=>S.ui.dashCollapsed[groupSlug(t)]=1);render();return}
@@ -2786,8 +2808,7 @@ document.addEventListener("click",async e=>{
   ggmsCSV("inventory",["Product","Category","Stock","Buy","Sell","Stock value"],
    S.data.inventoryItems.map(p=>[p.name,p.category||"",p.stock_qty,p.purchase_price,p.selling_price,
     Number(p.stock_qty||0)*Number(p.purchase_price||0)]));return}
- const mp=e.target.closest("[data-ggms-mpage]");
- if(mp){S.ui.memberPage=Math.max(1,S.ui.memberPage+Number(mp.dataset.ggmsMpage));render();return}
+ if(e.target.closest("[data-member-more]")){loadMoreMembers();return}
  const dt=e.target.closest("[data-ggms-diet-type]");
  if(dt){S.ui.dietType=dt.dataset.ggmsDietType;render();return}
  const guide=e.target.closest("[data-ggms-guide]");
@@ -2906,7 +2927,7 @@ document.addEventListener("click",async e=>{
 });
 document.addEventListener("change",e=>{
  const c=e.target.closest("[data-ggms-change]");
- if(c){S.ui[c.dataset.ggmsChange]=c.value;if(c.dataset.ggmsChange.startsWith("member"))S.ui.memberPage=1;render()}
+ if(c){S.ui[c.dataset.ggmsChange]=c.value;if(c.dataset.ggmsChange.startsWith("member"))S.ui.memberShown=50;render()}
 });
 document.addEventListener("input",e=>{
  if(e.target.id==="globalSearch"||e.target.id==="globalSearchDash"){
