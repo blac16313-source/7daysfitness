@@ -222,13 +222,13 @@ const ENT={
 /* ---------- Navigation by role ---------- */
 const NAV={
  gate:[["overview","◫","Management access"]],
- owner:[["overview","◫","Dashboard"],["members","♙","Members"],["leads","✉","Enquiries"],["checkin","✓","Attendance & QR"],["memberships","▤","Plans & Training"],["engagement","♜","Diet · Workout · Measure"],["classes","◷","Classes & Booking"],["store","▣","Store & POS"],["payments","₹","Finance & Reports"],["ggmsreports","📊","Reports"],["general","▦","Events · Offers · QR"],["staff","♟","Staff & Permissions"],["accounts","♙","Accounts"],["whatsapp","💬","WhatsApp Automation"],["myprofile","☺","My Profile"],["settings","⚙","Settings & Migration"]],
- super_admin:[["global","◎","Global Admin"],["overview","◫","Dashboard"],["members","♙","Members"],["leads","✉","Enquiries"],["checkin","✓","Attendance & QR"],["memberships","▤","Plans & Training"],["engagement","♜","Diet · Workout · Measure"],["classes","◷","Classes & Booking"],["store","▣","Store & POS"],["payments","₹","Finance & Reports"],["ggmsreports","📊","Reports"],["general","▦","Events · Offers · QR"],["staff","♟","Staff & Permissions"],["accounts","♙","Accounts"],["whatsapp","💬","WhatsApp Automation"],["myprofile","☺","My Profile"],["settings","⚙","Settings & Migration"]],
+ owner:[["overview","◫","Dashboard"],["members","♙","Members"],["memberships","▤","Plans & Training"],["leads","✉","Enquiries"],["whatsapp","💬","WhatsApp Automation"],["payments","₹","Finance & Reports"],["store","▣","Store & POS"],["ggmsreports","📊","Reports"],["checkin","✓","Attendance & QR"],["classes","◷","Classes & Booking"],["engagement","♜","Diet · Workout · Measure"],["general","▦","Events · Offers · QR"],["staff","♟","Staff & Permissions"],["accounts","♙","Accounts"],["myprofile","☺","My Profile"],["settings","⚙","Settings & Migration"]],
+ super_admin:[["global","◎","Global Admin"],["overview","◫","Dashboard"],["members","♙","Members"],["memberships","▤","Plans & Training"],["leads","✉","Enquiries"],["whatsapp","💬","WhatsApp Automation"],["payments","₹","Finance & Reports"],["store","▣","Store & POS"],["ggmsreports","📊","Reports"],["checkin","✓","Attendance & QR"],["classes","◷","Classes & Booking"],["engagement","♜","Diet · Workout · Measure"],["general","▦","Events · Offers · QR"],["staff","♟","Staff & Permissions"],["accounts","♙","Accounts"],["myprofile","☺","My Profile"],["settings","⚙","Settings & Migration"]],
  staff:[["overview","◫","My Dashboard"],["store","▣","Store POS"],["leads","✉","Enquiries"],["members","♙","Members Directory"],["checkin","✓","QR Gate & Attendance"],["memberships","▤","Plans"],["engagement","♜","Diet · Workout · Measure"],["payments","₹","Fee Collection"],["classes","◷","Classes"],["ggmsreports","📊","Reports"],["general","▦","Events · Offers · QR"],["tasks","☑","My Tasks"],["whatsapp","💬","WhatsApp Automation"],["myprofile","☺","My Profile"],["notices","📣","Notices"]],
  member:[["overview","◫","Home"],["training","♜","My Training"],["classes","◷","Classes & Booking"],["attendance","✓","My Attendance / QR"],["payments","₹","Payments & Dues"],["notices","📣","Notices"],["myprofile","☺","My Profile"]]
 };
 const TITLES={overview:"Overview",store:"Store & POS",checkin:"Attendance",members:"Members",payments:"Finance & Reports",classes:"Classes",staff:"Staff & Permissions",memberships:"Plans & Training",leads:"Leads / Free Trials",notices:"Notices",tasks:"Tasks",reports:"Reports & Analytics",settings:"Settings & Migration",attendance:"Attendance",training:"My Training",notifications:"Expiry Reminders",staffprofile:"My Staff Profile",profile:"My Profile",website:"Website Editor",store:"Store & POS",people:"Accounts",accounts:"Accounts",global:"Global Admin",engagement:"Diet · Workout · Measurement",general:"Events · Offers · QR · Feedback",ggmsreports:"Reports",myprofile:"My Profile",whatsapp:"WhatsApp Automation"};
-const NAV_GROUPS={global:"MAIN",overview:"MAIN",members:"MAIN",leads:"MAIN",checkin:"OPERATIONS",memberships:"OPERATIONS",engagement:"OPERATIONS",classes:"OPERATIONS",store:"OPERATIONS",payments:"FINANCE & REPORTS",ggmsreports:"FINANCE & REPORTS",general:"MANAGE",staff:"MANAGE",accounts:"MANAGE",whatsapp:"MANAGE",tasks:"MANAGE",notices:"MANAGE",training:"MY GYM",attendance:"MY GYM",myprofile:"ACCOUNT",settings:"ACCOUNT"};
+const NAV_GROUPS={global:"WORKSPACE",overview:"WORKSPACE",members:"MEMBERS",memberships:"MEMBERS",leads:"COMMUNICATE",whatsapp:"COMMUNICATE",notices:"COMMUNICATE",payments:"BILLING",store:"BILLING",ggmsreports:"ANALYTICS",checkin:"OPERATIONS",classes:"OPERATIONS",engagement:"ENGAGEMENT",general:"FINANCE",staff:"GENERAL",accounts:"GENERAL",tasks:"GENERAL",settings:"GENERAL",myprofile:"GENERAL",training:"MY GYM",attendance:"MY GYM"};
 function renderNav(){
  const items=(NAV[S.role]||NAV.member).filter(([p])=>canPage(p));
  let lastGroup="";
@@ -1902,18 +1902,19 @@ function dashGroups(){
    card("Today Enquiry",enq(t,t),"leads"),card("Week Enquiry",enq(wStart,t),"leads"),
    card("Month Enquiry",enq(mStart,t),"leads"),card("Year Enquiry",enq(yStart,t),"leads")]],
   ["Reminder and Followups",[
-   card("Today Due Followups",d.leads.filter(l=>l.follow_up_date===t&&!["Converted","Lost","Uninterested"].includes(l.status)).length,"leads","today"),
+   card("Today Due",d.leads.filter(l=>l.follow_up_date===t&&!["Converted","Lost","Uninterested"].includes(l.status)).length,"leads","today"),
+   card("Due Reminder 1–3 Days",ms.filter(m=>{const x=daysLeft(m.expiry_date);return x!==null&&x>=1&&x<=3}).length,"notifications"),
+   card("Due Reminder 4–7 Days",ms.filter(m=>{const x=daysLeft(m.expiry_date);return x!==null&&x>=4&&x<=7}).length,"notifications"),
+   card("Due Reminder 8–30 Days",ms.filter(m=>{const x=daysLeft(m.expiry_date);return x!==null&&x>=8&&x<=30}).length,"notifications"),
+   card("Due Amount",money(totalPending()),"ggmsreports","due"),
    card("Delayed Followups",d.leads.filter(l=>l.follow_up_date&&l.follow_up_date<t&&!["Converted","Lost","Uninterested"].includes(l.status)).length,"leads","delayed"),
-   card("Due Amount Members",ms.filter(m=>pendingOf(m)>0).length,"ggmsreports","due"),
-   card("Fresh Enquiries",d.leads.filter(l=>l.status==="New").length,"leads"),
-   card("Expiry Reminders",exp(7),"notifications"),card("Birthday Reminders",bday,"notifications"),
-   card("Queued Messages",d.notifications.filter(n=>n.status==="Queued").length,"notifications")]],
+   card("Fresh Followups",d.leads.filter(l=>l.status==="New").length,"leads")]],
   ["Extra",[
    card("Total Trainers",d.staff.filter(x=>x.is_trainer).length,"staff"),card("Total Events",d.gymEvents.length,"general","events"),
    card("Renewed Members",d.events.filter(e=>e.event_type==="Renewed").length,"ggmsreports","renewed"),
    card("PT Expiring 1–7 Days",ms.filter(m=>m.category==="PT"&&daysLeft(m.expiry_date)>=0&&daysLeft(m.expiry_date)<=7).length,"ggmsreports","pt-expiring"),
-   card("Weekly Attendance",d.attendance.filter(a=>a.checkin_date>=wStart).length,"checkin"),
-   card("Monthly Attendance",d.attendance.filter(a=>a.checkin_date.slice(0,7)===t.slice(0,7)).length,"checkin"),
+   card("Weekly Visits",d.attendance.filter(a=>a.checkin_date>=wStart).length,"checkin"),
+   card("Monthly Visits",d.attendance.filter(a=>a.checkin_date.slice(0,7)===t.slice(0,7)).length,"checkin"),
    card("Frozen Members",ms.filter(m=>m.status==="Frozen").length,"ggmsreports","freeze")]]
  ];
 }
@@ -1970,23 +1971,67 @@ function pageDashboardGGMS(){
    ${reportTable(["Month","Income","Expenses","Net"],rows)}</div>`;
  }
  const groups=dashGroups();
- return headHtml+`<div class="stats">
-  ${stat("Live Memberships",live,ms.length?Math.round(live*100/ms.length)+"% of total members":"No members yet","navy")}
-  ${stat("Collection — Month",money(collMonth),"Last month "+money(collLast),"navy")}
-  ${stat("Joining — Month",joinMonth,"New members this month","navy")}
-  ${stat("Expiring 1–7 Days",ms.filter(m=>{const x=daysLeft(m.expiry_date);return x!==null&&x>=0&&x<=7}).length,"Expiring today: "+ms.filter(m=>daysLeft(m.expiry_date)===0).length,"navy")}
+ const dayNum=Number(t.slice(8,10));
+ const sameDaysEnd=lastMStart.slice(0,8)+String(Math.min(dayNum,Number(lastMEnd.slice(8,10)))).padStart(2,"0");
+ const collSame=collection(d.payments.filter(p=>p.paid_on>=lastMStart&&p.paid_on<=sameDaysEnd));
+ const joinSame=ms.filter(m=>(m.join_date||"")>=lastMStart&&(m.join_date||"")<=sameDaysEnd).length;
+ const pct=(a,b)=>b?((a>=b?"▲ ":"▼ ")+Math.abs(Math.round((a-b)*100/b))+"% vs same days last month"):(a?"▲ new vs last month":"— vs same days last month");
+ const dueMembers=ms.filter(m=>pendingOf(m)>0).length;
+ const now=new Date(),days=["sun","mon","tue","wed","thu","fri","sat"];
+ const clockStrip=`<div class="dash-strip"><span class="dash-clock" id="dashClock">${now.toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"})}</span>
+  <span class="dash-days">${days.map((x,i)=>`<i class="${i===now.getDay()?"on":""}">${x}</i>`).join("")}</span>
+  <span class="dash-date">${now.toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"})}</span>
+  <span class="dash-strip-btns"><button class="btn small" data-nav="whatsapp">✉ Messages ${d.waMessages.filter(x=>x.status==="queued").length?`<b class="strip-badge">${d.waMessages.filter(x=>x.status==="queued").length}</b>`:""}</button>
+  <button class="btn small" data-nav="notices">🔔 Updates ${d.notices.length?`<b class="strip-badge">${d.notices.length}</b>`:""}</button></span></div>`;
+ const collapsed=S.ui.dashCollapsed||{};
+ const months6=[...Array(6)].map((_,i)=>{const n=new Date(),tot=n.getFullYear()*12+n.getMonth()-(5-i);return Math.floor(tot/12)+"-"+String(tot%12+1).padStart(2,"0")});
+ const chartRows=months6.map(k=>({k,label:new Date(k+"-02T00:00:00").toLocaleDateString("en-IN",{month:"short"}),
+  coll:collection(d.payments.filter(p=>(p.paid_on||"").slice(0,7)===k)),
+  join:ms.filter(m=>(m.join_date||"").slice(0,7)===k).length,
+  exp:sumBy(d.expenses.filter(x=>(x.expense_date||"").slice(0,7)===k),x=>x.amount)}));
+ const chartMax=Math.max(1,...chartRows.flatMap(x=>[x.coll,x.exp]));
+ const joinMax=Math.max(1,...chartRows.map(x=>x.join));
+ const enqRows=months6.map(k=>({label:new Date(k+"-02T00:00:00").toLocaleDateString("en-IN",{month:"short"}),
+  n:d.leads.filter(l=>String(l.created_at||"").slice(0,7)===k).length}));
+ const enqMax=Math.max(1,...enqRows.map(x=>x.n));
+ const expiredN=ms.filter(isExpired).length;
+ const livePct=ms.length?Math.round(live*100/ms.length):0;
+ const barChart=(title,rows,key,fmt,cls)=>`<h3 class="section-title">${title}</h3>
+  <div class="join-chart">${rows.map(x=>`<div class="join-col"><b>${fmt(x[key])}</b><span class="${cls}" style="height:${Math.max(4,Math.round(x[key]/Math.max(1,...rows.map(r=>r[key]))*70))}px"></span><small>${x.label}</small></div>`).join("")}</div>`;
+ const charts=S.ui.dashCharts?`<div class="card dash-charts"><div class="card-head"><div><h2>Charts &amp; Graphs</h2><p>Last 6 months · real gym data only.</p></div></div>
+  ${barChart("Collection by month (₹)",chartRows,"coll",v=>money(v),"bar-teal")}
+  <h3 class="section-title">Collection vs Expense (₹)</h3>
+  <div class="pulse-chart">${chartRows.map(x=>`<div class="pulse-month"><div class="pulse-bars"><span class="pulse-collection" style="height:${Math.max(3,Math.round(x.coll/chartMax*100))}%"></span><span class="pulse-expense" style="height:${Math.max(3,Math.round(x.exp/chartMax*100))}%"></span></div><small>${x.label}</small><b>${money(x.coll)}</b><small class="muted">Exp. ${money(x.exp)}</small></div>`).join("")}</div>
+  <div class="pulse-legend"><span><i class="pulse-collection"></i> Collections</span><span><i class="pulse-expense"></i> Expenses</span></div>
+  ${barChart("Joining by month (members)",chartRows,"join",v=>v,"bar-blue")}
+  ${barChart("Enquiry trend (enquiries)",enqRows,"n",v=>v,"bar-purple")}
+  <h3 class="section-title">Members — Live vs Expired</h3>
+  <div class="donut-wrap"><div class="donut" style="background:conic-gradient(#12a06e 0 ${livePct}%,#e0654f ${livePct}% 100%)"><span>${livePct}%<small>live</small></span></div>
+  <div class="donut-legend"><p><i class="dot-live"></i> Live — <b>${live}</b></p><p><i class="dot-exp"></i> Expired — <b>${expiredN}</b></p><p class="muted">Total ${ms.length} members</p></div></div></div>`:"";
+ return headHtml+clockStrip+`<div class="stats dash-kpis">
+  ${stat("Live Memberships",live,ms.length?Math.round(live*100/ms.length)+"% of "+ms.length+" total members":"No members yet","navy")}
+  ${stat("Collection Month",money(collMonth),pct(collMonth,collSame),"navy")}
+  ${stat("Joining Month",joinMonth,pct(joinMonth,joinSame),"navy")}
+  ${stat("Expiring 1–7 Days",ms.filter(m=>{const x=daysLeft(m.expiry_date);return x!==null&&x>=0&&x<=7}).length,ms.filter(m=>daysLeft(m.expiry_date)===0).length+" expiring today","navy")}
+  ${stat("Gym Due Amount",money(totalPending()),dueMembers+" members with dues","navy")}
   </div>
+  <div class="dash-controls"><button class="btn small ${S.ui.dashCharts?"primary":""}" data-dash-charts>📊 Charts</button>
+  <span class="dash-controls-right"><button class="btn small" data-dash-expand="1">Expand all</button><button class="btn small" data-dash-expand="0">Collapse all</button></span></div>
+  ${charts}
   <div class="card"><div class="card-head"><div><h2>Quick actions</h2></div>
   <div class="row">${addBtn("member","Add Member")}${addBtn("lead","Add Enquiry")}
   <button class="btn" data-nav="checkin">Attendance</button><button class="btn" data-nav="ggmsreports">All Reports</button></div></div>
   <div class="row"><input class="search" id="globalSearchDash" placeholder="Search by name or mobile…" style="max-width:340px">
   <span id="globalSearchDashResults"></span></div></div>
-  ${groups.map(([title,cards])=>`<div class="card ggms-group ggms-group-${groupSlug(title)}"><div class="card-head"><div><h2>${title}</h2><p>${cards.length} cards · tap a card to open</p></div></div>
-   <div class="ggms-cards">${cards.map((c,i)=>`<button class="ggms-card ${title==="All Report"?allReportTone(c.label,i):(GGMS_GROUP_TONE[title]||toneOf(c.label))}" data-ggms-card="${c.page}:${esc(c.extra)}"><span class="plate-chip" aria-hidden="true">${plateIcon(c.label)}</span><span class="plate-body"><span class="plate-label">${esc(c.label)}</span><strong>${esc(c.value)}</strong></span></button>`).join("")}</div></div>`).join("")}
+  ${groups.map(([title,cards])=>{const slug=groupSlug(title),isC=collapsed[slug];
+   return `<div class="ggms-group ggms-group-${slug}"><button type="button" class="ggms-group-head" data-dash-toggle="${slug}" aria-expanded="${!isC}">
+   <span class="ggms-group-dot ${title==="All Report"?"candy-blue":(GGMS_GROUP_TONE[title]||"candy-blue")}"></span>${title.toUpperCase()}
+   <span class="ggms-group-count">${cards.length}</span><span class="ggms-group-chev">${isC?"▸":"▾"}</span></button>
+   ${isC?"":`<div class="ggms-cards">${cards.map((c,i)=>`<button class="ggms-card ${title==="All Report"?allReportTone(c.label,i):(GGMS_GROUP_TONE[title]||toneOf(c.label))}" data-ggms-card="${c.page}:${esc(c.extra)}"><span class="plate-chip" aria-hidden="true">${plateIcon(c.label)}</span><span class="plate-body"><span class="plate-label">${esc(c.label)}</span><strong>${esc(c.value)}</strong></span></button>`).join("")}</div>`}</div>`}).join("")}
   <div class="card"><div class="card-head"><div><h2>Insights</h2><p>Computed from real data only.</p></div></div>
   <div class="list">
    ${item("Retention signal",live+" live of "+ms.length+" members ("+(ms.length?Math.round(live*100/ms.length):0)+"%). Expired: "+ms.filter(isExpired).length+".")}
-   ${item("Collection signal","This month "+money(collMonth)+" vs last month "+money(collLast)+". Pending dues "+money(totalPending())+".")}
+   ${item("Collection signal","This month "+money(collMonth)+" ("+pct(collMonth,collSame)+"). Pending dues "+money(totalPending())+" from "+dueMembers+" members.")}
    ${item("Engagement signal","Attendance this month: "+d.attendance.filter(a=>a.checkin_date.slice(0,7)===t.slice(0,7)).length+" visits. Diet plans assigned: "+d.dietPlans.length+" · Workout plans: "+d.workoutPlans.length+".")}
   </div></div>`;
 }
@@ -2713,6 +2758,11 @@ function globalSearchResults(q){
 document.addEventListener("click",async e=>{
  const tab=e.target.closest("[data-ggms-tab]");
  if(tab){const [k,v]=tab.dataset.ggmsTab.split(":");S.ui[k]=v;if(k==="memberTab")S.ui.memberPage=1;render();return}
+ if(e.target.closest("[data-dash-charts]")){S.ui.dashCharts=!S.ui.dashCharts;render();return}
+ const dExp=e.target.closest("[data-dash-expand]");
+ if(dExp){const open=dExp.dataset.dashExpand==="1";S.ui.dashCollapsed={};if(!open)dashGroups().forEach(([t])=>S.ui.dashCollapsed[groupSlug(t)]=1);render();return}
+ const dTog=e.target.closest("[data-dash-toggle]");
+ if(dTog){S.ui.dashCollapsed=S.ui.dashCollapsed||{};const k=dTog.dataset.dashToggle;S.ui.dashCollapsed[k]=!S.ui.dashCollapsed[k];render();return}
  const card=e.target.closest("[data-ggms-card]");
  if(card){const [page,extra]=card.dataset.ggmsCard.split(":");
   if(page==="ggmsreports"&&extra)S.ui.report=extra;
@@ -3165,3 +3215,5 @@ document.addEventListener("submit",async e=>{
 });
 
 init();
+
+setInterval(()=>{const el=document.getElementById('dashClock');if(el)el.textContent=new Date().toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'})},30000);
