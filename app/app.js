@@ -155,7 +155,8 @@ function renderNav(){
  $("breadcrumb").textContent=roleText(S.role)+" / "+(TITLES[S.page]||"").toUpperCase();
 }
 function head(title,sub,action=""){return `<div class="page-head"><div><h1>${title}</h1><p class="subtitle">${sub}</p></div>${action}</div>`}
-function stat(label,value,note,cls=""){return `<div class="stat ${cls}"><div class="stat-label">${label}</div><div class="stat-value">${value}</div><div class="stat-note">${note}</div></div>`}
+function toneOf(label){const L=String(label||"").toUpperCase();if(/DUE|EXPIR|OVERDUE|PENDING|EXPIRED|BLOCKED|DELETED|ABSENT|EXPENSE|UNPAID/.test(L))return"clay";if(/COLLECTION|REVENUE|CASH|UPI|PAYMENT|RECEIPT|SALE|INCOME|SALARY|AMOUNT|PRICE|FEE/.test(L))return"bronze";if(/ATTENDANCE|CHECKED|PRESENT|VISIT|QR|CLASS|BOOKING|WHATSAPP|MESSAGE|NOTICE/.test(L))return"tealplate";if(/JOINING|ENQUIR|FOLLOW|LEAD|TRIAL|BIRTHDAY|NEW/.test(L))return"olive";if(/MEMBER|LIVE|ACTIVE|TOTAL|GYM|ACCOUNT|STAFF|TEAM|PLAN|PRODUCT/.test(L))return"emerald";return"charcoal"}
+function stat(label,value,note,cls=""){return `<div class="stat ${toneOf(label)}"><div class="stat-label">${label}</div><div class="stat-value">${value}</div><div class="stat-note">${note}</div></div>`}
 function empty(msg){return `<div class="empty">${msg}</div>`}
 function item(title,sub,actions="",pill=""){return `<div class="item"><div class="item-main"><strong>${title} ${pill}</strong><small>${sub}</small></div><div class="item-actions">${actions}</div></div>`}
 const editBtn=(type,id)=>`<button class="btn small" data-edit="${type}" data-id="${id}">Edit</button>`;
@@ -215,15 +216,15 @@ function pageOverview(){
  const joinMonth=d.members.filter(m=>(m.join_date||String(m.created_at||"").slice(0,10)).slice(0,7)===monthKey);
 const birthdayCount=d.members.filter(m=>{const v=m.date_of_birth||m.dob||"";return v&&v.slice(5,10)===t.slice(5,10)}).length;
 const enquiryMonth=d.leads.filter(l=>(l.created_at||l.enquiry_date||"").slice(0,7)===monthKey).length;
-const tile=(label,value,icon,kind)=>{const route=/ENQUIR|FOLLOW-UP/.test(label)?"leads":/COLLECTION|DUE AMOUNT|CASH COLLECTION|UPI COLLECTION/.test(label)?"payments":/EXPENSE|NET CASH/.test(label)?"reports":/CHECKED IN/.test(label)?"checkin":"members";return `<button type="button" class="ggms-tile ${kind}" data-nav="${route}" aria-label="Open ${label}"><span>${icon}</span><div><small>${label}</small><strong>${value}</strong></div></button>`};
-const group=(label,kind,items)=>`<section class="ggms-report-group"><h3 class="${kind}">${label}</h3><div class="ggms-tile-grid">${items}</div></section>`;
+const tile=(label,value,icon,kind)=>{const route=/ENQUIR|FOLLOW-UP/.test(label)?"leads":/COLLECTION|DUE AMOUNT|CASH COLLECTION|UPI COLLECTION/.test(label)?"payments":/EXPENSE|NET CASH/.test(label)?"reports":/CHECKED IN/.test(label)?"checkin":"members";return `<button type="button" class="ggms-tile ${toneOf(label)}" data-nav="${route}" aria-label="Open ${label}"><span>${icon}</span><div><small>${label}</small><strong>${value}</strong></div></button>`};
+const group=(label,kind,items)=>`<section class="ggms-report-group"><h3 class="${toneOf(label)}">${label}</h3><div class="ggms-tile-grid">${items}</div></section>`;
 return head("Dashboard","7 Days Fitness Club · Live management overview.",`<div class="row"><button class="btn primary" data-add="member">+ New Member</button><button class="btn" data-add="lead">+ Add Enquiry</button><button class="btn" data-add="payment">+ Collect Fee</button><button class="btn orange" data-nav="checkin">Open Gate Scanner</button></div>`)+
 `<div class="ggms-dashboard"><div class="ggms-kpi-grid">
- <button type="button" class="ggms-kpi" data-nav="members"><small>LIVE MEMBERSHIPS</small><strong>${active.length}</strong><em>${d.members.length} total members · Open members</em></button>
- <button type="button" class="ggms-kpi teal" data-nav="payments"><small>COLLECTION MONTH</small><strong>${money(monthColl)}</strong><em>${money(monthExpenses)} expenses · Open payments</em></button>
- <button type="button" class="ggms-kpi violet" data-nav="members"><small>JOINING MONTH</small><strong>${joinMonth.length}</strong><em>${newToday.length} joined today · Open members</em></button>
- <button type="button" class="ggms-kpi amber" data-nav="members"><small>EXPIRING 1–7 DAYS</small><strong>${expiring.length}</strong><em>Membership renewals · Open members</em></button>
- <button type="button" class="ggms-kpi red" data-nav="payments"><small>GYM DUE AMOUNT</small><strong>${money(totalPending())}</strong><em>${overdueMembers.length} members with dues · Open payments</em></button>
+ <button type="button" class="ggms-kpi emerald" data-nav="members"><small>LIVE MEMBERSHIPS</small><strong>${active.length}</strong><em>${d.members.length} total members · Open members</em></button>
+ <button type="button" class="ggms-kpi bronze" data-nav="payments"><small>COLLECTION MONTH</small><strong>${money(monthColl)}</strong><em>${money(monthExpenses)} expenses · Open payments</em></button>
+ <button type="button" class="ggms-kpi olive" data-nav="members"><small>JOINING MONTH</small><strong>${joinMonth.length}</strong><em>${newToday.length} joined today · Open members</em></button>
+ <button type="button" class="ggms-kpi clay" data-nav="members"><small>EXPIRING 1–7 DAYS</small><strong>${expiring.length}</strong><em>Membership renewals · Open members</em></button>
+ <button type="button" class="ggms-kpi clay-deep" data-nav="payments"><small>GYM DUE AMOUNT</small><strong>${money(totalPending())}</strong><em>${overdueMembers.length} members with dues · Open payments</em></button>
 </div><div class="ggms-report-tools"><b>✦ ALL REPORTS</b><button class="btn small" data-nav="reports">Charts &amp; reports ↗</button></div>
 ${group("MEMBER REPORT","purple",tile("TOTAL MEMBERS",d.members.length,"👥","purple")+tile("LIVE MEMBERS",active.length,"🟢","teal")+tile("TOTAL COLLECTION",money(collection(d.payments)),"💰","teal")+tile("TOTAL JOINING",joinMonth.length,"📋","violet")+tile("GYM DUE AMOUNT",money(totalPending()),"💳","gold")+tile("TOTAL ENQUIRIES",d.leads.length,"📨","blue")+tile("CHECKED IN TODAY",todayAtt.length,"🏋️","pink")+tile("BIRTHDAY",birthdayCount,"🎂","peach"))}
 ${group("EXPIRING MEMBERSHIP","red",tile("TODAY EXPIRING",expiring.filter(m=>daysLeft(m.expiry_date)===0).length,"🪪","red")+tile("EXPIRING 1–3 DAYS",expiring.filter(m=>{const n=daysLeft(m.expiry_date);return n>=1&&n<=3}).length,"⏳","coral")+tile("EXPIRING 4–7 DAYS",expiring.filter(m=>{const n=daysLeft(m.expiry_date);return n>=4&&n<=7}).length,"📅","pink"))}
