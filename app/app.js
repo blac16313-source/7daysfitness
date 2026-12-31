@@ -7,7 +7,7 @@ const addDays=(d,n)=>{const x=new Date(d+"T00:00:00");x.setDate(x.getDate()+n);r
 const daysLeft=d=>d?Math.ceil((new Date(d+"T00:00:00")-new Date(today()+"T00:00:00"))/864e5):null;
 const fmtD=d=>d?new Date(d+"T00:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"}):"—";
 const DAYS=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
-let S={user:null,profile:null,role:"member",gym:null,username:null,mustChangePassword:false,accounts:[],accountsError:"",gyms:[],gymsError:"",page:"overview",search:"",prefill:{},mustCompleteProfile:false,
+let S={user:null,profile:null,role:"member",gym:null,username:null,mustChangePassword:false,accounts:[],accountsError:"",memberCreds:null,memberCredsError:"",memberCredsLoading:false,revealedCreds:{},gyms:[],gymsError:"",page:"overview",search:"",prefill:{},mustCompleteProfile:false,
  data:{members:[],staff:[],people:[],directory:[],plans:[],payments:[],attendance:[],classes:[],bookings:[],leads:[],notices:[],tasks:[],events:[],notifications:[],staffAttendance:[],salaryPayments:[],expenses:[],inventoryItems:[],posSales:[],posSaleItems:[],workoutPlans:[],dietPlans:[],bodyMeasurements:[],progressPhotos:[],freezeRequests:[],dietTemplates:[],workoutTemplates:[],gymEvents:[],offersGallery:[],feedback:[],inventoryPurchases:[],communicationLog:[],classCategories:[],waTemplates:[],waRules:[],waMessages:[],waStatus:null,settings:{gym_name:"7DaysFitness",show_management_menu:true},websiteTrainers:[]}};
 const isSuper=()=>S.role==="super_admin", isOwner=()=>["owner","super_admin"].includes(S.role), isStaff=()=>["owner","staff","super_admin"].includes(S.role);
 const roleText=r=>String(r||"member").replace(/_/g," ").toUpperCase();
@@ -42,6 +42,91 @@ async function invokeFn(name,body,retried=false){
 function reportErr(err){if(err?.sessionExpired)return;toast(err?.message||"Something went wrong. Please try again.")}
 const listFrom=(data,...keys)=>{if(Array.isArray(data))return data;for(const k of keys)if(Array.isArray(data?.[k]))return data[k];if(Array.isArray(data?.data))return data.data;return[]};
 async function fetchAccounts(){if(!isOwner())return;try{const data=await invokeFn("account-admin",{action:"list_accounts"});S.accounts=listFrom(data,"accounts");S.accountsError=""}catch(err){S.accountsError=err.message||"Could not load accounts."}}
+/* design5: member username/password on the member card (owner/super only).
+   Backend: account-admin list_member_credentials / reveal_credentials.
+   Revealed passwords live only in memory (S.revealedCreds) — never stored. */
+const clearMemberCreds=()=>{S.memberCreds=null;S.memberCredsError="";S.revealedCreds={}};
+async function fetchMemberCredentials(onDone){
+ if(!isOwner())return;
+ if(S.memberCredsLoading)return;
+ if(S.memberCreds!==null){if(onDone)onDone();return}
+ S.memberCredsLoading=true;
+ try{
+  const data=await invokeFn("account-admin",{action:"list_member_credentials"});
+  const map={};
+  listFrom(data,"credentials").forEach(c=>{const id=c.member_id||c.memberId||c.id;if(id)map[id]=c});
+  S.memberCreds=map;S.memberCredsError="";
+ }catch(err){S.memberCreds={};S.memberCredsError=err.message||"Login details unavailable."}
+ S.memberCredsLoading=false;
+ if(S.page==="members")render();
+ if(onDone)onDone();
+}
+async function revealCredentials(id){
+ const data=await invokeFn("account-admin",{action:"reveal_credentials",member_id:id});
+ S.revealedCreds[id]={username:data?.username||"",password:data?.password||"",
+  password_state:data?.password_state||"visible",has_login:data?.has_login,account_id:data?.account_id||null};
+ if(S.memberCreds&&S.memberCreds[id])S.memberCreds[id]={...S.memberCreds[id],
+  username:data?.username||S.memberCreds[id].username,has_login:data?.has_login,
+  password_state:data?.password_state||S.memberCreds[id].password_state,
+  account_id:data?.account_id||S.memberCreds[id].account_id};
+ return S.revealedCreds[id];
+}
+function refreshCredViews(id){
+ render();
+ if(!$("modal").classList.contains("hidden")&&$("modalTitle").textContent.includes("Member profile"))memberDetail(id);
+}
+async function copyText(t,msg){
+ try{await navigator.clipboard.writeText(t)}
+ catch(_){const ta=document.createElement("textarea");ta.value=t;ta.style.position="fixed";ta.style.opacity="0";
+  document.body.appendChild(ta);ta.select();try{document.execCommand("copy")}catch(__){}ta.remove()}
+ toast(msg);
+}
+function credentialAccountId(m,entry,revealed){
+ if(entry?.account_id)return entry.account_id;
+ if(revealed?.account_id)return revealed.account_id;
+ const a=(S.accounts||[]).find(x=>x.record_id===m.id||x.member_id===m.id||
+  (m.user_id&&(x.user_id===m.user_id||accountIdOf(x)===m.user_id)));
+ return a?accountIdOf(a):null;
+}
+function credentialHtml(m){
+ if(!isOwner())return "";
+ const entry=S.memberCreds?S.memberCreds[m.id]:null;
+ const revealed=S.revealedCreds[m.id]||null;
+ const username=revealed?.username||entry?.username||m.username||"";
+ const state=revealed?.password_state||entry?.password_state||
+  (entry?(entry.has_login===false?"no_login":"visible"):null);
+ const hasLogin=revealed?.has_login??entry?.has_login;
+ const userRow=username?`<div class="cred-row"><span>Username:</span><code>${esc(username)}</code>
+   <button type="button" class="btn small cred-btn" data-cred-copy-user="${esc(username)}">Copy</button></div>`:"";
+ if(S.memberCreds===null)
+  return `<div class="cred-box"><div class="cred-title">🔑 Login</div>${userRow}<div class="cred-note">Loading login details…</div></div>`;
+ if(S.memberCredsError&&!entry)
+  return `<div class="cred-box"><div class="cred-title">🔑 Login</div>${userRow}
+   <div class="cred-note">${username?"Password: — (login details unavailable right now)":"Login details unavailable right now."}</div></div>`;
+ if(state==="no_login"||hasLogin===false)
+  return `<div class="cred-box"><div class="cred-title">🔑 Login</div>
+   <div class="cred-note">No login yet for this member.</div>
+   <div class="cred-row"><button type="button" class="btn small primary cred-btn" data-cred-create="${m.id}">Create login</button></div></div>`;
+ if(state==="visible"){
+  const shown=revealed&&revealed.password;
+  return `<div class="cred-box"><div class="cred-title">🔑 Login</div>${userRow}
+   <div class="cred-row"><span>Password:</span><code>${shown?esc(revealed.password):"••••••"}</code>
+   ${shown?`<button type="button" class="btn small cred-btn" data-cred-hide="${m.id}">🙈 Hide</button>`
+          :`<button type="button" class="btn small cred-btn" data-cred-reveal="${m.id}">👁 Reveal</button>`}
+   <button type="button" class="btn small cred-btn" data-cred-copy="${m.id}">Copy</button></div></div>`;
+ }
+ const acctId=credentialAccountId(m,entry,revealed);
+ const resetBtn=acctId
+  ?`<button type="button" class="btn small primary cred-btn" data-reset-account="${esc(acctId)}" data-account-label="${esc(username||m.name)}">Reset password</button>`
+  :`<button type="button" class="btn small primary cred-btn" data-cred-reset="${esc(username)}">Reset password</button>`;
+ const note=state==="changed_by_member"
+  ?"Changed by member — reset to view a new password."
+  :"Password hidden — reset to view a new password.";
+ return `<div class="cred-box"><div class="cred-title">🔑 Login</div>${userRow}
+  <div class="cred-row"><span>Password:</span><code>Reset to view</code></div>
+  <div class="cred-note">${note}</div>
+  <div class="cred-row">${resetBtn}</div></div>`;
+}
 async function fetchGyms(){if(!isSuper())return;try{const data=await invokeFn("gym-admin",{action:"list_gyms"});S.gyms=listFrom(data,"gyms");S.gymsError=""}catch(err){S.gymsError=err.message||"Could not load gyms."}}
 function stashLoginContext(ctx){try{sessionStorage.setItem("7df_login_context",JSON.stringify(ctx))}catch(_){}}
 function readLoginContext(){try{return JSON.parse(sessionStorage.getItem("7df_login_context")||"null")}catch(_){return null}}
@@ -164,8 +249,38 @@ function renderNav(){
  $("breadcrumb").textContent=roleText(S.role)+" / "+(TITLES[S.page]||"").toUpperCase();
 }
 function head(title,sub,action=""){return `<div class="page-head"><div><h1>${title}</h1><p class="subtitle">${sub}</p></div>${action}</div>`}
-function toneOf(label){const L=String(label||"").toUpperCase();if(/DUE|EXPIR|OVERDUE|PENDING|EXPIRED|BLOCKED|DELETED|ABSENT|EXPENSE|UNPAID|LEFT|IRREGULAR|FROZEN|LOSS/.test(L))return"clay";if(/COLLECTION|REVENUE|CASH|UPI|PAYMENT|RECEIPT|SALE|INCOME|SALARY|AMOUNT|PRICE|FEE|PROFIT/.test(L))return"bronze";if(/ATTENDANCE|CHECKED|PRESENT|VISIT|QR|CLASS|BOOKING|WHATSAPP|MESSAGE|NOTICE|EVENT|TRAINER|REMINDER|QUEUED/.test(L))return"tealplate";if(/JOINING|ENQUIR|FOLLOW|LEAD|TRIAL|BIRTHDAY|ANNIVERSARY|NEW|RENEW/.test(L))return"olive";if(/MEMBER|LIVE|ACTIVE|TOTAL|GYM|ACCOUNT|STAFF|TEAM|PLAN|PRODUCT|PT|GROUPX/.test(L))return"emerald";return"emerald"}
-function stat(label,value,note,cls=""){return `<div class="stat ${toneOf(label)}"><div class="stat-label">${label}</div><div class="stat-value">${value}</div><div class="stat-note">${note}</div></div>`}
+function toneOf(label){const L=String(label||"").toUpperCase();
+ if(/EXPENSE|LOSS/.test(L))return"candy-red";
+ if(/LEFT/.test(L))return"candy-orange";
+ if(/DUE|EXPIR|OVERDUE|PENDING|EXPIRED|BLOCKED|DELETED|ABSENT|UNPAID|IRREGULAR|FROZEN/.test(L))return"candy-rose";
+ if(/COLLECTION|REVENUE|CASH|UPI|PAYMENT|RECEIPT|SALE|INCOME|PROFIT/.test(L))return"candy-teal";
+ if(/REMINDER|FOLLOW|QUEUED|NOTICE|MESSAGE|WHATSAPP/.test(L))return"candy-amber";
+ if(/ENQUIR|LEAD|TRIAL/.test(L))return"candy-purple";
+ if(/JOINING|NEW|RENEW|BIRTHDAY|ANNIVERSARY/.test(L))return"candy-blue";
+ if(/ATTENDANCE|CHECKED|PRESENT|VISIT|QR|CLASS|BOOKING|EVENT/.test(L))return"candy-teal";
+ if(/SALARY|AMOUNT|PRICE|FEE/.test(L))return"candy-green";
+ if(/MEMBER|LIVE|ACTIVE|TOTAL|GYM|ACCOUNT|STAFF|TEAM|TRAINER|PLAN|PRODUCT|PT|GROUPX/.test(L))return"candy-green";
+ return"candy-blue"}
+function plateIcon(label){const L=String(label||"").toUpperCase();
+ if(/BIRTHDAY/.test(L))return"🎂";
+ if(/ANNIVERSARY/.test(L))return"🎉";
+ if(/EXPENSE|LOSS/.test(L))return"🧾";
+ if(/COLLECTION|REVENUE|CASH|UPI|PAYMENT|RECEIPT|SALE|INCOME|PROFIT|SALARY|AMOUNT|PRICE|FEE|DUE/.test(L))return"💰";
+ if(/EXPIR/.test(L))return"⏳";
+ if(/FROZEN/.test(L))return"❄️";
+ if(/LEFT|DELETED|BLOCKED/.test(L))return"🚪";
+ if(/IRREGULAR|ABSENT/.test(L))return"💤";
+ if(/ENQUIR|LEAD|TRIAL/.test(L))return"💬";
+ if(/REMINDER|QUEUED|NOTICE|MESSAGE|WHATSAPP/.test(L))return"🔔";
+ if(/FOLLOW/.test(L))return"📞";
+ if(/JOINING|NEW|RENEW/.test(L))return"➕";
+ if(/CHECKED|PRESENT|ATTENDANCE|VISIT|QR/.test(L))return"✅";
+ if(/TRAINER|PT|GROUPX|CLASS|BOOKING/.test(L))return"🏋️";
+ if(/EVENT/.test(L))return"📅";
+ if(/MEMBER|LIVE|ACTIVE|TOTAL|GYM|ACCOUNT|STAFF|TEAM|PLAN|PRODUCT/.test(L))return"👥";
+ return"✦"}
+function stat(label,value,note,cls=""){const tone=cls==="navy"?"candy-navy":/^candy-/.test(cls)?cls:toneOf(label);
+ return `<div class="stat ${tone}"><span class="plate-chip" aria-hidden="true">${plateIcon(label)}</span><div class="plate-body"><div class="stat-label">${label}</div><div class="stat-value">${value}</div><div class="stat-note">${note}</div></div></div>`}
 function empty(msg){return `<div class="empty">${msg}</div>`}
 function item(title,sub,actions="",pill=""){return `<div class="item"><div class="item-main"><strong>${title} ${pill}</strong><small>${sub}</small></div><div class="item-actions">${actions}</div></div>`}
 const editBtn=(type,id)=>`<button class="btn small" data-edit="${type}" data-id="${id}">Edit</button>`;
@@ -898,7 +1013,7 @@ function pageAccounts(){
    <div class="form-actions"><button class="btn" type="submit">Change my password</button></div>
   </form></div>
  </div>
- <div class="card"><div class="card-head"><div><h2>All accounts</h2><p>Reset a password or activate / deactivate an account. Existing passwords are never shown.</p></div>${searchBox("Search username, name or role…")}</div>
+ <div class="card"><div class="card-head"><div><h2>All accounts</h2><p>Reset a password or activate / deactivate an account. A member password you set can be viewed from the member card.</p></div>${searchBox("Search username, name or role…")}</div>
   <div class="list">${accounts.filter(a=>match(a.username,a.full_name,a.name,a.role)).map(a=>{
    const id=accountIdOf(a),active=accountIsActive(a),linked=recordNameForAccount(a);
    const label=a.full_name||a.name||linked||a.username||"Account";
@@ -937,6 +1052,8 @@ function render(){
 function showModal(title,html){$("modalTitle").textContent=title;$("modalBody").innerHTML=html;$("modal").classList.remove("hidden")}
 function memberDetail(id){
  const m=S.data.members.find(x=>x.id===id);if(!m)return;
+ if(isOwner()&&S.memberCreds===null&&!S.memberCredsLoading)
+  fetchMemberCredentials(()=>{if(!$("modal").classList.contains("hidden"))memberDetail(id)});
  const pays=S.data.payments.filter(p=>p.member_id===id).sort((a,b)=>(b.paid_on||"").localeCompare(a.paid_on||""));
  const att=S.data.attendance.filter(a=>a.member_id===id).sort((a,b)=>b.checkin_date.localeCompare(a.checkin_date));
  const evs=S.data.events.filter(e=>e.member_id===id).sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||"")));
@@ -949,6 +1066,13 @@ function memberDetail(id){
  Joined ${fmtD(m.join_date)} · Membership ${fmtD(m.start_date||m.join_date)} → ${fmtD(m.expiry_date)} · Status ${esc(m.status)}${m.status==="Frozen"?" since "+fmtD(m.freeze_start):""}<br>
  Last visit ${fmtD(lastVisit(m.id))} · Pending fees <b>${money(pendingOf(m))}</b></p></div>
  <div class="qr-box small-qr">${qrSVG(m,130)}<small>${esc(memberCode(m))}</small></div></div>
+ <div class="profile-facts">
+  <div class="profile-fact"><span>Plan</span><strong>${esc(planName(m))}</strong></div>
+  <div class="profile-fact"><span>Expiry</span><strong>${fmtD(m.expiry_date)}</strong></div>
+  <div class="profile-fact"><span>Pending due</span><strong>${money(pendingOf(m))}</strong></div>
+  <div class="profile-fact"><span>Status</span><strong>${esc(m.status||"—")}</strong></div>
+ </div>
+ ${isOwner()?`<div class="profile-creds">${credentialHtml(m)}</div>`:""}
  <div class="row" style="margin:14px 0">
   <button class="btn primary small" data-renew="${m.id}">Renew membership</button>
   ${isOwner()?(m.user_id?'<span class="pill">Login linked</span>':'<button class="btn small primary" data-nav="accounts">Create member login</button>'):""}
@@ -1284,11 +1408,46 @@ document.addEventListener("click",async e=>{
    <div class="form-actions"><button type="button" class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" type="submit">Create owner</button></div></form>`);
   return;
  }
+ const credReveal=e.target.closest("[data-cred-reveal]");if(credReveal){
+  const id=credReveal.dataset.credReveal;credReveal.disabled=true;credReveal.textContent="Revealing…";
+  try{await revealCredentials(id);refreshCredViews(id)}
+  catch(err){reportErr(err);refreshCredViews(id)}
+  return;
+ }
+ const credHide=e.target.closest("[data-cred-hide]");if(credHide){
+  const id=credHide.dataset.credHide;
+  if(S.revealedCreds[id])S.revealedCreds[id]={...S.revealedCreds[id],password:""};
+  refreshCredViews(id);return;
+ }
+ const credCopy=e.target.closest("[data-cred-copy]");if(credCopy){
+  const id=credCopy.dataset.credCopy;
+  try{
+   let pw=S.revealedCreds[id]?.password;
+   if(!pw){pw=(await revealCredentials(id)).password;refreshCredViews(id)}
+   if(pw)await copyText(pw,"Password copied ✓");else toast("No password to copy — reset to view a new one.");
+  }catch(err){reportErr(err)}
+  return;
+ }
+ const credCopyUser=e.target.closest("[data-cred-copy-user]");if(credCopyUser){
+  await copyText(credCopyUser.dataset.credCopyUser,"Username copied ✓");return;
+ }
+ const credReset=e.target.closest("[data-cred-reset]");if(credReset){
+  closeModal();document.body.classList.remove("nav-open");
+  S.page="accounts";S.search=credReset.dataset.credReset||"";render();window.scrollTo(0,0);
+  toast("Tap Reset password for this account, then view it on the member card.");
+  return;
+ }
+ const credCreate=e.target.closest("[data-cred-create]");if(credCreate){
+  closeModal();document.body.classList.remove("nav-open");
+  S.page="accounts";S.search="";render();window.scrollTo(0,0);
+  toast("Create the member login here — it will show on the member card.");
+  return;
+ }
  const resetAccount=e.target.closest("[data-reset-account]");if(resetAccount){
   showModal("Reset password — "+(resetAccount.dataset.accountLabel||"account"),`<form id="resetAccountPasswordForm" class="form-grid">
    <input type="hidden" name="account_id" value="${esc(resetAccount.dataset.resetAccount)}">
    <label class="field wide"><span>New password</span><input name="password" type="password" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="At least 8 characters"></label>
-   <p class="muted wide">The existing password is never shown. Share the new password with the account holder directly.</p>
+   <p class="muted wide">Share the new password with the account holder directly. You can view it later from the member card, unless the member changes it.</p>
    <div class="form-actions"><button type="button" class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" type="submit">Reset password</button></div></form>`);
   return;
  }
@@ -1419,7 +1578,7 @@ document.addEventListener("submit",async e=>{
   btn.disabled=true;btn.textContent="Creating login…";
   try{
    await invokeFn("account-admin",{action:"create_account",username:String(v.username||"").trim().toLowerCase(),password:String(v.password||""),full_name:record?.name||"",role,record_id:recordId});
-   form.reset();await loadAll(false);render();toast("Login created ✓ — Gym ID: "+(S.gym?.code||"")+" · username: "+String(v.username||"").trim().toLowerCase());
+   form.reset();clearMemberCreds();await loadAll(false);render();toast("Login created ✓ — Gym ID: "+(S.gym?.code||"")+" · username: "+String(v.username||"").trim().toLowerCase());
   }catch(err){reportErr(err)}finally{btn.disabled=false;btn.textContent="Create login"}
   return;
  }
@@ -1439,6 +1598,7 @@ document.addEventListener("submit",async e=>{
   btn.disabled=true;btn.textContent="Resetting…";
   try{
    await invokeFn("account-admin",{action:"reset_password",account_id:v.account_id,password:String(v.password||"")});
+   clearMemberCreds();
    closeModal();toast("Password reset ✓ — share the new password with the account holder");
   }catch(err){reportErr(err);btn.disabled=false;btn.textContent="Reset password"}
   return;
@@ -1673,7 +1833,7 @@ $("passwordLoginForm").addEventListener("submit",async e=>{
   location.reload();
  }catch(err){$("loginError").textContent=err.message||"Sign-in failed. Check your details and try again.";$("loginError").classList.remove("hidden");btn.disabled=false;btn.textContent="Sign in"}
 });
-$("signOutBtn").onclick=async()=>{clearLoginContext();await sb.auth.signOut();location.reload()};
+$("signOutBtn").onclick=async()=>{clearMemberCreds();clearLoginContext();await sb.auth.signOut();location.reload()};
 
 
 /* ================= GGMS-equivalent module (2026-12-30) =================
@@ -1757,6 +1917,27 @@ function dashGroups(){
    card("Frozen Members",ms.filter(m=>m.status==="Frozen").length,"ggmsreports","freeze")]]
  ];
 }
+/* design5: GGMS plate colours — uniform per report group, varied in All Report */
+const GGMS_GROUP_TONE={"Expiring Membership":"candy-rose","Collection Report":"candy-teal",
+ "Expense Report":"candy-red","Joining Members":"candy-blue","Members Left Report":"candy-orange",
+ "Enquiry Report":"candy-purple","Reminder and Followups":"candy-amber","Extra":"candy-slate"};
+const groupSlug=t=>String(t).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+function allReportTone(label,i){
+ const L=String(label||"").toUpperCase();
+ if(/DUE/.test(L))return"candy-rose";
+ if(/COLLECTION/.test(L))return"candy-teal";
+ if(/ENQUIR/.test(L))return"candy-purple";
+ if(/CHECKED/.test(L))return"candy-teal";
+ if(/BIRTHDAY/.test(L))return"candy-pink";
+ if(/ANNIVERSARY/.test(L))return"candy-purple";
+ if(/IRREGULAR/.test(L))return"candy-amber";
+ if(/LEFT/.test(L))return"candy-orange";
+ if(/PT|GROUPX/.test(L))return"candy-purple";
+ if(/LIVE/.test(L))return"candy-green";
+ if(/JOINING/.test(L))return"candy-blue";
+ if(/TOTAL MEMBERS/.test(L))return"candy-blue";
+ return["candy-blue","candy-green","candy-teal","candy-purple","candy-yellow","candy-pink","candy-orange"][i%7];
+}
 function pageDashboardGGMS(){
  const d=S.data,t=today(),ms=liveMembers();
  const mStart=t.slice(0,8)+"01";
@@ -1779,10 +1960,10 @@ function pageDashboardGGMS(){
   });
   const totRev=collection(d.payments)+sumBy(d.posSales,x=>x.total);
   const totExp=sumBy(d.expenses,x=>x.amount)+sumBy(d.salaryPayments,x=>x.amount);
-  return headHtml+`<div class="stats">${stat("Total income",money(totRev),"Membership + POS sales","lime")}
-   ${stat("Total expenses",money(totExp),"Expenses + salary paid","orange")}
-   ${stat("Net profit / loss",money(totRev-totExp),totRev>=totExp?"In profit":"In loss")}
-   ${stat("Pending dues",money(totalPending()),"Still to collect")}</div>
+  return headHtml+`<div class="stats">${stat("Total income",money(totRev),"Membership + POS sales","navy")}
+   ${stat("Total expenses",money(totExp),"Expenses + salary paid","navy")}
+   ${stat("Net profit / loss",money(totRev-totExp),totRev>=totExp?"In profit":"In loss","navy")}
+   ${stat("Pending dues",money(totalPending()),"Still to collect","navy")}</div>
    <div class="card"><div class="card-head"><div><h2>Profit &amp; Loss — last 6 months</h2>
    <p>Income = membership collections + POS. Expenses = operating expenses + salary payments.</p></div>
    <button class="btn small" data-ggms-report="profit-loss">Full P&amp;L report</button></div>
@@ -1790,18 +1971,18 @@ function pageDashboardGGMS(){
  }
  const groups=dashGroups();
  return headHtml+`<div class="stats">
-  ${stat("Live Memberships",live,ms.length?Math.round(live*100/ms.length)+"% of total members":"No members yet","lime")}
-  ${stat("Collection — Month",money(collMonth),"Last month "+money(collLast))}
-  ${stat("Joining — Month",joinMonth,"New members this month")}
-  ${stat("Expiring 1–7 Days",ms.filter(m=>{const x=daysLeft(m.expiry_date);return x!==null&&x>=0&&x<=7}).length,"Expiring today: "+ms.filter(m=>daysLeft(m.expiry_date)===0).length,"orange")}
+  ${stat("Live Memberships",live,ms.length?Math.round(live*100/ms.length)+"% of total members":"No members yet","navy")}
+  ${stat("Collection — Month",money(collMonth),"Last month "+money(collLast),"navy")}
+  ${stat("Joining — Month",joinMonth,"New members this month","navy")}
+  ${stat("Expiring 1–7 Days",ms.filter(m=>{const x=daysLeft(m.expiry_date);return x!==null&&x>=0&&x<=7}).length,"Expiring today: "+ms.filter(m=>daysLeft(m.expiry_date)===0).length,"navy")}
   </div>
   <div class="card"><div class="card-head"><div><h2>Quick actions</h2></div>
   <div class="row">${addBtn("member","Add Member")}${addBtn("lead","Add Enquiry")}
   <button class="btn" data-nav="checkin">Attendance</button><button class="btn" data-nav="ggmsreports">All Reports</button></div></div>
   <div class="row"><input class="search" id="globalSearchDash" placeholder="Search by name or mobile…" style="max-width:340px">
   <span id="globalSearchDashResults"></span></div></div>
-  ${groups.map(([title,cards])=>`<div class="card"><div class="card-head"><div><h2>${title}</h2><p>${cards.length} cards · tap a card to open</p></div></div>
-   <div class="ggms-cards">${cards.map(c=>`<button class="ggms-card ${toneOf(c.label)}" data-ggms-card="${c.page}:${esc(c.extra)}"><span>${esc(c.label)}</span><strong>${esc(c.value)}</strong></button>`).join("")}</div></div>`).join("")}
+  ${groups.map(([title,cards])=>`<div class="card ggms-group ggms-group-${groupSlug(title)}"><div class="card-head"><div><h2>${title}</h2><p>${cards.length} cards · tap a card to open</p></div></div>
+   <div class="ggms-cards">${cards.map((c,i)=>`<button class="ggms-card ${title==="All Report"?allReportTone(c.label,i):(GGMS_GROUP_TONE[title]||toneOf(c.label))}" data-ggms-card="${c.page}:${esc(c.extra)}"><span class="plate-chip" aria-hidden="true">${plateIcon(c.label)}</span><span class="plate-body"><span class="plate-label">${esc(c.label)}</span><strong>${esc(c.value)}</strong></span></button>`).join("")}</div></div>`).join("")}
   <div class="card"><div class="card-head"><div><h2>Insights</h2><p>Computed from real data only.</p></div></div>
   <div class="list">
    ${item("Retention signal",live+" live of "+ms.length+" members ("+(ms.length?Math.round(live*100/ms.length):0)+"%). Expired: "+ms.filter(isExpired).length+".")}
@@ -1812,7 +1993,7 @@ function pageDashboardGGMS(){
 
 /* ---------- Members hub ---------- */
 function memberActions(m){
- return `<button class="btn small" data-member-detail="${m.id}">View</button>
+ return `<button class="btn small primary" data-member-detail="${m.id}">👤 Profile</button>
   <button class="btn small" data-ggms-thread="${m.id}">Thread</button>
   <a class="btn small" href="tel:${esc(m.phone)}">Call</a>
   ${hasPerm("members")?`<button class="btn small" data-renew="${m.id}">Renew</button>
@@ -1827,15 +2008,33 @@ function memberListHtml(list){
  if(S.ui.memberPage>pages)S.ui.memberPage=pages;
  const page=list.slice((S.ui.memberPage-1)*per,S.ui.memberPage*per);
  if(!list.length)return empty("No members in this list yet.");
- return `<div class="list">${page.map(m=>`<div class="item"><div class="item-main">
-   <strong>${memberAvatar(m,34)} ${esc(m.name)} ${isActiveMember(m)&&!m.is_blocked&&!m.deleted_at?'<span class="pill">Live</span>':""} ${m.category&&m.category!=="Regular"?`<span class="pill grey">${esc(m.category)}</span>`:""}</strong>
-   <small>${esc(memberCode(m))} · ${esc(planName(m))} · Expiry ${fmtD(m.expiry_date)}<br>${esc(m.phone)}${m.address?" · "+esc(m.address):""}${pendingOf(m)?" · Due "+money(pendingOf(m)):""}</small></div>
-   <div class="item-actions">${memberActions(m)}</div></div>`).join("")}</div>
+ const showCreds=isOwner();
+ const rows=page.map(m=>{
+  const live=isActiveMember(m)&&!m.is_blocked&&!m.deleted_at,due=pendingOf(m);
+  return `<div class="member-row">
+   <div class="member-cell member-who">${memberAvatar(m,48)}
+    <div class="member-who-text"><strong>${esc(m.name)} ${live?'<span class="pill live-pill">Live</span>':""}${m.category&&m.category!=="Regular"?` <span class="pill grey">${esc(m.category)}</span>`:""}</strong>
+    <small>${expiryPill(m)}${m.is_blocked?' <span class="pill bad">Blocked</span>':""}${m.deleted_at?' <span class="pill grey">Deleted</span>':""}</small></div></div>
+   <div class="member-cell"><span class="member-cell-label">ID · Plan · Expiry</span>
+    <strong>${esc(memberCode(m))}</strong>
+    <small>${esc(planName(m))}<br>Expiry ${fmtD(m.expiry_date)}${due?`<br><span class="due-text">Due ${money(due)}</span>`:""}</small></div>
+   <div class="member-cell"><span class="member-cell-label">Contact · Address</span>
+    <strong>${esc(m.phone||"—")}</strong>
+    <small>${m.email?esc(m.email)+"<br>":""}${esc(m.address||"No address")}</small></div>
+   ${showCreds?`<div class="member-cell member-cred">${credentialHtml(m)}</div>`:""}
+   <div class="member-cell member-actions-cell"><span class="member-cell-label">Actions</span>
+    <div class="item-actions">${memberActions(m)}</div></div>
+  </div>`;
+ }).join("");
+ return `<div class="member-rows ${showCreds?"with-creds":""}">
+   <div class="member-row member-row-head"><span>Member</span><span>ID · Plan · Expiry</span><span>Contact · Address</span>${showCreds?"<span>Username · Password</span>":""}<span>Actions</span></div>
+   ${rows}</div>
   <div class="row" style="margin-top:12px"><button class="btn small" data-ggms-mpage="-1" ${S.ui.memberPage<=1?"disabled":""}>← Previous</button>
   <span class="muted">Page ${S.ui.memberPage} of ${pages} · showing ${page.length} of ${list.length}</span>
   <button class="btn small" data-ggms-mpage="1" ${S.ui.memberPage>=pages?"disabled":""}>Next →</button></div>`;
 }
 function pageMembersGGMS(){
+ if(isOwner()&&S.memberCreds===null)fetchMemberCredentials();
  const tab=S.ui.memberTab;
  let list=[...S.data.members];
  const titles={view:"View Members",live:"Live Memberships",vip:"VIP Memberships",pt:"PT Subscriptions",

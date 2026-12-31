@@ -15,6 +15,15 @@
 //                                call supabase.auth.refreshSession()
 //
 // Passwords are never returned. New accounts get must_change_password.
+//
+// Owner-visible password copies: when a password is SET here
+// (create_gym/create_owner -> source 'owner_set', reset_password ->
+// 'owner_reset') a copy is kept in public.account_credentials
+// (service-role only: RLS on, no policies, no client grants) so the
+// gym owner can view it via account-admin reveal_credentials. When the
+// user changes their own password, account-admin clears the copy.
+// Super-admin accounts have no gym_accounts row, so a super admin's
+// password is never copied. Passwords are never logged.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -110,6 +119,23 @@ async function isSuperAdminUsername(
   return !!data;
 }
 
+async function storePasswordCopy(
+  admin: Admin,
+  account: { id: string; gym_id: string; user_id: string },
+  password: string,
+  source: "owner_set" | "owner_reset",
+): Promise<void> {
+  const { error } = await admin.from("account_credentials").upsert({
+    account_id: account.id,
+    gym_id: account.gym_id,
+    user_id: account.user_id,
+    password_copy: password,
+    source,
+    updated_at: new Date().toISOString(),
+  }, { onConflict: "account_id" });
+  if (error) throw new Error("Could not store the password copy");
+}
+
 // Creates auth user + profile + gym_account for an owner. Caller has
 // already validated inputs and username availability. Throws on failure
 // after best-effort cleanup of anything it created.
@@ -166,6 +192,13 @@ async function createOwnerAccount(
     if (accountError || !account) {
       throw new Error("Could not create the owner account");
     }
+    // Keep an owner-visible copy of the password just set.
+    await storePasswordCopy(
+      admin,
+      { id: account.id, gym_id: gym.id, user_id: userId },
+      password,
+      "owner_set",
+    );
     return { user_id: userId, account_id: account.id };
   } catch (err) {
     await admin.auth.admin.deleteUser(userId).catch(() => {});
@@ -484,6 +517,16 @@ Deno.serve(async (req: Request) => {
         await admin.from("super_admin_accounts")
           .update({ must_change_password: true })
           .eq("user_id", userId);
+        // Keep an owner-visible copy for each gym account this user
+        // holds (none for a pure super admin, by design). If this
+        // throws, the password WAS reset; retrying re-stores the copy.
+        const { data: userAccounts } = await admin
+          .from("gym_accounts")
+          .select("id, gym_id, user_id")
+          .eq("user_id", userId);
+        for (const acct of userAccounts ?? []) {
+          await storePasswordCopy(admin, acct, password, "owner_reset");
+        }
         return json({ ok: true, user_id: userId, must_change_password: true });
       }
 

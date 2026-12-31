@@ -15,8 +15,21 @@
 //   reset_password     { account_id, password }
 //   set_active         { account_id, is_active }
 //   change_own_password{ current_password, password }
+//   reveal_credentials { member_id } or { account_id }  (owner/super only)
+//   list_member_credentials {}                          (owner/super only)
 //
-// Passwords are never returned. New/reset accounts must change password.
+// Owner-visible password copies: auth passwords are hashed and cannot be
+// recovered, so when an owner/super SETS a password here (create_account
+// -> source 'owner_set', reset_password -> 'owner_reset') a copy is kept
+// in public.account_credentials (service-role only table: RLS on, no
+// policies, no client grants) for reveal_credentials to return to the
+// gym's owner/super. Staff can never reveal. When a user changes their
+// OWN password (change_own_password) the stored copy is CLEARED
+// (password_copy = null, source = 'changed_by_user_cleared') so the
+// owner never sees a stale password; the owner must reset it to view a
+// current one. Accounts created before this feature have no copy and
+// report password_state 'reset_to_view'. Passwords are never logged.
+// New/reset accounts must change password.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -80,6 +93,64 @@ async function uniqueSyntheticEmail(
     candidate = `${local}-${n}@${domain}`;
   }
   return candidate;
+}
+
+// --- Owner-visible password copies (public.account_credentials) ---
+// Service-role only table; see header comment. Never log a password.
+
+async function storePasswordCopy(
+  admin: Admin,
+  account: { id: string; gym_id: string; user_id: string },
+  password: string,
+  source: "owner_set" | "owner_reset",
+): Promise<void> {
+  const { error } = await admin.from("account_credentials").upsert({
+    account_id: account.id,
+    gym_id: account.gym_id,
+    user_id: account.user_id,
+    password_copy: password,
+    source,
+    updated_at: new Date().toISOString(),
+  }, { onConflict: "account_id" });
+  if (error) throw new Error("Could not store the password copy");
+}
+
+// The user changed their own password: clear every stored copy for them
+// (upserting a cleared marker even where no copy existed, so the owner
+// sees 'changed_by_member' rather than 'reset_to_view'). Best-effort:
+// a failure here must not fail the password change itself, but it is
+// attempted for every gym account the user holds.
+async function clearPasswordCopies(admin: Admin, userId: string) {
+  const { data: accounts } = await admin
+    .from("gym_accounts")
+    .select("id, gym_id, user_id")
+    .eq("user_id", userId);
+  for (const account of accounts ?? []) {
+    await admin.from("account_credentials").upsert({
+      account_id: account.id,
+      gym_id: account.gym_id,
+      user_id: userId,
+      password_copy: null,
+      source: "changed_by_user_cleared",
+      updated_at: new Date().toISOString(),
+    }, { onConflict: "account_id" }).then(() => {}, () => {});
+  }
+}
+
+type PasswordState =
+  | "visible"
+  | "reset_to_view"
+  | "changed_by_member"
+  | "no_login";
+
+function passwordState(
+  hasLogin: boolean,
+  cred: { password_copy: string | null; source: string } | null,
+): PasswordState {
+  if (!hasLogin) return "no_login";
+  if (cred?.password_copy) return "visible";
+  if (cred?.source === "changed_by_user_cleared") return "changed_by_member";
+  return "reset_to_view";
 }
 
 async function listAccounts(admin: Admin, gymId: string) {
@@ -207,6 +278,9 @@ Deno.serve(async (req: Request) => {
       await admin.from("super_admin_accounts")
         .update({ must_change_password: false })
         .eq("user_id", caller.id);
+      // The owner must never see a stale password: clear any stored
+      // owner-visible copy for this user (see header comment).
+      await clearPasswordCopies(admin, caller.id);
       // Updating the password revokes every existing session, including
       // the caller's — their JWT then fails getUser with "Not signed in"
       // on the next request. Mint a fresh session (app_metadata gym
@@ -397,6 +471,9 @@ Deno.serve(async (req: Request) => {
             record = { type: role, id: linked.id, name: linked.name };
           }
 
+          // Keep an owner-visible copy of the password just set.
+          await storePasswordCopy(admin, account, password, "owner_set");
+
           return json({
             account: { ...account, full_name: fullName, record },
           }, 201);
@@ -447,6 +524,9 @@ Deno.serve(async (req: Request) => {
           await admin.from("gym_accounts")
             .update({ must_change_password: true })
             .eq("id", account.id);
+          // Keep an owner-visible copy of the password just set. If this
+          // throws, the password WAS reset; retrying the reset re-stores.
+          await storePasswordCopy(admin, account, password, "owner_reset");
           return json({
             ok: true,
             account_id: account.id,
@@ -481,6 +561,144 @@ Deno.serve(async (req: Request) => {
           .single();
         if (error || !updated) throw new Error("Could not update the account");
         return json({ account: updated });
+      }
+
+      case "reveal_credentials": {
+        // Owner/super only (gate above; staff never reach here).
+        const memberId = asString(body.member_id);
+        const accountId = asString(body.account_id);
+        if (!memberId && !accountId) {
+          return json({ error: "member_id or account_id is required" }, 400);
+        }
+
+        let member: Admin = null;
+        let account: Admin = null;
+        if (memberId) {
+          const { data } = await admin
+            .from("members")
+            .select("id, user_id, username, gym_id")
+            .eq("id", memberId)
+            .eq("gym_id", gym.id)
+            .maybeSingle();
+          if (!data) {
+            return json({ error: "Member not found in this gym" }, 404);
+          }
+          member = data;
+          if (member.user_id) {
+            const { data: acct } = await admin
+              .from("gym_accounts")
+              .select("id, gym_id, user_id, username, role, is_active")
+              .eq("gym_id", gym.id)
+              .eq("user_id", member.user_id)
+              .maybeSingle();
+            account = acct ?? null;
+          }
+        } else {
+          const { data } = await admin
+            .from("gym_accounts")
+            .select("id, gym_id, user_id, username, role, is_active")
+            .eq("id", accountId)
+            .eq("gym_id", gym.id)
+            .maybeSingle();
+          if (!data) {
+            return json({ error: "Account not found in this gym" }, 404);
+          }
+          account = data;
+        }
+
+        if (!account) {
+          return json({
+            member_id: member?.id ?? null,
+            account_id: null,
+            username: member?.username ?? null,
+            has_login: false,
+            password: null,
+            password_state: "no_login" as PasswordState,
+          });
+        }
+        // A gym owner must not reveal a super admin's password, nor
+        // another owner's; super admin may reveal any gym account.
+        if (!callerIsSuper) {
+          const { data: targetSuper } = await admin
+            .from("super_admin_accounts")
+            .select("id")
+            .eq("user_id", account.user_id)
+            .maybeSingle();
+          if (targetSuper) {
+            return json({ error: "That account cannot be managed here" }, 403);
+          }
+          if (account.role === "owner" && account.user_id !== caller.id) {
+            return json({
+              error: "Owner passwords can only be revealed by a super admin",
+            }, 403);
+          }
+        }
+
+        const { data: cred } = await admin
+          .from("account_credentials")
+          .select("password_copy, source, updated_at")
+          .eq("account_id", account.id)
+          .maybeSingle();
+        const state = passwordState(true, cred ?? null);
+        return json({
+          member_id: member?.id ?? null,
+          account_id: account.id,
+          username: account.username,
+          role: account.role,
+          is_active: account.is_active,
+          has_login: true,
+          password: state === "visible" ? cred.password_copy : null,
+          password_state: state,
+          source: cred?.source ?? null,
+          updated_at: cred?.updated_at ?? null,
+        });
+      }
+
+      case "list_member_credentials": {
+        // Per-member login/password state for card rendering.
+        // Owner/super only (gate above). NEVER includes passwords.
+        const { data: members, error: membersError } = await admin
+          .from("members")
+          .select("id, user_id, username")
+          .eq("gym_id", gym.id)
+          .order("created_at", { ascending: true });
+        if (membersError) throw new Error("Could not list members");
+        const rows = members ?? [];
+        const userIds = rows.map((m: Admin) => m.user_id).filter(Boolean);
+
+        const accountByUser = new Map<string, Admin>();
+        const credByAccount = new Map<string, Admin>();
+        if (userIds.length > 0) {
+          const { data: accounts } = await admin
+            .from("gym_accounts")
+            .select("id, user_id, username, role, is_active")
+            .eq("gym_id", gym.id)
+            .in("user_id", userIds);
+          for (const a of accounts ?? []) accountByUser.set(a.user_id, a);
+          const accountIds = (accounts ?? []).map((a: Admin) => a.id);
+          if (accountIds.length > 0) {
+            const { data: creds } = await admin
+              .from("account_credentials")
+              .select("account_id, password_copy, source")
+              .in("account_id", accountIds);
+            for (const c of creds ?? []) credByAccount.set(c.account_id, c);
+          }
+        }
+
+        return json({
+          credentials: rows.map((m: Admin) => {
+            const account = m.user_id ? accountByUser.get(m.user_id) : null;
+            const cred = account ? credByAccount.get(account.id) : null;
+            return {
+              member_id: m.id,
+              account_id: account?.id ?? null,
+              username: account?.username ?? m.username ?? null,
+              has_login: !!account,
+              is_active: account?.is_active ?? null,
+              password_state: passwordState(!!account, cred ?? null),
+            };
+          }),
+        });
       }
 
       default:

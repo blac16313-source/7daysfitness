@@ -1311,3 +1311,128 @@ body.phone-layout .toast{bottom:calc(96px + env(safe-area-inset-bottom))!importa
 body.phone-layout .sidebar .brand div:last-child{display:block!important}
 body.phone-layout .sidebar .brand strong{color:#fff7e6!important}
 body.phone-layout .sidebar .brand small{color:#cbb27a!important}
+
+/* ================= design5: GGMS candy plates + member cards =================
+   User reference (GGMS screenshots) overrides the earlier no-blue/purple/
+   red/yellow rule for plates: bright candy gradients, icon chip left,
+   small-caps label, big number, ~14px radius. KPI top plates dark navy.
+   Report groups uniform colour; All Report varied per card. */
+.stat,.ggms-card,.ggms-tile,.ggms-kpi{border-radius:14px!important;border:0!important;color:#fff!important;
+ box-shadow:0 6px 16px rgba(20,30,50,.16)!important}
+.stat,.ggms-card{display:flex!important;align-items:center!important;gap:12px!important;
+ text-align:left!important;padding:14px!important;min-height:86px!important;width:100%}
+.ggms-card{cursor:pointer;font:inherit}
+.ggms-card:active{transform:scale(.985)}
+.plate-chip{flex:0 0 42px;width:42px;height:42px;display:grid;place-items:center;
+ border-radius:12px;background:rgba(255,255,255,.28);font-size:20px;line-height:1}
+.plate-body{display:block;min-width:0;flex:1}
+.plate-label,.stat-label{display:block!important;font-size:11px!important;font-weight:800!important;
+ letter-spacing:.07em!important;text-transform:uppercase!important;line-height:1.3;
+ color:rgba(255,255,255,.94)!important;overflow-wrap:break-word}
+.ggms-card strong,.stat-value{display:block!important;font-size:26px!important;font-weight:900!important;
+ line-height:1.15!important;margin:3px 0 0!important;color:#fff!important;
+ font-variant-numeric:tabular-nums;overflow-wrap:break-word}
+.stat-note{display:block!important;font-size:11.5px!important;margin-top:3px;
+ color:rgba(255,255,255,.88)!important;line-height:1.35;overflow-wrap:break-word}
+.stat:after,.ggms-card:after,.ggms-tile:after{display:none!important}
+/* candy palette (stat plates everywhere, report cards, tiles, group heads) */
+.candy-blue{background:linear-gradient(135deg,#1565d8,#2196f3)!important}
+.candy-green{background:linear-gradient(135deg,#078a45,#22b45e)!important}
+.candy-teal{background:linear-gradient(135deg,#00897b,#00b39b)!important}
+.candy-purple{background:linear-gradient(135deg,#7b1fa2,#ab47bc)!important}
+.candy-pink{background:linear-gradient(135deg,#e91e8c,#f06292)!important}
+.candy-rose{background:linear-gradient(135deg,#d81b60,#ec407a)!important}
+.candy-red{background:linear-gradient(135deg,#c62828,#ef5350)!important}
+.candy-orange{background:linear-gradient(135deg,#e65100,#fb8c00)!important}
+.candy-slate{background:linear-gradient(135deg,#546e7a,#78909c)!important}
+.candy-navy{background:linear-gradient(135deg,#0b1f3a,#1d4e79)!important}
+.candy-yellow{background:linear-gradient(135deg,#f9a825,#fdd835)!important;color:#4a3500!important}
+.candy-amber{background:linear-gradient(135deg,#f59e0b,#facc15)!important;color:#4a3500!important}
+.candy-yellow .plate-label,.candy-yellow .stat-label,.candy-yellow strong,.candy-yellow .stat-value,.candy-yellow .stat-note,
+.candy-amber .plate-label,.candy-amber .stat-label,.candy-amber strong,.candy-amber .stat-value,.candy-amber .stat-note{color:#4a3500!important}
+.candy-yellow .plate-chip,.candy-amber .plate-chip{background:rgba(255,255,255,.5)}
+/* old-dashboard KPI plates: dark navy too */
+.ggms-kpi{background:linear-gradient(135deg,#0b1f3a,#1d4e79)!important;color:#fff!important}
+.ggms-kpi small,.ggms-kpi em{color:rgba(255,255,255,.88)!important}
+.ggms-kpi strong{color:#fff!important}
+/* tiles (old dashboard report tiles) keep icon chip, candy colours */
+.ggms-tile{display:flex!important;align-items:center!important;gap:11px!important;padding:13px!important;min-height:80px!important}
+.ggms-tile>span{flex:0 0 40px!important;width:40px!important;height:40px!important;display:grid!important;
+ place-items:center;border-radius:12px!important;background:rgba(255,255,255,.28)!important;font-size:19px!important}
+.ggms-tile small{display:block;font-size:11px!important;font-weight:800;letter-spacing:.06em;
+ text-transform:uppercase;color:rgba(255,255,255,.94)!important;line-height:1.3}
+.ggms-tile strong{display:block;font-size:22px!important;font-weight:900;color:#fff!important;line-height:1.15}
+.ggms-tile.candy-yellow small,.ggms-tile.candy-yellow strong,
+.ggms-tile.candy-amber small,.ggms-tile.candy-amber strong{color:#4a3500!important}
+/* report group headers coloured by meaning */
+.ggms-report-group>h3.candy-blue{background:linear-gradient(90deg,#1565d8,#2196f3)!important;color:#fff!important}
+.ggms-report-group>h3.candy-green{background:linear-gradient(90deg,#078a45,#22b45e)!important;color:#fff!important}
+.ggms-report-group>h3.candy-teal{background:linear-gradient(90deg,#00897b,#00b39b)!important;color:#fff!important}
+.ggms-report-group>h3.candy-purple{background:linear-gradient(90deg,#7b1fa2,#ab47bc)!important;color:#fff!important}
+.ggms-report-group>h3.candy-rose{background:linear-gradient(90deg,#d81b60,#ec407a)!important;color:#fff!important}
+.ggms-report-group>h3.candy-red{background:linear-gradient(90deg,#c62828,#ef5350)!important;color:#fff!important}
+.ggms-report-group>h3.candy-orange{background:linear-gradient(90deg,#e65100,#fb8c00)!important;color:#fff!important}
+.ggms-report-group>h3.candy-amber{background:linear-gradient(90deg,#f59e0b,#facc15)!important;color:#4a3500!important}
+.ggms-report-group>h3.candy-slate{background:linear-gradient(90deg,#546e7a,#78909c)!important;color:#fff!important}
+/* plate grids: desktop 4-col, phone 2-col (drawer/bottom-nav design4 intact) */
+.stats,.ggms-cards{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:11px!important}
+@media(max-width:1024px){
+ .stats,.ggms-cards{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important}
+ .stat,.ggms-card{gap:9px!important;padding:11px!important;min-height:80px!important}
+ .plate-chip{flex-basis:36px;width:36px;height:36px;font-size:17px;border-radius:10px}
+ .ggms-card strong,.stat-value{font-size:20px!important}
+ .plate-label,.stat-label{font-size:10px!important}
+ .stat-note{font-size:10.5px!important}
+}
+body.phone-layout .stats,body.phone-layout .ggms-cards{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important}
+body.phone-layout .stat,body.phone-layout .ggms-card{gap:9px!important;padding:11px!important;min-height:80px!important}
+body.phone-layout .plate-chip{flex-basis:36px;width:36px;height:36px;font-size:17px;border-radius:10px}
+body.phone-layout .ggms-card strong,body.phone-layout .stat-value{font-size:20px!important}
+
+/* ---- member rows: desktop table-like, phone stacked cards ---- */
+.member-rows{display:flex;flex-direction:column;gap:10px}
+.member-row{display:grid;grid-template-columns:minmax(190px,1.25fr) minmax(130px,.85fr) minmax(150px,1fr) minmax(230px,1.35fr);
+ gap:14px;align-items:start;background:#fffdf8;border:1px solid #e7dfca;border-radius:14px;padding:13px 14px}
+.member-rows.with-creds .member-row{grid-template-columns:minmax(180px,1.15fr) minmax(120px,.8fr) minmax(140px,.95fr) minmax(215px,1.25fr) minmax(230px,1.35fr)}
+.member-row-head{background:transparent;border:0;padding:2px 14px;font-size:11px;font-weight:800;
+ letter-spacing:.07em;text-transform:uppercase;color:#8a7f63}
+.member-cell{min-width:0}
+.member-cell>strong{display:block;font-size:14.5px;line-height:1.35;overflow-wrap:anywhere}
+.member-cell>small{display:block;font-size:12.5px;line-height:1.55;color:#6d675a;overflow-wrap:anywhere;margin-top:2px}
+.member-cell-label{display:none;font-size:10px;font-weight:800;letter-spacing:.07em;
+ text-transform:uppercase;color:#a2946f;margin-bottom:4px}
+.member-who{display:flex;gap:11px;align-items:flex-start}
+.member-row .member-photo{width:48px!important;height:48px!important;flex:0 0 48px!important;
+ border-radius:12px!important;font-size:19px!important;margin:0!important;object-fit:cover}
+.member-who-text{min-width:0}
+.member-who-text>strong{display:block;font-size:15.5px;line-height:1.35;overflow-wrap:anywhere}
+.member-who-text>small{display:block;margin-top:4px;line-height:1.5}
+.live-pill{background:#0a8a4a!important;color:#fff!important}
+.due-text{color:#c62828;font-weight:800}
+.member-actions-cell .item-actions{display:flex;flex-wrap:wrap;gap:7px;justify-content:flex-start}
+@media(max-width:1024px){
+ .member-row,.member-rows.with-creds .member-row{grid-template-columns:1fr;gap:9px;padding:13px}
+ .member-row-head{display:none!important}
+ .member-cell-label{display:block}
+ .member-who .member-cell-label{display:none}
+}
+body.phone-layout .member-row,body.phone-layout .member-rows.with-creds .member-row{grid-template-columns:1fr;gap:9px;padding:13px}
+body.phone-layout .member-row-head{display:none!important}
+body.phone-layout .member-cell-label{display:block}
+
+/* ---- credential box (member card + profile modal) ---- */
+.cred-box{background:#f4f7fb;border:1px solid #d9e4f0;border-radius:12px;padding:10px 11px}
+.cred-title{font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:#37506e;margin-bottom:6px}
+.cred-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:5px;font-size:13px}
+.cred-row>span{font-weight:700;color:#4c5a6a}
+.cred-row code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13.5px;font-weight:700;
+ background:#fff;border:1px solid #d9e4f0;border-radius:7px;padding:3px 8px;overflow-wrap:anywhere;min-width:0}
+.cred-btn{min-height:34px!important;padding:6px 11px!important;font-size:12.5px!important}
+.cred-note{font-size:12.5px;color:#6d675a;line-height:1.45;margin-top:4px}
+.profile-creds{margin:12px 0}
+.profile-creds .cred-box{max-width:520px}
+.profile-facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:14px 0 0}
+.profile-fact{background:linear-gradient(135deg,#0b1f3a,#1d4e79);color:#fff;border-radius:12px;padding:10px 12px;min-width:0}
+.profile-fact span{display:block;font-size:10px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:rgba(255,255,255,.85)}
+.profile-fact strong{display:block;font-size:15px;margin-top:3px;overflow-wrap:anywhere}
+@media(max-width:640px){.profile-facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
