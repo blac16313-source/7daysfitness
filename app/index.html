@@ -5,7 +5,7 @@
 <title>7DaysFitness — Gym Management</title>
 <meta name="description" content="7DaysFitness gym management software for owner, staff and members.">
 <link rel="canonical" href="https://7daysfitness.vercel.app/app/">
-<link rel="stylesheet" href="app.css?v=20261231design3">
+<link rel="stylesheet" href="app.css?v=20261231design4">
 <link rel="manifest" href="../manifest.webmanifest">
 <meta name="theme-color" content="#f5f4ee">
 <meta name="mobile-web-app-capable" content="yes">
@@ -31,14 +31,17 @@
   </div>
 </div>
 <div class="app hidden" id="appShell">
-  <aside class="sidebar">
+  <div id="navBackdrop" class="nav-backdrop" data-close-menu></div>
+  <aside class="sidebar" id="sidebar">
+    <button class="drawer-close" type="button" data-close-menu aria-label="Close menu">✕</button>
     <div class="brand"><div class="brand-icon">7</div><div><strong id="gymName">7DaysFitness</strong><small id="roleLabel">GYM MANAGEMENT</small></div></div>
     <nav id="nav"></nav>
     <div class="sidebar-bottom"><strong id="sideName">—</strong><br><span id="sideRole">—</span><br><a href="#" id="installLink" onclick="install7DaysFitness();return false">⬇ Install software</a></div>
   </aside>
   <main class="main">
     <header class="topbar">
-      <div><small id="breadcrumb">WORKSPACE</small><strong id="pageTitle">Overview</strong></div>
+      <button class="menu-btn" type="button" data-open-menu aria-label="Open menu"><span class="menu-btn-icon">☰</span><span>Menu</span></button>
+      <div class="topbar-title"><small id="breadcrumb">WORKSPACE</small><strong id="pageTitle">Overview</strong></div>
       <div class="global-search-wrap"><input class="search" id="globalSearch" placeholder="Search by name or mobile…" autocomplete="off"><span id="globalSearchResults"></span></div>
       <div class="profile"><div class="avatar" id="avatar">7</div><span id="profileName">—</span>
       <button class="btn small" id="signOutBtn" type="button">Sign out</button></div>
@@ -46,6 +49,7 @@
     <div id="setupBanner" class="setup-banner hidden"></div>
     <div class="content" id="content"></div>
   </main>
+  <nav id="bottomNav" class="bottom-nav" aria-label="Main"></nav>
 </div>
 <div id="modal" class="hidden"><div class="modal-box">
   <div class="modal-head"><h2 id="modalTitle">Add</h2><button class="close" id="modalClose" aria-label="Close">×</button></div>
@@ -54,5 +58,5 @@
 <div id="toast" class="toast hidden"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
-<script src="config.js?v=20261231design3"></script><script src="app.js?v=20261231design3"></script>
-<script src="../pwa.js?v=20261231design3"></script></body></html>
+<script src="config.js?v=20261231design4"></script><script src="app.js?v=20261231design4"></script>
+<script src="../pwa.js?v=20261231design4"></script></body></html>

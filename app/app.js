@@ -143,9 +143,18 @@ const NAV={
  member:[["overview","◫","Home"],["training","♜","My Training"],["classes","◷","Classes & Booking"],["attendance","✓","My Attendance / QR"],["payments","₹","Payments & Dues"],["notices","📣","Notices"],["myprofile","☺","My Profile"]]
 };
 const TITLES={overview:"Overview",store:"Store & POS",checkin:"Attendance",members:"Members",payments:"Finance & Reports",classes:"Classes",staff:"Staff & Permissions",memberships:"Plans & Training",leads:"Leads / Free Trials",notices:"Notices",tasks:"Tasks",reports:"Reports & Analytics",settings:"Settings & Migration",attendance:"Attendance",training:"My Training",notifications:"Expiry Reminders",staffprofile:"My Staff Profile",profile:"My Profile",website:"Website Editor",store:"Store & POS",people:"Accounts",accounts:"Accounts",global:"Global Admin",engagement:"Diet · Workout · Measurement",general:"Events · Offers · QR · Feedback",ggmsreports:"Reports",myprofile:"My Profile",whatsapp:"WhatsApp Automation"};
+const NAV_GROUPS={global:"MAIN",overview:"MAIN",members:"MAIN",leads:"MAIN",checkin:"OPERATIONS",memberships:"OPERATIONS",engagement:"OPERATIONS",classes:"OPERATIONS",store:"OPERATIONS",payments:"FINANCE & REPORTS",ggmsreports:"FINANCE & REPORTS",general:"MANAGE",staff:"MANAGE",accounts:"MANAGE",whatsapp:"MANAGE",tasks:"MANAGE",notices:"MANAGE",training:"MY GYM",attendance:"MY GYM",myprofile:"ACCOUNT",settings:"ACCOUNT"};
 function renderNav(){
+ const items=(NAV[S.role]||NAV.member).filter(([p])=>canPage(p));
+ let lastGroup="";
  $("nav").innerHTML=`<div class="nav-label">${roleText(S.role)} WORKSPACE${S.gym?.code?" · "+esc(S.gym.code):""}</div>`+
-  (NAV[S.role]||NAV.member).filter(([p])=>canPage(p)).map(([p,i,l])=>`<button class="nav-btn ${S.page===p?"active":""}" data-nav="${p}" aria-current="${S.page===p?"page":"false"}"><span class="nav-icon">${i}</span>${l}</button>`).join("");
+  items.map(([p,i,l])=>{const g=NAV_GROUPS[p]||"MENU";const gh=g!==lastGroup?`<div class="nav-group">${g}</div>`:"";lastGroup=g;return gh+`<button class="nav-btn ${S.page===p?"active":""}" data-nav="${p}" aria-current="${S.page===p?"page":"false"}"><span class="nav-icon">${i}</span><span>${l}</span></button>`}).join("");
+ const bn=$("bottomNav");
+ if(bn){const want=S.role==="member"?["overview","training","classes","attendance"]:["overview","members","checkin","leads"];
+  const main=want.map(w=>items.find(([p])=>p===w)).filter(Boolean);
+  const short={overview:S.role==="member"?"Home":"Dashboard",members:"Members",checkin:"Attendance",leads:"Enquiry",training:"Training",classes:"Classes",attendance:"Attendance"};
+  bn.innerHTML=main.map(([p,i,l])=>`<button type="button" class="bottom-btn ${S.page===p?"active":""}" data-nav="${p}"><span class="bottom-icon">${i}</span><span>${short[p]||l}</span></button>`).join("")+
+   `<button type="button" class="bottom-btn" data-open-menu><span class="bottom-icon">☰</span><span>Menu</span></button>`;}
  const name=S.profile?.full_name||myMember()?.name||S.username||"Gym user";
  $("gymName").textContent=S.data.settings.gym_name||S.gym?.name||"7DaysFitness";
  $("roleLabel").textContent=roleText(S.role)+" · GYM MANAGEMENT";
@@ -1240,7 +1249,9 @@ document.addEventListener("click",async e=>{
  const posRemove=e.target.closest("[data-pos-remove]");
  if(posRemove){S.posCart=S.posCart.filter(x=>x.item_id!==posRemove.dataset.posRemove);render();return}
  if(e.target.closest("[data-close-sale]")){closeModal();return}
- const nav=e.target.closest("[data-nav]");if(nav){S.page=nav.dataset.nav;S.search="";render();window.scrollTo(0,0);return}
+ if(e.target.closest("[data-open-menu]")){document.body.classList.add("nav-open");return}
+ if(e.target.closest("[data-close-menu]")){document.body.classList.remove("nav-open");return}
+ const nav=e.target.closest("[data-nav]");if(nav){document.body.classList.remove("nav-open");S.page=nav.dataset.nav;S.search="";render();window.scrollTo(0,0);return}
  const refreshGyms=e.target.closest("[data-refresh-gyms]");if(refreshGyms){refreshGyms.disabled=true;await fetchGyms();render();return}
  const refreshAccounts=e.target.closest("[data-refresh-accounts]");if(refreshAccounts){refreshAccounts.disabled=true;await fetchAccounts();render();return}
  const enterGym=e.target.closest("[data-enter-gym]");if(enterGym){
@@ -1592,7 +1603,7 @@ function showLogin(message=""){
  if(message){$("loginError").textContent=message;$("loginError").classList.remove("hidden")}
 }
 function applyPhoneLayout(){try{const coarse=window.matchMedia&&matchMedia("(pointer:coarse)").matches;const sw=Math.min(screen.width||9999,screen.availWidth||9999);const phone=window.innerWidth<=1024||(coarse&&sw<=1024);document.body.classList.toggle("phone-layout",!!phone)}catch(e){}}
-applyPhoneLayout();window.addEventListener("resize",applyPhoneLayout);window.addEventListener("orientationchange",applyPhoneLayout);
+applyPhoneLayout();window.addEventListener("resize",applyPhoneLayout);window.addEventListener("keydown",e=>{if(e.key==="Escape")document.body.classList.remove("nav-open")});window.addEventListener("orientationchange",applyPhoneLayout);
 async function init(){
  if(!sb){showLogin("Could not load the sign-in library. Check internet and refresh.");return}
  sb.auth.onAuthStateChange(event=>{
