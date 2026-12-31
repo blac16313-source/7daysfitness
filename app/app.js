@@ -1787,19 +1787,34 @@ async function saveSettings(values){
 async function loadAll(show=true){
  if(S.role==="gate"){if(show)render();return}
  if(isSuper()&&!S.gym?.id){await fetchGyms();if(show)render();return}
- const q=(t,order="created_at")=>sb.from(t).select("*").order(order,{ascending:true});
+ // PostgREST caps a single response at 1000 rows, so page through
+ // every table in 1000-row ranges until a short page comes back.
+ // Without this, dashboard/member counts silently stop at 1000.
+ const fetchAllRows=async(makeQuery)=>{
+  const PAGE=1000;let rows=[],from=0;
+  for(;;){
+   const {data,error}=await makeQuery().range(from,from+PAGE-1);
+   if(error)return{data:null,error};
+   rows=rows.concat(data||[]);
+   if(!data||data.length<PAGE)break;
+   from+=PAGE;
+  }
+  return{data:rows,error:null};
+ };
+ const q=(t,order="created_at")=>fetchAllRows(()=>sb.from(t).select("*").order(order,{ascending:true}));
+ const qRpc=(fn)=>fetchAllRows(()=>sb.rpc(fn));
  const jobs={settings:S.gym?.id?sb.from("settings").select("*").eq("gym_id",S.gym.id).maybeSingle():Promise.resolve({data:null,error:null})};
  if(isOwner()){
   Object.assign(jobs,{
    plans:q("plans"),classes:q("classes"),notices:q("notices"),
    workoutPlans:q("workout_plans"),dietPlans:q("diet_plans"),
    bodyMeasurements:q("body_measurements","measured_on"),progressPhotos:q("progress_photos","taken_on"),
-   directory:sb.rpc("member_assigned_trainer"),members:q("members"),payments:q("payments","paid_on"),attendance:q("attendance","checkin_date"),
+   directory:qRpc("member_assigned_trainer"),members:q("members"),payments:q("payments","paid_on"),attendance:q("attendance","checkin_date"),
    bookings:q("class_bookings","booking_date"),leads:q("leads"),tasks:q("tasks"),
    events:q("membership_events"),notifications:q("notifications"),freezeRequests:q("member_freeze_requests"),
    staffAttendance:q("staff_attendance","attendance_date"),salaryPayments:q("salary_payments","paid_on"),
    expenses:q("expenses","expense_date"),inventoryItems:q("inventory_items"),
-   posSales:q("pos_sales"),posSaleItems:sb.from("pos_sale_items").select("*"),
+   posSales:q("pos_sales"),posSaleItems:q("pos_sale_items","id"),
    staff:sb.rpc("owner_list_staff"),
    dietTemplates:q("diet_templates"),workoutTemplates:q("workout_templates"),
    gymEvents:q("gym_events","event_date"),offersGallery:q("offers_gallery"),
@@ -1812,7 +1827,7 @@ async function loadAll(show=true){
   if(hasPerm("members"))jobs.members=q("members");
   if(hasPerm("members"))jobs.freezeRequests=q("member_freeze_requests");
   if(hasPerm("payments")||hasPerm("attendance")||hasPerm("notifications")||hasPerm("reports")||hasPerm("plans"))
-   jobs.memberSummary=sb.rpc("staff_visible_members");
+   jobs.memberSummary=qRpc("staff_visible_members");
   if(hasPerm("payments")||hasPerm("reports"))jobs.payments=q("payments","paid_on");
   if(hasPerm("attendance"))jobs.attendance=q("attendance","checkin_date");
   if(hasPerm("classes")){jobs.classes=q("classes");jobs.bookings=q("class_bookings","booking_date")}
@@ -1831,13 +1846,13 @@ async function loadAll(show=true){
   if(hasPerm("leads"))jobs.feedback=q("feedback");
   if(hasPerm("members")||hasPerm("leads")||hasPerm("notifications"))jobs.communicationLog=q("communication_log");
   if(hasPerm("can_use_pos"))jobs.inventoryPurchases=q("inventory_purchases","purchased_on");
-  if(hasPerm("can_view_financials")&&!jobs.posSales)Object.assign(jobs,{posSales:q("pos_sales"),posSaleItems:sb.from("pos_sale_items").select("*"),inventoryItems:q("inventory_items")});
+  if(hasPerm("can_view_financials")&&!jobs.posSales)Object.assign(jobs,{posSales:q("pos_sales"),posSaleItems:q("pos_sale_items","id"),inventoryItems:q("inventory_items")});
   if(hasPerm("classes")&&!jobs.directory)jobs.directory=sb.rpc("staff_directory_for_app");
   if(hasPerm("plans")&&!jobs.directory)jobs.directory=sb.rpc("staff_directory_for_app");
   jobs.staffAttendance=q("staff_attendance","attendance_date");
   if(hasPerm("can_view_salary"))jobs.salaryPayments=q("salary_payments","paid_on");
   if(hasPerm("can_view_financials"))jobs.expenses=q("expenses","expense_date");
-  if(hasPerm("can_use_pos"))Object.assign(jobs,{inventoryItems:q("inventory_items"),posSales:q("pos_sales"),posSaleItems:sb.from("pos_sale_items").select("*")});
+  if(hasPerm("can_use_pos"))Object.assign(jobs,{inventoryItems:q("inventory_items"),posSales:q("pos_sales"),posSaleItems:q("pos_sale_items","id")});
   if(hasPerm("classes"))jobs.directory=sb.rpc("staff_directory_for_app");
   if(hasPerm("website"))jobs.plans=q("plans");
   if(hasPerm("notices"))jobs.notices=q("notices");
