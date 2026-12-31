@@ -1994,6 +1994,7 @@ function pageDashboardGGMS(){
 /* ---------- Members hub ---------- */
 function memberActions(m){
  return `<button class="btn small primary" data-member-detail="${m.id}">👤 Profile</button>
+  <details class="more-actions"><summary class="btn small">⋯ More</summary><div class="more-actions-menu">
   <button class="btn small" data-ggms-thread="${m.id}">Thread</button>
   <a class="btn small" href="tel:${esc(m.phone)}">Call</a>
   ${hasPerm("members")?`<button class="btn small" data-renew="${m.id}">Renew</button>
@@ -2001,7 +2002,7 @@ function memberActions(m){
   <button class="btn small" data-ggms-gift="${m.id}">Gift days</button>
   <button class="btn small" data-ggms-block="${m.id}">${m.is_blocked?"Unblock":"Block"}</button>
   ${editBtn("member",m.id)}`:""}
-  ${m.deleted_at&&isOwner()?`<button class="btn small primary" data-ggms-restore="${m.id}">Restore</button>`:delBtn("member",m.id,m.name)}`;
+  ${m.deleted_at&&isOwner()?`<button class="btn small primary" data-ggms-restore="${m.id}">Restore</button>`:delBtn("member",m.id,m.name)}</div></details>`;
 }
 function memberListHtml(list){
  const per=10,pages=Math.max(1,Math.ceil(list.length/per));
@@ -2011,24 +2012,24 @@ function memberListHtml(list){
  const showCreds=isOwner();
  const rows=page.map(m=>{
   const live=isActiveMember(m)&&!m.is_blocked&&!m.deleted_at,due=pendingOf(m);
-  return `<div class="member-row">
-   <div class="member-cell member-who">${memberAvatar(m,48)}
-    <div class="member-who-text"><strong>${esc(m.name)} ${live?'<span class="pill live-pill">Live</span>':""}${m.category&&m.category!=="Regular"?` <span class="pill grey">${esc(m.category)}</span>`:""}</strong>
-    <small>${expiryPill(m)}${m.is_blocked?' <span class="pill bad">Blocked</span>':""}${m.deleted_at?' <span class="pill grey">Deleted</span>':""}</small></div></div>
-   <div class="member-cell"><span class="member-cell-label">ID · Plan · Expiry</span>
-    <strong>${esc(memberCode(m))}</strong>
-    <small>${esc(planName(m))}<br>Expiry ${fmtD(m.expiry_date)}${due?`<br><span class="due-text">Due ${money(due)}</span>`:""}</small></div>
-   <div class="member-cell"><span class="member-cell-label">Contact · Address</span>
-    <strong>${esc(m.phone||"—")}</strong>
-    <small>${m.email?esc(m.email)+"<br>":""}${esc(m.address||"No address")}</small></div>
-   ${showCreds?`<div class="member-cell member-cred">${credentialHtml(m)}</div>`:""}
-   <div class="member-cell member-actions-cell"><span class="member-cell-label">Actions</span>
-    <div class="item-actions">${memberActions(m)}</div></div>
-  </div>`;
+  return `<tr>
+   <td class="mt-id"><strong>${esc(memberCode(m))}</strong></td>
+   <td class="mt-photo">${memberAvatar(m,44)}</td>
+   <td class="mt-name"><strong>${esc(m.name)}</strong>
+    <small>${live?'<span class="pill live-pill">Live</span>':expiryPill(m)}${m.category&&m.category!=="Regular"?` <span class="pill grey">${esc(m.category)}</span>`:""}${m.is_blocked?' <span class="pill bad">Blocked</span>':""}${m.deleted_at?' <span class="pill grey">Deleted</span>':""}</small></td>
+   <td class="mt-plan">${esc(planName(m))}</td>
+   <td class="mt-expiry"><strong>${fmtD(m.expiry_date)}</strong><small>${expiryPill(m)}</small></td>
+   <td class="mt-contact"><a href="tel:${esc(m.phone)}">${esc(m.phone||"—")}</a>${m.email?`<small>${esc(m.email)}</small>`:""}</td>
+   <td class="mt-address">${esc(m.address||"—")}</td>
+   <td class="mt-due">${due?`<span class="due-text">${money(due)}</span>`:"—"}</td>
+   ${showCreds?`<td class="mt-login">${credentialHtml(m)}</td>`:""}
+   <td class="mt-actions"><div class="item-actions">${memberActions(m)}</div></td>
+  </tr>`;
  }).join("");
- return `<div class="member-rows ${showCreds?"with-creds":""}">
-   <div class="member-row member-row-head"><span>Member</span><span>ID · Plan · Expiry</span><span>Contact · Address</span>${showCreds?"<span>Username · Password</span>":""}<span>Actions</span></div>
-   ${rows}</div>
+ return `<div class="mtable-wrap"><table class="mtable ${showCreds?"with-creds":""}">
+   <thead><tr><th>ID</th><th>Photo</th><th>Name</th><th>Plan</th><th>Expiry</th><th>Contact</th><th>Address</th><th>Due</th>${showCreds?"<th>Login · Username / Password</th>":""}<th>Actions</th></tr></thead>
+   <tbody>${rows}</tbody></table></div>
+  <p class="muted mt-hint">← Swipe the table sideways to see all columns →</p>
   <div class="row" style="margin-top:12px"><button class="btn small" data-ggms-mpage="-1" ${S.ui.memberPage<=1?"disabled":""}>← Previous</button>
   <span class="muted">Page ${S.ui.memberPage} of ${pages} · showing ${page.length} of ${list.length}</span>
   <button class="btn small" data-ggms-mpage="1" ${S.ui.memberPage>=pages?"disabled":""}>Next →</button></div>`;

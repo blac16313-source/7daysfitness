@@ -1436,3 +1436,79 @@ body.phone-layout .member-cell-label{display:block}
 .profile-fact span{display:block;font-size:10px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:rgba(255,255,255,.85)}
 .profile-fact strong{display:block;font-size:15px;margin-top:3px;overflow-wrap:anywhere}
 @media(max-width:640px){.profile-facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* ---- design6: members horizontal table (GGMS View Members) ---- */
+.mtable-wrap{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;
+ border:1px solid #e7dfca;border-radius:14px;background:#fffdf8;max-width:100%}
+.mtable{border-collapse:separate;border-spacing:0;width:100%;min-width:980px;font-size:13.5px}
+.mtable.with-creds{min-width:1180px}
+.mtable th{position:sticky;top:0;z-index:3;background:#23211d;color:#f3d9a4;
+ font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;
+ text-align:left;padding:11px 12px;white-space:nowrap}
+.mtable td{padding:9px 12px;border-top:1px solid #efe8d5;vertical-align:middle;
+ font-size:13.5px;line-height:1.4;color:#33302a}
+.mtable tbody tr:nth-child(even) td{background:#faf6ec}
+.mtable tbody tr:hover td{background:#f3ecd9}
+.mtable td strong{font-size:14px}
+.mtable td small{display:block;margin-top:3px;font-size:12px;color:#6d675a}
+.mt-id{white-space:nowrap;font-weight:800;color:#0a5a3f}
+.mt-photo{width:60px}
+.mt-photo .member-photo{width:44px!important;height:44px!important;flex:0 0 44px!important;
+ border-radius:10px!important;font-size:18px!important;margin:0!important;object-fit:cover}
+.mt-name{min-width:135px}
+.mt-name strong{display:block}
+.mt-plan{min-width:120px;white-space:nowrap}
+.mt-expiry{white-space:nowrap}
+.mt-contact{white-space:nowrap}
+.mt-contact a{color:#0a5a3f;font-weight:700;text-decoration:none}
+.mt-address{min-width:125px;max-width:180px;white-space:normal}
+.mt-due{white-space:nowrap;font-weight:800}
+.mt-login{min-width:205px}
+.mt-login .cred-box{padding:8px 10px}
+.mt-login .cred-title{display:none}
+.mt-actions{min-width:230px}
+.mt-actions .item-actions{display:flex;flex-wrap:wrap;gap:6px}
+.mt-actions .btn.small{min-height:34px;padding:6px 10px;font-size:12.5px}
+.mt-hint{display:none;font-size:12px;margin:8px 2px 0}
+@media(max-width:1024px){
+ .mtable{min-width:980px}
+ .mtable.with-creds{min-width:1180px}
+ .mt-hint{display:block}
+ /* sticky ID + Name so you never lose who the row is while swiping */
+ .mtable th:first-child,.mtable td.mt-id{position:sticky;left:0;z-index:2;
+  background:#fffdf8;box-shadow:2px 0 0 #e7dfca}
+ .mtable tbody tr:nth-child(even) td.mt-id{background:#faf6ec}
+ .mtable th:first-child{z-index:4;background:#23211d}
+}
+body.phone-layout .mtable{min-width:980px}
+body.phone-layout .mtable.with-creds{min-width:1180px}
+body.phone-layout .mt-hint{display:block}
+body.phone-layout .mtable th:first-child,body.phone-layout .mtable td.mt-id{
+ position:sticky;left:0;z-index:2;background:#fffdf8;box-shadow:2px 0 0 #e7dfca}
+body.phone-layout .mtable th:first-child{z-index:4;background:#23211d}
+/* design6 compact rows */
+.mtable td{padding:7px 10px}
+.mtable.with-creds{min-width:1120px}
+.mt-login{min-width:190px;max-width:205px}
+.mt-login .cred-box{padding:7px 9px;border-radius:10px}
+.mt-login .cred-row{gap:5px;margin-top:4px;font-size:12px}
+.mt-login .cred-row code{font-size:12.5px;padding:2px 7px}
+.mt-login .cred-btn{min-height:29px!important;padding:4px 9px!important;font-size:12px!important}
+.mt-login .cred-note{font-size:12px;margin-top:0}
+.mt-actions{min-width:215px;max-width:230px}
+.mt-actions .item-actions{gap:5px}
+.mt-actions .btn.small{min-height:31px;padding:5px 9px;font-size:12px}
+.mt-plan{min-width:108px}
+.mt-address{min-width:112px;max-width:150px}
+.mt-name{min-width:128px}
+@media(max-width:1024px){.mtable.with-creds{min-width:1120px}}
+body.phone-layout .mtable.with-creds{min-width:1120px}
+.more-actions{position:relative}
+.more-actions summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center}
+.more-actions summary::-webkit-details-marker{display:none}
+.more-actions-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:30;background:#fffdf8;
+ border:1px solid #e7dfca;border-radius:12px;box-shadow:0 14px 34px rgba(35,33,29,.22);
+ padding:8px;display:flex;flex-direction:column;gap:6px;min-width:150px}
+.more-actions-menu .btn{justify-content:flex-start;text-align:left}
+.mt-actions{min-width:170px;max-width:190px}
+.mtable-wrap{overflow-y:visible}
