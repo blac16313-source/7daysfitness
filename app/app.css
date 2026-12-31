@@ -1726,3 +1726,63 @@ label.smart-field:has(select) {flex-direction:column}
 }
 .smart-field .search{height:44px!important;min-height:44px!important;flex:none!important;padding:10px 12px!important}
 .smart-grid{align-items:flex-start!important}
+
+/* ===== Profiles: first-login popup, member/staff dashboards, cockpit ===== */
+/* Required first-login modal: menu/topbar/bottom nav hidden, logout only */
+body.first-login-lock .sidebar,body.first-login-lock .topbar,
+body.first-login-lock .bottom-nav,body.first-login-lock #navBackdrop{display:none!important}
+body.first-login-lock .main{width:100%!important}
+body.first-login-lock .content{padding:0!important;max-width:none!important}
+.first-login-backdrop{min-height:100dvh;display:flex;align-items:center;justify-content:center;
+ padding:18px 14px calc(18px + env(safe-area-inset-bottom));
+ background:linear-gradient(150deg,#123524 0%,#0a5a3f 52%,#7e5514 130%)}
+.first-login-card{width:100%;max-width:460px;background:#fffdf8;border-radius:22px;
+ padding:26px 24px 20px;box-shadow:0 28px 70px rgba(0,0,0,.38)}
+.first-login-card h2{margin:14px 0 6px;font-size:25px;color:#263d31}
+.first-login-card .muted{line-height:1.55}
+.first-login-card .form-actions .btn{width:100%;min-height:52px;font-size:16px}
+.first-login-logout{display:block;margin:14px auto 0;color:#8a6d1f}
+.first-login-card .error{color:#b3261e;font-weight:700}
+/* Profile hero (member + staff dashboards) */
+.profile-hero{display:flex;justify-content:space-between;gap:18px;align-items:center;
+ background:linear-gradient(130deg,#123524,#0a5a3f 55%,#7e5514);color:#fff;
+ border-radius:20px;padding:22px;margin-bottom:16px;box-shadow:0 16px 34px rgba(18,53,36,.28)}
+.profile-hero-main{display:flex;gap:16px;align-items:center;min-width:0}
+.profile-hero h2{margin:7px 0 4px;font-size:27px;line-height:1.15;color:#fff}
+.profile-hero p{color:#e6efdf;font-size:13.5px;line-height:1.6;margin:0}
+.profile-hero .member-photo{border:3px solid rgba(255,255,255,.55);flex:none}
+.profile-hero-actions{margin-top:13px;flex-wrap:wrap}
+.profile-qr{background:#fff;border-radius:16px;padding:10px;text-align:center;flex:none}
+.profile-qr small{display:block;color:#4c5a6a;font-weight:700;margin-top:4px}
+@media(max-width:680px){
+ .profile-hero{flex-direction:column;align-items:stretch;padding:18px}
+ .profile-hero-main{align-items:flex-start}
+ .profile-hero h2{font-size:23px}
+ .profile-qr{align-self:center}
+ .profile-hero-actions .btn{flex:1 1 42%}
+}
+/* Owner cockpit */
+.cockpit{background:#fffdf8;border:1px solid var(--line);border-radius:18px;
+ padding:16px;margin-bottom:16px;box-shadow:var(--shadow)}
+.cockpit-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:12px}
+.cockpit-head h2{margin:0;font-size:19px;color:#263d31}
+.cockpit-head span{color:var(--muted);font-size:12.5px;font-weight:700}
+.cockpit-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.cockpit-tile{text-align:left;border:1px solid #e3ddcb;background:#fbf8ef;border-radius:14px;
+ padding:12px 13px;cursor:pointer;font:inherit;min-width:0}
+.cockpit-tile small{display:block;color:#7a7263;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase}
+.cockpit-tile strong{display:block;font-size:24px;line-height:1.15;margin:4px 0 2px;color:#263d31;overflow-wrap:anywhere}
+.cockpit-tile em{display:block;font-style:normal;color:#8a8271;font-size:11.5px;line-height:1.35}
+.cockpit-tile.good{border-color:#bfe3cf;background:#effaf2}
+.cockpit-tile.warn{border-color:#f0dfa0;background:#fdf6dd}
+.cockpit-tile.bad{border-color:#f3c2b8;background:#fdf0ec}
+.cockpit-actions{margin-top:14px}
+.cockpit-actions h3{margin:0 0 8px;font-size:15px;color:#263d31}
+@media(max-width:900px){.cockpit-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:680px){.cockpit{padding:13px}.cockpit-tile strong{font-size:20px}}
+/* Credential manual controls + bulk card */
+.cred-manage{margin-top:8px;padding-top:8px;border-top:1px dashed #c9d6e6}
+.cred-manage .cred-btn{flex:1 1 auto}
+.bulk-card{border:2px solid #bfe3cf;background:linear-gradient(120deg,#effaf2,#fffdf8 65%)}
+.bulk-card code{background:#e9f7df;border-radius:6px;padding:1px 6px;font-weight:700}
+#bulkProgress{font-weight:700;color:#0a5a3f;min-height:18px}

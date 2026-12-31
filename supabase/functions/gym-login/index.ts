@@ -153,6 +153,7 @@ Deno.serve(async (req: Request) => {
       role,
       username: storedUsername,
       super_admin: isSuperAdmin,
+      must_change_password: mustChangePassword,
     };
     const { error: metaError } = await admin.auth.admin.updateUserById(
       authUser.id,

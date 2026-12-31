@@ -7,7 +7,7 @@ const addDays=(d,n)=>{const x=new Date(d+"T00:00:00");x.setDate(x.getDate()+n);r
 const daysLeft=d=>d?Math.ceil((new Date(d+"T00:00:00")-new Date(today()+"T00:00:00"))/864e5):null;
 const fmtD=d=>d?new Date(d+"T00:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"}):"—";
 const DAYS=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
-let S={user:null,profile:null,role:"member",gym:null,username:null,mustChangePassword:false,accounts:[],accountsError:"",memberCreds:null,memberCredsError:"",memberCredsLoading:false,revealedCreds:{},gyms:[],gymsError:"",page:"overview",search:"",prefill:{},mustCompleteProfile:false,
+let S={user:null,profile:null,role:"member",gym:null,username:null,mustChangePassword:false,accounts:[],accountsError:"",memberCreds:null,memberCredsError:"",memberCredsLoading:false,revealedCreds:{},staffCreds:null,staffCredsError:"",staffCredsLoading:false,gyms:[],gymsError:"",page:"overview",search:"",prefill:{},mustCompleteProfile:false,
  data:{members:[],staff:[],people:[],directory:[],plans:[],payments:[],attendance:[],classes:[],bookings:[],leads:[],notices:[],tasks:[],events:[],notifications:[],staffAttendance:[],salaryPayments:[],expenses:[],inventoryItems:[],posSales:[],posSaleItems:[],workoutPlans:[],dietPlans:[],bodyMeasurements:[],progressPhotos:[],freezeRequests:[],dietTemplates:[],workoutTemplates:[],gymEvents:[],offersGallery:[],feedback:[],inventoryPurchases:[],communicationLog:[],classCategories:[],waTemplates:[],waRules:[],waMessages:[],waStatus:null,settings:{gym_name:"7DaysFitness",show_management_menu:true},websiteTrainers:[]}};
 const isSuper=()=>S.role==="super_admin", isOwner=()=>["owner","super_admin"].includes(S.role), isStaff=()=>["owner","staff","super_admin"].includes(S.role);
 const roleText=r=>String(r||"member").replace(/_/g," ").toUpperCase();
@@ -45,7 +45,21 @@ async function fetchAccounts(){if(!isOwner())return;try{const data=await invokeF
 /* design5: member username/password on the member card (owner/super only).
    Backend: account-admin list_member_credentials / reveal_credentials.
    Revealed passwords live only in memory (S.revealedCreds) — never stored. */
-const clearMemberCreds=()=>{S.memberCreds=null;S.memberCredsError="";S.revealedCreds={}};
+const clearMemberCreds=()=>{S.memberCreds=null;S.memberCredsError="";S.staffCreds=null;S.staffCredsError="";S.revealedCreds={}};
+async function fetchStaffCredentials(onDone){
+ if(!isOwner())return;
+ if(S.staffCredsLoading)return;
+ if(S.staffCreds!==null){if(onDone)onDone();return}
+ S.staffCredsLoading=true;
+ try{
+  const data=await invokeFn("account-admin",{action:"list_staff_credentials"});
+  const map={};
+  listFrom(data,"credentials").forEach(c=>{const id=c.staff_id||c.id;if(id)map[id]=c});
+  S.staffCreds=map;S.staffCredsError="";
+ }catch(err){S.staffCreds={};S.staffCredsError=err.message||"Login details unavailable."}
+ S.staffCredsLoading=false;
+ if(onDone)onDone();
+}
 async function fetchMemberCredentials(onDone){
  if(!isOwner())return;
  if(S.memberCredsLoading)return;
@@ -61,19 +75,38 @@ async function fetchMemberCredentials(onDone){
  if(S.page==="members")render();
  if(onDone)onDone();
 }
-async function revealCredentials(id){
- const data=await invokeFn("account-admin",{action:"reveal_credentials",member_id:id});
- S.revealedCreds[id]={username:data?.username||"",password:data?.password||"",
-  password_state:data?.password_state||"visible",has_login:data?.has_login,account_id:data?.account_id||null};
- if(S.memberCreds&&S.memberCreds[id])S.memberCreds[id]={...S.memberCreds[id],
-  username:data?.username||S.memberCreds[id].username,has_login:data?.has_login,
-  password_state:data?.password_state||S.memberCreds[id].password_state,
-  account_id:data?.account_id||S.memberCreds[id].account_id};
- return S.revealedCreds[id];
+async function revealCredentials(id,type="member"){
+ const data=await invokeFn("account-admin",{action:"reveal_credentials",[type==="staff"?"staff_id":"member_id"]:id});
+ const key=type==="staff"?"staff:"+id:id;
+ S.revealedCreds[key]={username:data?.username||"",password:data?.password||"",
+  password_state:data?.password_state||"visible",has_login:data?.has_login,
+  account_id:data?.account_id||null,must_change_password:data?.must_change_password};
+ const map=type==="staff"?S.staffCreds:S.memberCreds;
+ if(map&&map[id])map[id]={...map[id],
+  username:data?.username||map[id].username,has_login:data?.has_login,
+  password_state:data?.password_state||map[id].password_state,
+  must_change_password:data?.must_change_password??map[id].must_change_password,
+  account_id:data?.account_id||map[id].account_id};
+ return S.revealedCreds[key];
 }
-function refreshCredViews(id){
+function refreshCredViews(id,type="member"){
  render();
- if(!$("modal").classList.contains("hidden")&&$("modalTitle").textContent.includes("Member profile"))memberDetail(id);
+ if($("modal").classList.contains("hidden"))return;
+ const title=$("modalTitle").textContent;
+ if(type==="member"&&title.includes("Member profile"))memberDetail(id);
+ if(type==="staff"&&(title.includes("Staff profile")||title.includes("Trainer profile")))staffDetail(id);
+}
+async function afterCredChange(type,id,reveal=false){
+ clearMemberCreds();
+ await fetchAccounts();
+ if(type==="member")await fetchMemberCredentials();
+ if(type==="staff")await fetchStaffCredentials();
+ if(reveal&&id){try{await revealCredentials(id,type)}catch(_){}}
+ render();
+ const ret=S._credReturn;S._credReturn=null;
+ if(ret?.fromDetail&&ret.id){
+  if(ret.type==="staff")staffDetail(ret.id);else memberDetail(ret.id);
+ }
 }
 async function copyText(t,msg){
  try{await navigator.clipboard.writeText(t)}
@@ -87,6 +120,22 @@ function credentialAccountId(m,entry,revealed){
  const a=(S.accounts||[]).find(x=>x.record_id===m.id||x.member_id===m.id||
   (m.user_id&&(x.user_id===m.user_id||accountIdOf(x)===m.user_id)));
  return a?accountIdOf(a):null;
+}
+function credManageRow(type,rec,entry,revealed,username,hasLogin){
+ // Owner/super manual controls: edit username, set password,
+ // regenerate default, force-change toggle. Server enforces access.
+ const acctId=entry?.account_id||revealed?.account_id||"";
+ const mustChange=revealed?.must_change_password??entry?.must_change_password;
+ if(!hasLogin)
+  return `<div class="cred-row cred-manage">
+   <button type="button" class="btn small primary cred-btn" data-cred-regen="${type}:${rec.id}">Create default login</button>
+   <button type="button" class="btn small cred-btn" data-cred-create="${rec.id}">Create manually</button></div>
+   <div class="cred-note">Default: username = name@last-4-phone · password = name+first-4-phone. They set their own on first login.</div>`;
+ return `<div class="cred-row cred-manage">
+  <button type="button" class="btn small cred-btn" data-cred-username="${type}:${rec.id}" data-account-id="${esc(acctId)}" data-current-username="${esc(username)}">✎ Username</button>
+  <button type="button" class="btn small cred-btn" data-cred-setpw="${type}:${rec.id}" data-account-id="${esc(acctId)}">Set password</button>
+  <button type="button" class="btn small cred-btn" data-cred-regen="${type}:${rec.id}">↺ Default</button>
+  <button type="button" class="btn small cred-btn ${mustChange?"primary":""}" data-cred-force="${type}:${rec.id}" data-account-id="${esc(acctId)}" data-force="${mustChange?"0":"1"}" title="Force username/password change on next login">${mustChange?"✓ Force change ON":"Force change"}</button></div>`;
 }
 function credentialHtml(m){
  if(!isOwner())return "";
@@ -106,26 +155,54 @@ function credentialHtml(m){
  if(state==="no_login"||hasLogin===false)
   return `<div class="cred-box"><div class="cred-title">🔑 Login</div>
    <div class="cred-note">No login yet for this member.</div>
-   <div class="cred-row"><button type="button" class="btn small primary cred-btn" data-cred-create="${m.id}">Create login</button></div></div>`;
+   ${credManageRow("member",m,entry,revealed,username,false)}</div>`;
+ const manage=credManageRow("member",m,entry,revealed,username,true);
  if(state==="visible"){
   const shown=revealed&&revealed.password;
   return `<div class="cred-box"><div class="cred-title">🔑 Login</div>${userRow}
    <div class="cred-row"><span>Password:</span><code>${shown?esc(revealed.password):"••••••"}</code>
    ${shown?`<button type="button" class="btn small cred-btn" data-cred-hide="${m.id}">🙈 Hide</button>`
           :`<button type="button" class="btn small cred-btn" data-cred-reveal="${m.id}">👁 Reveal</button>`}
-   <button type="button" class="btn small cred-btn" data-cred-copy="${m.id}">Copy</button></div></div>`;
+   <button type="button" class="btn small cred-btn" data-cred-copy="${m.id}">Copy</button></div>${manage}</div>`;
  }
- const acctId=credentialAccountId(m,entry,revealed);
- const resetBtn=acctId
-  ?`<button type="button" class="btn small primary cred-btn" data-reset-account="${esc(acctId)}" data-account-label="${esc(username||m.name)}">Reset password</button>`
-  :`<button type="button" class="btn small primary cred-btn" data-cred-reset="${esc(username)}">Reset password</button>`;
  const note=state==="changed_by_member"
-  ?"Changed by member — reset to view a new password."
-  :"Password hidden — reset to view a new password.";
+  ?"Changed by member — set/reset a password to view a new one."
+  :"Password hidden — set/reset a password to view a new one.";
  return `<div class="cred-box"><div class="cred-title">🔑 Login</div>${userRow}
   <div class="cred-row"><span>Password:</span><code>Reset to view</code></div>
-  <div class="cred-note">${note}</div>
-  <div class="cred-row">${resetBtn}</div></div>`;
+  <div class="cred-note">${note}</div>${manage}</div>`;
+}
+function staffCredentialHtml(st){
+ if(!isOwner())return "";
+ const entry=S.staffCreds?S.staffCreds[st.id]:null;
+ const revealed=S.revealedCreds["staff:"+st.id]||null;
+ const username=revealed?.username||entry?.username||st.username||"";
+ const state=revealed?.password_state||entry?.password_state||
+  (entry?(entry.has_login===false?"no_login":"visible"):null);
+ const hasLogin=revealed?.has_login??entry?.has_login;
+ const userRow=username?`<div class="cred-row"><span>Username:</span><code>${esc(username)}</code>
+   <button type="button" class="btn small cred-btn" data-cred-copy-user="${esc(username)}">Copy</button></div>`:"";
+ if(S.staffCreds===null)
+  return `<div class="cred-box"><div class="cred-title">🔑 Login</div>${userRow}<div class="cred-note">Loading login details…</div></div>`;
+ if(state==="no_login"||hasLogin===false)
+  return `<div class="cred-box"><div class="cred-title">🔑 Login</div>
+   <div class="cred-note">No login yet for this staff member.</div>
+   ${credManageRow("staff",st,entry,revealed,username,false)}</div>`;
+ const manage=credManageRow("staff",st,entry,revealed,username,true);
+ if(state==="visible"){
+  const shown=revealed&&revealed.password;
+  return `<div class="cred-box"><div class="cred-title">🔑 Login</div>${userRow}
+   <div class="cred-row"><span>Password:</span><code>${shown?esc(revealed.password):"••••••"}</code>
+   ${shown?`<button type="button" class="btn small cred-btn" data-cred-hide="staff:${st.id}">🙈 Hide</button>`
+          :`<button type="button" class="btn small cred-btn" data-cred-reveal="staff:${st.id}">👁 Reveal</button>`}
+   <button type="button" class="btn small cred-btn" data-cred-copy="staff:${st.id}">Copy</button></div>${manage}</div>`;
+ }
+ const note=state==="changed_by_member"
+  ?"Changed by staff member — set/reset a password to view a new one."
+  :"Password hidden — set/reset a password to view a new one.";
+ return `<div class="cred-box"><div class="cred-title">🔑 Login</div>${userRow}
+  <div class="cred-row"><span>Password:</span><code>Reset to view</code></div>
+  <div class="cred-note">${note}</div>${manage}</div>`;
 }
 async function fetchGyms(){if(!isSuper())return;try{const data=await invokeFn("gym-admin",{action:"list_gyms"});S.gyms=listFrom(data,"gyms");S.gymsError=""}catch(err){S.gymsError=err.message||"Could not load gyms."}}
 function stashLoginContext(ctx){try{sessionStorage.setItem("7df_login_context",JSON.stringify(ctx))}catch(_){}}
@@ -338,10 +415,12 @@ function renderNav(){
  $("nav").innerHTML=`<div class="nav-label">${roleText(S.role)} WORKSPACE${S.gym?.code?" · "+esc(S.gym.code):""}</div>`+
   tree.map(([g,items])=>`<div class="nav-group">${g}</div>`+items.map(itemHtml).join("")).join("");
  const bn=$("bottomNav");
- if(bn){const want=S.role==="member"?["overview","training","classes","attendance"]:["overview","members","checkin","leads"];
+ if(bn){const want=S.role==="member"?["overview","training","classes","attendance"]
+   :S.role==="staff"?["overview","tasks","leads","members","checkin","myprofile"]
+   :["overview","members","checkin","leads"];
   const flat=tree.flatMap(([,items])=>items);
-  const main=want.map(w=>flat.find(i=>i.page===w)).filter(Boolean);
-  const short={overview:S.role==="member"?"Home":"Dashboard",members:"Members",checkin:"Attendance",leads:"Enquiry",training:"Training",classes:"Classes",attendance:"Attendance"};
+  const main=want.map(w=>flat.find(i=>i.page===w)).filter(Boolean).slice(0,4);
+  const short={overview:S.role==="member"?"Home":S.role==="staff"?"My Day":"Dashboard",members:"Members",checkin:"Attendance",leads:"Enquiry",training:"Training",classes:"Classes",attendance:"Attendance",tasks:"Tasks",myprofile:"Profile"};
   bn.innerHTML=main.map(i=>`<button type="button" class="bottom-btn ${S.page===i.page?"active":""}" data-nav="${i.page}"><span class="bottom-icon">${i.icon}</span><span>${short[i.page]||i.label}</span></button>`).join("")+
    `<button type="button" class="bottom-btn" data-open-menu><span class="bottom-icon">☰</span><span>Menu</span></button>`;}
  const name=S.profile?.full_name||myMember()?.name||S.username||"Gym user";
@@ -407,36 +486,127 @@ function pageOverview(){
  if(S.role==="gate")return head("Welcome to 7 Days Fitness","Shared management access is active.")+`<div class="hero-card"><span class="pill">ENTRY ACCESS</span><h2>Management portal</h2><p>Sign in with your individual account to open your authorised workspace.</p></div>`;
  const d=S.data,t=today();
  if(S.role==="member"){const m=myMember();
-  if(!m)return head("My gym","Your member record is not linked to this login yet.")+`<div class="card">${empty("Ask the gym owner to create your login and link it to your member record. Your membership, attendance and training will appear here.")}</div>`;
-  const dl=daysLeft(m.expiry_date),att=d.attendance.filter(a=>a.member_id===m.id);
-  return head("Namaste, "+esc(m.name.split(" ")[0])+" 👋","Your membership and training at a glance.")+
-  `<div class="hero-card"><span class="pill">${esc(planName(m))}</span><h2>${m.status==="Frozen"?"Membership on hold":dl===null?"Membership active":dl<0?"Membership expired":dl+" days remaining"}</h2>
-   <p>Member ID <b>${esc(memberCode(m))}</b> · ${fmtD(m.start_date||m.join_date)} – <b>${fmtD(m.expiry_date)}</b></p>
-   <div class="row"><button class="btn primary" data-nav="training">My training</button><button class="btn" data-nav="payments">Payment history</button></div><div class="qr-box" style="max-width:220px;margin-top:18px">${qrSVG(m,170)}<small>${esc(memberCode(m))} · Entry QR</small></div></div>
-   <div class="stats">${stat("Visits this month",att.filter(a=>a.checkin_date.slice(0,7)===t.slice(0,7)).length,"Your attendance","lime")}
-   ${stat("Days remaining",dl===null?"—":Math.max(0,dl),"Membership validity")}
-   ${stat("Pending dues",money(pendingOf(m)),pendingOf(m)?"Please contact front desk":"No outstanding dues","orange")}</div>
-   <div class="grid2"><div class="card"><div class="card-head"><div><h2>My workout plan</h2><p>Latest trainer-assigned programme</p></div></div><div class="list">${d.workoutPlans.filter(x=>x.member_id===m.id).slice(-3).reverse().map(x=>item(esc(x.title),esc(x.details||"Your trainer has added a workout plan."), "", x.ends_on?"Until "+fmtD(x.ends_on):"")).join("")||empty("Your trainer has not assigned a workout plan yet.")}</div></div><div class="card"><div class="card-head"><div><h2>My diet plan</h2><p>Nutrition guidance from your trainer</p></div></div><div class="list">${d.dietPlans.filter(x=>x.member_id===m.id).slice(-3).reverse().map(x=>item(esc(x.title),esc(x.details||"Diet details will appear here."), "", x.calories?x.calories+" kcal":"")).join("")||empty("Your diet plan will appear here when assigned.")}</div></div></div><div class="card"><div class="card-head"><div><h2>Body progress</h2><p>Your latest recorded measurements</p></div></div><div class="list">${d.bodyMeasurements.filter(x=>x.member_id===m.id).slice(-5).reverse().map(x=>item(fmtD(x.measured_on),[x.weight_kg?x.weight_kg+" kg":"",x.height_cm?x.height_cm+" cm":"",x.body_fat_pct?x.body_fat_pct+"% body fat":"",x.waist_cm?"Waist "+x.waist_cm+" cm":""].filter(Boolean).join(" · ")||"Measurement saved")).join("")||empty("Your trainer can add your first body-progress record.")}</div></div><div class="card"><div class="card-head"><div><h2>Latest notices</h2></div><button class="btn small" data-nav="notices">View all</button></div><div class="list">${d.notices.slice(0,3).map(n=>item(esc(n.title),esc(n.body))).join("")||empty("No notices yet.")}</div></div>`;
+  if(!m)return head("My gym","Your member record is not linked to this login yet.")+`<div class="card">${empty("Ask the gym owner to link your login to your member record. Your membership, attendance and training will appear here.")}<div class="row"><button class="btn primary" data-nav="myprofile">My Profile</button><button class="btn" data-nav="notices">Notices</button></div></div>`;
+  const dl=daysLeft(m.expiry_date),due=pendingOf(m);
+  const att=d.attendance.filter(a=>a.member_id===m.id);
+  const attMonth=att.filter(a=>a.checkin_date.slice(0,7)===t.slice(0,7));
+  const inToday=att.find(a=>a.checkin_date===t);
+  const diet=[...d.dietPlans.filter(x=>x.member_id===m.id)].sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||"")))[0];
+  const workout=[...d.workoutPlans.filter(x=>x.member_id===m.id)].sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||"")))[0];
+  const measure=[...d.bodyMeasurements.filter(x=>x.member_id===m.id)].sort((a,b)=>String(b.measured_on||"").localeCompare(String(a.measured_on||"")))[0];
+  const bmi=measure?.weight_kg&&measure?.height_cm?(Number(measure.weight_kg)/Math.pow(Number(measure.height_cm)/100,2)).toFixed(1):null;
+  const myBookings=d.bookings.filter(b=>b.member_id===m.id&&b.status!=="Cancelled"&&b.booking_date>=t)
+   .sort((a,b)=>String(a.booking_date).localeCompare(String(b.booking_date)));
+  const className=id=>d.classes.find(c=>c.id===id)?.name||"Class";
+  const myPays=[...d.payments.filter(x=>x.member_id===m.id)].sort((a,b)=>String(b.paid_on||"").localeCompare(String(a.paid_on||"")));
+  const myNotices=d.notices.filter(n=>n.published!==false&&["all","member"].includes(n.audience||"all"))
+   .sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||"")));
+  const expiryText=m.status==="Frozen"?"Membership on hold":dl===null?"Membership active":dl<0?"Expired "+Math.abs(dl)+" days ago — please renew":dl===0?"Expires today — renew now":dl+" days left";
+  return `<div class="profile-hero member-hero">
+   <div class="profile-hero-main">${memberAvatar(m,76)}
+    <div><span class="pill">${esc(planName(m))}</span> ${expiryPill(m)}
+     <h2>${esc(m.name)}</h2>
+     <p>${esc(memberCode(m))} · ${esc(m.phone||"")}${m.trainer_id?" · Trainer "+esc(staffName(m.trainer_id)):""}<br>
+     ${fmtD(m.start_date||m.join_date)} → <b>${fmtD(m.expiry_date)}</b> · <b>${expiryText}</b></p>
+     <div class="row profile-hero-actions">
+      <button class="btn primary" data-nav="attendance">${inToday?"✓ Checked in today":"Check-in / QR"}</button>
+      <button class="btn" data-nav="classes">Book a class</button>
+      <button class="btn" data-nav="training">My Training</button>
+      <button class="btn" data-nav="myprofile">My Profile</button>
+     </div></div></div>
+   <div class="qr-box profile-qr">${qrSVG(m,132)}<small>${esc(memberCode(m))} · Entry QR</small></div>
+  </div>
+  <div class="stats dash-kpis">
+   ${stat("Days left",dl===null?"—":Math.max(0,dl),"Till "+fmtD(m.expiry_date),"navy")}
+   ${stat("Due amount",money(due),due?"Please pay at front desk":"No outstanding dues","navy")}
+   ${stat("Attendance this month",attMonth.length,"Visits · last "+fmtD(lastVisit(m.id)),"navy")}
+   ${stat("Classes booked",myBookings.length,myBookings[0]?"Next: "+className(myBookings[0].class_id)+" · "+fmtD(myBookings[0].booking_date):"No upcoming booking","navy")}
+  </div>
+  <div class="grid2">
+   <div class="card"><div class="card-head"><div><h2>🥗 My diet plan</h2><p>Assigned by your trainer</p></div><button class="btn small" data-nav="training">Open</button></div>
+    ${diet?`<div class="list">${item(esc(diet.title),esc(diet.details||"Diet details will appear here."),"",diet.calories?diet.calories+" kcal":"")}</div>`:empty("No diet plan assigned yet. Ask your trainer to add one.")}</div>
+   <div class="card"><div class="card-head"><div><h2>🏋️ My workout plan</h2><p>Your training programme</p></div><button class="btn small" data-nav="training">Open</button></div>
+    ${workout?`<div class="list">${item(esc(workout.title),esc(workout.details||"Workout details will appear here."),"",workout.days_per_week?workout.days_per_week+" days/week":"")}</div>`:empty("No workout plan assigned yet. Ask your trainer to add one.")}</div>
+  </div>
+  <div class="grid2">
+   <div class="card"><div class="card-head"><div><h2>📏 Measurement & BMI</h2><p>Latest recorded progress</p></div><button class="btn small" data-nav="training">History</button></div>
+    ${measure?`<div class="profile-facts">
+      <div class="profile-fact"><span>Weight</span><strong>${measure.weight_kg?measure.weight_kg+" kg":"—"}</strong></div>
+      <div class="profile-fact"><span>Height</span><strong>${measure.height_cm?measure.height_cm+" cm":"—"}</strong></div>
+      <div class="profile-fact"><span>BMI</span><strong>${bmi||"—"}</strong></div>
+      <div class="profile-fact"><span>Measured</span><strong>${fmtD(measure.measured_on)}</strong></div></div>`
+     :empty("No measurement recorded yet. Your trainer can add your first one.")}</div>
+   <div class="card"><div class="card-head"><div><h2>◷ My classes</h2><p>Upcoming bookings</p></div><button class="btn small" data-nav="classes">Book</button></div>
+    <div class="list">${myBookings.slice(0,4).map(b=>item(esc(className(b.class_id)),fmtD(b.booking_date),`<button class="btn small danger" data-cancel-booking="${b.id}">Cancel</button>`,statusPill(b.status))).join("")||empty("No upcoming class booked yet.")}</div></div>
+  </div>
+  <div class="grid2">
+   <div class="card"><div class="card-head"><div><h2>₹ Payments & receipts</h2><p>Your fee history</p></div><button class="btn small" data-nav="payments">View all</button></div>
+    <div class="list">${myPays.slice(0,4).map(x=>item(money(x.amount)+" · "+esc(x.payment_type||"Fee"),fmtD(x.paid_on)+" · "+esc(x.method||"")+(Number(x.due_amount||0)?" · Due "+money(x.due_amount):""),`<button class="btn small" data-receipt="${x.id}">Receipt</button>`,statusPill(x.payment_status||"Full"))).join("")||empty("No payments recorded yet.")}</div></div>
+   <div class="card"><div class="card-head"><div><h2>📣 Notices</h2><p>From your gym</p></div><button class="btn small" data-nav="notices">View all</button></div>
+    <div class="list">${myNotices.slice(0,3).map(n=>item(esc(n.title),esc(n.body))).join("")||empty("No notices yet.")}</div></div>
+  </div>`;
  }
  if(S.role==="staff"){
-  const st=myStaff(),name=st?.name||S.profile?.full_name||"Team member",role=st?.role||"Staff";
-  const sa=st?staffToday(st.id):null,leads=d.leads.filter(l=>l.status!=="Converted"&&l.status!=="Lost");
-  const dueLeads=leads.filter(l=>!l.follow_up_date||l.follow_up_date<=t);
-  const expiring=d.members.filter(m=>{const x=daysLeft(m.expiry_date);return x!==null&&x>=0&&x<=7});
-  const canScan=hasPerm("can_scan_attendance");
+  const st=myStaff(),name=st?.name||S.profile?.full_name||S.username||"Team member",role=st?.role||"Staff";
+  const sa=st?staffToday(st.id):null;
+  const canScan=hasPerm("can_scan_attendance"),canEnq=hasPerm("can_manage_enquiries"),
+        canMembers=hasPerm("can_manage_members"),canFees=hasPerm("can_collect_fees"),
+        canTrain=hasPerm("can_assign_plans"),canTasks=hasPerm("tasks"),canSalary=hasPerm("can_view_salary");
+  const myTasks=canTasks&&st?d.tasks.filter(x=>x.assigned_to===st.id&&x.status!=="Done")
+   .sort((a,b)=>String(a.due_date||"9999").localeCompare(String(b.due_date||"9999"))):[];
+  const tasksToday=myTasks.filter(x=>!x.due_date||x.due_date<=t);
+  const leads=canEnq?d.leads.filter(l=>!["Converted","Lost","Uninterested"].includes(l.status)):[];
+  const dueLeads=leads.filter(l=>!l.follow_up_date||l.follow_up_date<=t)
+   .sort((a,b)=>String(a.follow_up_date||"").localeCompare(String(b.follow_up_date||"")));
+  const expiring=(canMembers||canEnq||canFees)?d.members.filter(m=>{const x=daysLeft(m.expiry_date);return x!==null&&x>=0&&x<=7})
+   .sort((a,b)=>String(a.expiry_date).localeCompare(String(b.expiry_date))):[];
   const todayAtt=canScan?d.attendance.filter(a=>a.checkin_date===t):[];
-  const recent=[...todayAtt].sort((a,b)=>String(b.checked_in_at||"").localeCompare(String(a.checked_in_at||""))).slice(0,10);
-  const canEnq=hasPerm("can_manage_enquiries"),canMembers=hasPerm("can_manage_members"),canFees=hasPerm("can_collect_fees"),canTrain=hasPerm("can_assign_plans");
-  const shiftPayments=canFees&&st?d.payments.filter(p=>p.recorded_by===S.user?.id&&p.paid_on===t):[];
-  const actionButtons=`${canMembers?addBtn("member","New Member"):""}${canEnq?addBtn("lead","Add Enquiry"):""}${canFees?addBtn("payment","Collect Fee / Due"):""}${canScan?'<button class="btn orange" data-nav="checkin">Open QR Scanner</button>':""}`;
-  const frontDesk=canEnq||canMembers||canFees;
-  const frontDeskList=frontDesk?`<div class="card"><div class="card-head"><div><h2>Front Desk · Today's work</h2><p>Follow-ups, renewals and dues that need attention.</p></div>${canEnq?'<button class="btn small" data-nav="leads">Open enquiries</button>':""}</div><div class="list">${[...dueLeads.slice(0,5).map(l=>item(esc(l.name),esc(l.phone)+" · "+esc(l.interest||"Enquiry"),`<a class="btn small" href="tel:${esc(l.phone)}">Call</a>${hasPerm("members")?`<button class="btn small" data-convert-lead="${l.id}">Convert</button>`:""}`,statusPill(l.status))),...expiring.slice(0,5).map(m=>item(esc(m.name),esc(m.phone)+" · "+planName(m)+" · expires "+fmtD(m.expiry_date),`<a class="btn small" target="_blank" rel="noopener" href="${waLink(m.phone,"Hi "+m.name+", your membership expires on "+fmtD(m.expiry_date)+". Please contact 7 Days Fitness for renewal.")}">WhatsApp</a>`,expiryPill(m)))].join("")||empty("No follow-ups or renewals due right now.")}</div></div>`:"";
-  const trainerList=canTrain&&st?`<div class="card"><div class="card-head"><div><h2>My assigned members</h2><p>Training floor · ${assignedMembers(st.id).length} assigned</p></div></div><div class="list">${assignedMembers(st.id).slice(0,10).map(m=>item(esc(m.name),esc(memberCode(m))+" · "+planName(m),`<button class="btn small" data-member-detail="${m.id}">Profile</button><button class="btn small" data-add="workout" data-member="${m.id}">Workout</button><button class="btn small" data-add="diet" data-member="${m.id}">Diet</button><button class="btn small" data-add="measurement" data-member="${m.id}">Measure</button>`,expiryPill(m))).join("")||empty("No members assigned to you yet.")}</div></div>`:"";
-  return head("Welcome, "+esc(name),"Your shift workspace · "+esc(role),`<div class="row"><span class="pill ${sa&&!sa.checked_out_at?"lime":"grey"}">${sa&&!sa.checked_out_at?"ON DUTY":sa?"SHIFT COMPLETED":"NOT CLOCKED IN"}</span>${sa&&!sa.checked_out_at?`<button class="btn orange" data-staff-checkout="${sa.id}">Clock out</button>`:`<button class="btn primary" data-staff-checkin="${st?.id||""}" ${!st?"disabled":""}>Clock in</button>`}</div>`)+
-  `<div class="card"><div class="card-head"><div><h2>Quick actions</h2><p>Only actions enabled by your owner are shown.</p></div></div>${actionButtons?`<div class="row">${actionButtons}</div>`:'<p class="muted">No quick actions are enabled for this account. Contact the owner.</p>'}</div>
-  <div class="stats">${canScan?stat("Checked in today",todayAtt.length,todayAtt.filter(a=>!a.checked_out_at).length+" currently inside","lime"):stat("Attendance","—","Scanner permission not enabled")}${stat("Follow-ups due",canEnq?dueLeads.length:"—",canEnq?"Leads requiring contact":"Permission not enabled")}${stat("Expiring in 7 days",canMembers?expiring.length:"—",canMembers?"Membership renewals":"Member access not enabled")}${canFees?stat("Your shift collection",money(collection(shiftPayments)), "Payments recorded by you today","orange"):""}</div>
-  ${frontDeskList}${trainerList}
-  ${canScan?`<div class="card"><div class="card-head"><div><h2>Live gate activity</h2><p>Latest member check-ins today</p></div><button class="btn small" data-nav="checkin">Open scanner</button></div><div class="list">${recent.map(a=>{const m=d.members.find(x=>x.id===a.member_id);if(!m)return "";const expired=isExpired(m),due=pendingOf(m)>0;return item(esc(m.name),fmtD(a.checkin_date)+" · "+esc(a.source||"Manual"),"",expired?'<span class="pill red">Expired · renew</span>':due?'<span class="pill orange">Active · balance due '+money(pendingOf(m))+'</span>':'<span class="pill lime">Active · access granted</span>')}).join("")||empty("No scans recorded today.")}</div></div>`:""}`;
+  const myAtt=st?d.staffAttendance.filter(a=>a.staff_id===st.id&&a.attendance_date.slice(0,7)===t.slice(0,7)):[];
+  const sal=st?salaryCalc(st):null;
+  const permCount=PERMS.filter(([k])=>st?.permissions?.[k]===true).length;
+  const actionButtons=`${canMembers?addBtn("member","New Member"):""}${canEnq?addBtn("lead","Add Enquiry"):""}${canFees?addBtn("payment","Collect Fee / Due"):""}${canScan?'<button class="btn orange" data-nav="checkin">QR Scanner</button>':""}${canTrain?'<button class="btn" data-nav="engagement">Diet / Workout</button>':""}`;
+  return `<div class="profile-hero staff-hero">
+   <div class="profile-hero-main">${memberAvatar(st||{name,photo_url:S.profile?.photo_url},76)}
+    <div><span class="pill">${esc(role.toUpperCase())}</span> <span class="pill ${sa&&!sa.checked_out_at?"":"grey"}">${sa&&!sa.checked_out_at?"ON DUTY":sa?"SHIFT DONE":"NOT CLOCKED IN"}</span>
+     <h2>${esc(name)}</h2>
+     <p>${esc(st?.phone||S.profile?.phone||"")}${st?.specialty?" · "+esc(st.specialty):""}${st?.joining_date?" · Joined "+fmtD(st.joining_date):""}<br>
+     Username <b>${esc(S.username||"")}</b> · ${permCount} permissions enabled by owner</p>
+     <div class="row profile-hero-actions">
+      ${sa&&!sa.checked_out_at?`<button class="btn orange" data-staff-checkout="${sa.id}">Clock out</button>`:`<button class="btn primary" data-staff-checkin="${st?.id||""}" ${!st?"disabled":""}>Clock in</button>`}
+      <button class="btn" data-nav="myprofile">My Profile</button>
+      ${canTasks?'<button class="btn" data-nav="tasks">My Tasks</button>':""}
+     </div></div></div>
+  </div>
+  <div class="stats dash-kpis">
+   ${stat("Today's tasks",canTasks?tasksToday.length:"—",canTasks?(myTasks.length+" open in total"):"Tasks permission off","navy")}
+   ${stat("Follow-ups due",canEnq?dueLeads.length:"—",canEnq?"Enquiries to call today":"Enquiry permission off","navy")}
+   ${stat("Expiring in 7 days",expiring.length||((canMembers||canEnq||canFees)?0:"—"),"Membership renewals","navy")}
+   ${stat("Checked in today",canScan?todayAtt.length:"—",canScan?(todayAtt.filter(a=>!a.checked_out_at).length+" inside now"):"Scanner permission off","navy")}
+  </div>
+  <div class="card"><div class="card-head"><div><h2>Quick actions</h2><p>Only actions the owner enabled for you.</p></div></div>
+   ${actionButtons?`<div class="row">${actionButtons}</div>`:'<p class="muted">No quick actions enabled for this account. Contact the owner.</p>'}</div>
+  <div class="grid2">
+   <div class="card"><div class="card-head"><div><h2>☑ Today's tasks</h2><p>Assigned to you</p></div>${canTasks?'<button class="btn small" data-nav="tasks">All tasks</button>':""}</div>
+    <div class="list">${canTasks?(tasksToday.slice(0,6).map(x=>item(esc(x.title),(x.due_date?"Due "+fmtD(x.due_date):"No due date")+(x.details?" · "+esc(x.details):""),`<button class="btn small primary" data-task-done="${x.id}">Done</button>`,statusPill(x.status))).join("")||empty("No tasks due today. 🎉")):empty("Tasks permission is not enabled for your account.")}</div></div>
+   <div class="card"><div class="card-head"><div><h2>📞 Enquiry follow-ups due</h2><p>Call these first</p></div>${canEnq?'<button class="btn small" data-nav="leads">Enquiries</button>':""}</div>
+    <div class="list">${canEnq?(dueLeads.slice(0,6).map(l=>item(esc(l.name),esc(l.phone)+" · "+esc(l.interest||"Enquiry")+(l.follow_up_date?" · "+fmtD(l.follow_up_date):""),`<a class="btn small" href="tel:${esc(l.phone)}">Call</a><a class="btn small" target="_blank" rel="noopener" href="${waLink(l.phone,"Hi "+l.name+", this is "+(S.data.settings.gym_name||"7DaysFitness")+". Following up on your enquiry.")}">WhatsApp</a>`,statusPill(l.status))).join("")||empty("No follow-ups due right now.")):empty("Enquiry permission is not enabled for your account.")}</div></div>
+  </div>
+  <div class="grid2">
+   <div class="card"><div class="card-head"><div><h2>⏳ Expiring members (7 days)</h2><p>Renewal calls</p></div>${canMembers?'<button class="btn small" data-nav="members">Members</button>':""}</div>
+    <div class="list">${expiring.slice(0,6).map(m=>item(esc(m.name),esc(m.phone)+" · "+planName(m)+" · expires "+fmtD(m.expiry_date),`<a class="btn small" target="_blank" rel="noopener" href="${waLink(m.phone,"Hi "+m.name+", your membership expires on "+fmtD(m.expiry_date)+". Please contact "+(S.data.settings.gym_name||"7DaysFitness")+" for renewal.")}">WhatsApp</a>`,expiryPill(m))).join("")||empty((canMembers||canEnq||canFees)?"No memberships expiring this week.":"Member access is not enabled for your account.")}</div></div>
+   <div class="card"><div class="card-head"><div><h2>🗓 My attendance & salary</h2><p>${new Date(t+"T00:00:00").toLocaleDateString("en-IN",{month:"long",year:"numeric"})}</p></div></div>
+    ${st?`<div class="profile-facts">
+      <div class="profile-fact"><span>Days present</span><strong>${myAtt.filter(a=>!a.day_type||a.day_type==="Full day").length}</strong></div>
+      <div class="profile-fact"><span>Half / absent</span><strong>${sal.half} / ${sal.absent}</strong></div>
+      <div class="profile-fact"><span>Today</span><strong>${sa?(sa.checked_out_at?"Checked out":"Present"):"Not in"}</strong></div>
+      <div class="profile-fact"><span>${canSalary?"Payable (approx)":"Salary"}</span><strong>${canSalary?money(sal.net):"Owner-only"}</strong></div></div>
+     ${canSalary?`<p class="muted">Gross ${money(sal.gross)} − deduction ${money(sal.deduction)} = <b>${money(sal.net)}</b> payable this month.</p>`:'<p class="muted">Salary details are visible only if the owner enables that permission.</p>'}`
+     :empty("Your staff record is not linked to this login yet. Ask the owner to link it.")}</div>
+  </div>
+  ${canTrain&&st?`<div class="card"><div class="card-head"><div><h2>🏋️ My assigned members</h2><p>${assignedMembers(st.id).length} assigned to you</p></div></div>
+   <div class="list">${assignedMembers(st.id).slice(0,8).map(m=>item(esc(m.name),esc(memberCode(m))+" · "+planName(m)+" · till "+fmtD(m.expiry_date),`<button class="btn small" data-member-detail="${m.id}">Profile</button><button class="btn small" data-add="workout" data-member="${m.id}">Workout</button><button class="btn small" data-add="diet" data-member="${m.id}">Diet</button>`,expiryPill(m))).join("")||empty("No members assigned to you yet.")}</div></div>`:""}
+  <div class="card"><div class="card-head"><div><h2>My permissions (set by owner)</h2></div><button class="btn small" data-nav="myprofile">My Profile</button></div>
+   ${st?permPills(st):empty("No staff record linked yet.")}</div>`;
  }
  const active=d.members.filter(isActiveMember),expired=d.members.filter(isExpired),todayAtt=d.attendance.filter(a=>a.checkin_date===t),newToday=d.members.filter(m=>(m.join_date||String(m.created_at||"").slice(0,10))===t);
  const todayPayments=d.payments.filter(p=>p.paid_on===t),monthKey=t.slice(0,7),monthColl=collection(d.payments.filter(p=>(p.paid_on||"").slice(0,7)===monthKey)),monthExpenses=(Array.isArray(d.expenses)?d.expenses:[]).filter(e=>(e.expense_date||"").slice(0,7)===monthKey).reduce((sum,e)=>sum+Number(e.amount||0),0);
@@ -524,6 +694,8 @@ function pageMembers(){
 function permPills(st){return `<div class="perm-grid">${PERMS.map(([k,l])=>`<span class="perm ${st.permissions?.[k]===true?"on":""}">${st.permissions?.[k]===true?"✓":"✕"} ${l}</span>`).join("")}</div>`}
 function staffDetail(id){
  const st=S.data.staff.find(x=>x.id===id)||S.data.directory.find(x=>x.id===id);if(!st)return;
+ if(isOwner()&&S.staffCreds===null&&!S.staffCredsLoading)
+  fetchStaffCredentials(()=>{if(!$("modal").classList.contains("hidden"))staffDetail(id)});
  const assigned=assignedMembers(id),att=S.data.staffAttendance.filter(a=>a.staff_id===id).sort((a,b)=>b.attendance_date.localeCompare(a.attendance_date));
  const sal=S.data.salaryPayments.filter(x=>x.staff_id===id).sort((a,b)=>(b.paid_on||"").localeCompare(a.paid_on||""));
  showModal((st.is_trainer?"Trainer profile — ":"Staff profile — ")+st.name,`
@@ -534,9 +706,9 @@ function staffDetail(id){
  ${st.bio?"<br>"+esc(st.bio):""}</p></div></div>
  <div class="row" style="margin:14px 0">
   ${staffToday(id)?(staffToday(id).checked_out_at?`<span class="pill grey">Attendance done today</span>`:`<button class="btn small" data-staff-checkout="${staffToday(id).id}">Check out</button>`):`<button class="btn primary small" data-staff-checkin="${id}">Check in</button>`}
-  ${isOwner()?`<button class="btn small" data-staff-day="${id}" data-day-type="Half day">Mark half day</button><button class="btn small" data-staff-day="${id}" data-day-type="Absent">Mark absent</button><button class="btn small"<button class="btn small" data-add="salary" data-staff="${id}">Pay salary</button><button class="btn small" data-edit="staff" data-id="${id}">Edit role / permissions</button>`:""}
+  ${isOwner()?`<button class="btn small" data-staff-day="${id}" data-day-type="Half day">Mark half day</button><button class="btn small" data-staff-day="${id}" data-day-type="Absent">Mark absent</button><button class="btn small" data-add="salary" data-staff="${id}">Pay salary</button><button class="btn small" data-edit="staff" data-id="${id}">Edit role / permissions</button>`:""}
  </div>
- <h3 class="section-title">Login</h3><p class="muted">${st.user_id?"Login account linked. Manage it in Accounts.":"No login yet — create one for this staff record in Accounts."}</p>${isOwner()||hasPerm("can_view_salary")?`<h3 class="section-title">Salary this month</h3><p class="muted">Full ${salaryCalc(st).full} · Half ${salaryCalc(st).half} · Absent ${salaryCalc(st).absent} · Leave ${salaryCalc(st).leave}<br>Gross ${money(salaryCalc(st).gross)} − deduction ${money(salaryCalc(st).deduction)} = <b>payable ${money(salaryCalc(st).net)}</b></p>`:""}<h3 class="section-title">Roles & permissions (owner-controlled)</h3>${permPills(st)}
+ <h3 class="section-title">Login</h3>${isOwner()?`<div class="profile-creds">${staffCredentialHtml(st)}</div>`:`<p class="muted">${st.user_id?"Login account linked.":"No login yet."}</p>`}${isOwner()||hasPerm("can_view_salary")?`<h3 class="section-title">Salary this month</h3><p class="muted">Full ${salaryCalc(st).full} · Half ${salaryCalc(st).half} · Absent ${salaryCalc(st).absent} · Leave ${salaryCalc(st).leave}<br>Gross ${money(salaryCalc(st).gross)} − deduction ${money(salaryCalc(st).deduction)} = <b>payable ${money(salaryCalc(st).net)}</b></p>`:""}<h3 class="section-title">Roles & permissions (owner-controlled)</h3>${permPills(st)}
  <h3 class="section-title">Assigned members (${assigned.length})</h3>
  <div class="list">${assigned.map(m=>item(esc(m.name),`${esc(memberCode(m))} · ${esc(planName(m))} · till ${fmtD(m.expiry_date)} · Last visit ${fmtD(lastVisit(m.id))}`,`<button class="btn small" data-member-detail="${m.id}">Profile</button>`,expiryPill(m))).join("")||empty(st.is_trainer?"No members assigned yet. Assign trainer from member Edit.":"Not a trainer / no assigned members.")}</div>
  <h3 class="section-title">Staff attendance history (${att.length})</h3>
@@ -1085,7 +1257,8 @@ function pageGlobal(){
   }).join("")||empty(S.gymsError?"Gyms could not be loaded.":"No gyms yet. Create the first gym above.")}</div></div>`;
 }
 function recordNameForAccount(a){
- const rid=a.record_id||a.member_id||a.staff_id;
+ if(a.record?.name)return a.record.name;
+ const rid=a.record?.id||a.record_id||a.member_id||a.staff_id;
  if(!rid)return "";
  return S.data.members.find(m=>String(m.id)===String(rid))?.name||S.data.staff.find(s=>String(s.id)===String(rid))?.name||"";
 }
@@ -1101,6 +1274,14 @@ function pageAccounts(){
   `<div class="row"><button class="btn" data-refresh-accounts>↻ Refresh accounts</button></div>`)+
  `<div class="stats">${stat("Accounts",accounts.length,"Owner, staff and member logins","lime")}${stat("Active",accounts.filter(accountIsActive).length,"Currently enabled")}${stat("Records without login",unlinkedMembers.length+unlinkedStaff.length,unlinkedMembers.length+" members · "+unlinkedStaff.length+" staff","orange")}</div>
  ${S.accountsError?`<div class="card">${empty("Could not load accounts: "+esc(S.accountsError))}</div>`:""}
+ ${(()=>{const live=S.data.members.filter(m=>m.status==="Active"&&!m.deleted_at&&!m.is_blocked);
+   const noLogin=live.filter(m=>!m.user_id).length;
+   return `<div class="card bulk-card"><div class="card-head"><div>
+    <h2>🔑 Member logins — bulk create (live members)</h2>
+    <p>${live.length} live/active members · <b>${noLogin} without a login</b>. Expired members are not bulk-created — they get a default login automatically on renewal, or create one manually anytime from their member card.</p>
+    <p class="muted">Default rule — Username: <code>fullname@last4phone</code> (e.g. rahulsharma@5678) · Password: <code>fullname+first4phone</code>. On first login each member sets their own username + password in a popup. Safe to run again: existing logins are skipped.</p></div>
+    <button class="btn primary" type="button" data-bulk-logins ${noLogin?"":"disabled"}>${noLogin?"Create logins for "+noLogin+" live members":"All live members have logins ✓"}</button></div>
+    <p class="muted" id="bulkProgress" aria-live="polite"></p></div>`})()}
  <div class="grid2">
  <div class="card"><div class="card-head"><div><h2>Create login for existing record</h2><p>For a member or staff record that has no login yet.</p></div></div>
   <form id="createRecordLoginForm" class="form-grid">
@@ -1109,7 +1290,7 @@ function pageAccounts(){
    <label class="field"><span>Account role</span><select name="role"><option value="member">Member</option><option value="staff">Staff</option><option value="owner">Owner (staff records only)</option></select></label>
    <label class="field"><span>Username</span><input name="username" required minlength="3" maxlength="64" autocomplete="off" placeholder="Choose username"></label>
    <label class="field wide"><span>Password</span><input name="password" type="password" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="At least 8 characters"></label>
-   <p class="muted wide">They sign in with Gym ID <b>${esc(S.gym?.code||"")}</b>, this username and password. Passwords are never displayed later.</p>
+   <p class="muted wide">They sign in with Gym ID <b>${esc(S.gym?.code||"")}</b>, this username and password. You can view this password later from their card, unless they change it themselves on first login.</p>
    <div class="form-actions"><button class="btn primary" type="submit" ${recordOptions?"":"disabled"}>Create login</button></div>
   </form></div>
  <div class="card"><div class="card-head"><div><h2>Create owner login</h2><p>Another owner account for this same gym. Existing owners stay unchanged.</p></div></div>
@@ -1128,27 +1309,59 @@ function pageAccounts(){
   </form></div>
  </div>
  <div class="card"><div class="card-head"><div><h2>All accounts</h2><p>Reset a password or activate / deactivate an account. A member password you set can be viewed from the member card.</p></div>${searchBox("Search username, name or role…")}</div>
-  <div class="list">${accounts.filter(a=>match(a.username,a.full_name,a.name,a.role)).map(a=>{
+  <div class="list">${(()=>{const filtered=accounts.filter(a=>match(a.username,a.full_name,a.name,a.role,recordNameForAccount(a)));
+   const shown=filtered.slice(0,100);
+   return shown.map(a=>{
    const id=accountIdOf(a),active=accountIsActive(a),linked=recordNameForAccount(a);
    const label=a.full_name||a.name||linked||a.username||"Account";
-   return item(esc(label),"Username <b>"+esc(a.username||"—")+"</b> · "+esc(roleText(a.role))+(linked&&linked!==label?" · linked to "+esc(linked):""),
-    `<button class="btn small" data-reset-account="${esc(id)}" data-account-label="${esc(a.username||label)}">Reset password</button><button class="btn small ${active?"danger":""}" data-account-toggle="${esc(id)}" data-account-active="${active?"1":"0"}" data-account-label="${esc(a.username||label)}">${active?"Deactivate":"Activate"}</button>`,
+   const recType=a.record?.type||(a.role==="member"?"member":a.role==="staff"?"staff":"");
+   const recId=a.record?.id||"";
+   return item(esc(label),"Username <b>"+esc(a.username||"—")+"</b> · "+esc(roleText(a.role))+(linked&&linked!==label?" · linked to "+esc(linked):"")+(a.must_change_password?" · must change on next login":""),
+    `<button class="btn small" data-cred-username="${recType}:${recId}" data-account-id="${esc(id)}" data-current-username="${esc(a.username||"")}">✎ Username</button>
+     <button class="btn small" data-cred-setpw="${recType}:${recId}" data-account-id="${esc(id)}">Set password</button>
+     ${recId?`<button class="btn small" data-cred-regen="${recType}:${recId}">↺ Default</button>`:""}
+     <button class="btn small ${a.must_change_password?"primary":""}" data-cred-force="${recType}:${recId}" data-account-id="${esc(id)}" data-force="${a.must_change_password?"0":"1"}">${a.must_change_password?"✓ Force change ON":"Force change"}</button>
+     <button class="btn small ${active?"danger":""}" data-account-toggle="${esc(id)}" data-account-active="${active?"1":"0"}" data-account-label="${esc(a.username||label)}">${active?"Deactivate":"Activate"}</button>`,
     active?'<span class="pill">Active</span>':'<span class="pill grey">Inactive</span>');
-  }).join("")||empty(S.accountsError?"Accounts could not be loaded.":"No accounts yet.")}</div></div>`;
+  }).join("")+(filtered.length>shown.length?`<p class="muted">Showing first ${shown.length} of ${filtered.length} accounts — search by username or name to find one.</p>`:"")
+   ||empty(S.accountsError?"Accounts could not be loaded.":"No accounts yet.")})()}</div></div>`;
 }
 function pageChangePassword(){
- return head("Change your password","For security, set a new password before continuing.")+
- `<div class="card" style="max-width:560px"><form id="changeOwnPasswordForm" class="form-grid">
-  <label class="field wide"><span>Current password</span><input name="current_password" type="password" required autocomplete="current-password"></label>
-  <label class="field wide"><span>New password</span><input name="password" type="password" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="At least 8 characters"></label>
-  <div class="form-actions"><button class="btn primary" type="submit">Change password & continue</button></div>
- </form></div>`;
+ // First-login popup: required modal, logout is the only way out.
+ // Username prefilled + editable, new password + confirm. Server
+ // checks uniqueness, clears the flag and the owner-visible copy,
+ // and returns a fresh session that stays remembered.
+ const name=S.profile?.full_name||S.username||"";
+ return `<div class="first-login-backdrop">
+  <div class="first-login-card" role="dialog" aria-modal="true" aria-label="Set your username and password">
+   <div class="brand"><div class="brand-icon">7</div><div><strong>${esc(S.data.settings.gym_name||S.gym?.name||"7DaysFitness")}</strong><small>GYM MANAGEMENT</small></div></div>
+   <h2>Welcome${name?", "+esc(String(name).split(" ")[0]):""} 👋</h2>
+   <p class="muted">This is your first login with a temporary password. Set your own username and password to continue — you will use these every time. Gym ID stays <b>${esc(S.gym?.code||"")}</b>.</p>
+   <form id="firstLoginForm" class="form-grid">
+    <label class="field wide"><span>Your username</span>
+     <input name="username" required minlength="3" maxlength="64" autocomplete="username"
+      value="${esc(S.username||"")}" placeholder="Choose your username">
+     <small class="muted">Letters, numbers, dots, dashes, underscores, optionally one @ — like name@1234.</small></label>
+    <label class="field wide"><span>New password</span>
+     <input name="password" type="password" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="At least 8 characters"></label>
+    <label class="field wide"><span>Confirm new password</span>
+     <input name="confirm" type="password" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="Type it again"></label>
+    <p class="error hidden wide" id="firstLoginError"></p>
+    <div class="form-actions">
+     <button class="btn primary big" type="submit" id="firstLoginBtn">Save &amp; enter my dashboard</button>
+    </div>
+   </form>
+   <button class="btn small first-login-logout" type="button" data-first-logout>Log out instead</button>
+  </div></div>`;
 }
 const PAGES={overview:pageOverview,training:pageTraining,store:pageStore,people:pageAccounts,accounts:pageAccounts,global:pageGlobal,checkin:pageCheckin,members:pageMembers,staff:pageStaff,memberships:pagePlans,payments:pagePayments,classes:pageClasses,leads:pageLeads,notices:pageNotices,tasks:pageTasks,reports:pageReports,website:pageWebsite,settings:pageSettings,attendance:pageAttendance,notifications:pageNotifications,staffprofile:pageStaffProfile,profile:pageProfile};
 function render(){
+ document.body.classList.toggle("first-login-lock",!!S.mustChangePassword);
  if(S.mustChangePassword){
-  renderNav();const content=$("content");content.dataset.page="change-password";content.classList.remove("page-enter");
-  content.innerHTML=pageChangePassword();void content.offsetWidth;content.classList.add("page-enter");return;
+  renderNav();const content=$("content");content.dataset.page="first-login";content.classList.remove("page-enter");
+  content.innerHTML=pageChangePassword();void content.offsetWidth;content.classList.add("page-enter");
+  const u=content.querySelector('[name="username"]');if(u){u.focus();u.setSelectionRange(u.value.length,u.value.length)}
+  return;
  }
  if(S.mustCompleteProfile){
   renderNav();const content=$("content");content.dataset.page="profile-setup";content.classList.remove("page-enter");
@@ -1201,6 +1414,19 @@ function memberDetail(id){
  <h3 class="section-title">Attendance history (${att.length})</h3><div class="list">${att.slice(0,15).map(a=>item(fmtD(a.checkin_date),esc(a.source||"Manual")+(a.checked_out_at?" · Checked out":""))).join("")||empty("No attendance yet.")}</div>
  <h3 class="section-title">Notifications (${nots.length})</h3><div class="list">${nots.slice(0,10).map(n=>item(esc(n.title),esc(n.message),"",statusPill(n.status))).join("")||empty("No notifications yet.")}</div>`);
 }
+// Expired members get a default login automatically on renewal (and
+// new active members on joining) if they have none. Server creates
+// name@last4 / name+first4 with must_change_password; owner can view
+// it on the member card until the member sets their own.
+async function ensureDefaultLogin(m){
+ if(!m||m.user_id)return null;
+ try{
+  const r=await invokeFn("account-admin",{action:"regenerate_default",member_id:m.id});
+  m.user_id=m.user_id||"linked";if(r?.username)m.username=r.username;
+  clearMemberCreds();
+  return r;
+ }catch(err){return {error:err.message||"login could not be created"}}
+}
 function renewForm(id){
  const m=S.data.members.find(x=>x.id===id);if(!m)return;
  showModal("Renew membership — "+m.name,`<form id="renewForm" class="form-grid">
@@ -1222,7 +1448,10 @@ function renewForm(id){
     payment_status:Number(v.amount||0)<=0?"Pending":Number(v.amount)<Number(v.total_fee||plan.price)?"Partial":"Full",
     method:v.method,paid_on:today(),period_start:start,period_end:expiry,note:v.note,receipt_no:"7DF-R-"+Date.now().toString(36).toUpperCase()},"payments");
    await insertRow("membership_events",{member_id:m.id,event_type:"Renewal",plan_id:plan.id,plan_name:plan.name,start_date:start,expiry_date:expiry,amount:Number(v.amount||0),note:v.note},"events").catch(()=>{});
-   closeModal();render();toast("Membership renewed till "+fmtD(expiry)+" ✓");showReceipt(pay.id);
+   const login=await ensureDefaultLogin(m);
+   closeModal();render();
+   toast("Membership renewed till "+fmtD(expiry)+" ✓"+(login?.username?" Login created: "+login.username+" (default password — view on member card)":login?.error?" Login not created: "+login.error:""));
+   showReceipt(pay.id);
   }catch(err){alert(err.message)}});
 }
 async function freezeMember(id,unfreeze=false){
@@ -1424,6 +1653,24 @@ async function saveForm(e,type){
     }catch(loginErr){alert("Record saved, but login creation failed: "+loginErr.message+". Create it from Accounts.");}
    }
   }
+  if(type==="member"&&!(loginUsername||loginPassword)){
+   const savedMember=S.data.members.find(x=>x.id===savedId);
+   const becameActive=!editing||(editing.status!=="Active"&&values.status==="Active");
+   if(savedMember&&becameActive&&values.status==="Active"&&!savedMember.user_id){
+    const login=await ensureDefaultLogin(savedMember);
+    if(login?.username){render();toast("Member saved ✓ Login created: "+login.username+" (default password — view on member card)")}
+    else if(login?.error)toast("Member saved ✓ Login not created: "+login.error);
+   }
+  }
+  if(type==="payment"&&!editing){
+   const payMember=S.data.members.find(x=>x.id===values.member_id);
+   if(payMember&&!payMember.user_id&&values.payment_type==="Membership fee"
+      &&values.period_end&&values.period_end>=today()&&Number(values.amount||0)>0){
+    const login=await ensureDefaultLogin(payMember);
+    if(login?.username)toast("Payment saved ✓ Login created: "+login.username+" (default password — view on member card)");
+    else if(login?.error)toast("Payment saved ✓ Login not created: "+login.error);
+   }
+  }
   if(type==="payment")showReceipt(savedId);
  }catch(err){alert("Could not save: "+err.message);btn.disabled=false;btn.textContent="Save "+cfg.label}
 }
@@ -1531,24 +1778,119 @@ document.addEventListener("click",async e=>{
    <div class="form-actions"><button type="button" class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" type="submit">Create owner</button></div></form>`);
   return;
  }
+ if(e.target.closest("[data-first-logout]")){
+  clearMemberCreds();clearLoginContext();
+  try{await sb.auth.signOut()}catch(_){}
+  location.reload();return;
+ }
+ const parseCredKey=key=>key.startsWith("staff:")?{type:"staff",id:key.slice(6)}:{type:"member",id:key};
  const credReveal=e.target.closest("[data-cred-reveal]");if(credReveal){
-  const id=credReveal.dataset.credReveal;credReveal.disabled=true;credReveal.textContent="Revealing…";
-  try{await revealCredentials(id);refreshCredViews(id)}
-  catch(err){reportErr(err);refreshCredViews(id)}
+  const {type,id}=parseCredKey(credReveal.dataset.credReveal);
+  credReveal.disabled=true;credReveal.textContent="Revealing…";
+  try{await revealCredentials(id,type);refreshCredViews(id,type)}
+  catch(err){reportErr(err);refreshCredViews(id,type)}
   return;
  }
  const credHide=e.target.closest("[data-cred-hide]");if(credHide){
-  const id=credHide.dataset.credHide;
-  if(S.revealedCreds[id])S.revealedCreds[id]={...S.revealedCreds[id],password:""};
-  refreshCredViews(id);return;
+  const key=credHide.dataset.credHide,{type,id}=parseCredKey(key);
+  if(S.revealedCreds[key])S.revealedCreds[key]={...S.revealedCreds[key],password:""};
+  refreshCredViews(id,type);return;
  }
  const credCopy=e.target.closest("[data-cred-copy]");if(credCopy){
-  const id=credCopy.dataset.credCopy;
+  const key=credCopy.dataset.credCopy,{type,id}=parseCredKey(key);
   try{
-   let pw=S.revealedCreds[id]?.password;
-   if(!pw){pw=(await revealCredentials(id)).password;refreshCredViews(id)}
-   if(pw)await copyText(pw,"Password copied ✓");else toast("No password to copy — reset to view a new one.");
+   let pw=S.revealedCreds[key]?.password;
+   if(!pw){pw=(await revealCredentials(id,type)).password;refreshCredViews(id,type)}
+   if(pw)await copyText(pw,"Password copied ✓");else toast("No password to copy — set/reset a password first.");
   }catch(err){reportErr(err)}
+  return;
+ }
+ const credFromDetail=()=>/profile/i.test($("modalTitle").textContent)&&!$("modal").classList.contains("hidden");
+ const credUsername=e.target.closest("[data-cred-username]");if(credUsername){
+  const [type,id]=credUsername.dataset.credUsername.split(/:(.+)/).filter(Boolean);
+  S._credReturn={type,id:id||"",fromDetail:credFromDetail()};
+  showModal("Edit username",`<form id="setUsernameForm" class="form-grid">
+   <input type="hidden" name="account_id" value="${esc(credUsername.dataset.accountId||"")}">
+   <input type="hidden" name="rec_type" value="${esc(type||"")}">
+   <input type="hidden" name="rec_id" value="${esc(id||"")}">
+   <label class="field wide"><span>New username</span>
+    <input name="username" required minlength="3" maxlength="64" autocomplete="off" value="${esc(credUsername.dataset.currentUsername||"")}">
+    <small class="muted">Must be unique in this gym. They log in with the new username from next time; current session stays valid.</small></label>
+   <div class="form-actions"><button type="button" class="btn" onclick="closeModal()">Cancel</button>
+   <button class="btn primary" type="submit">Save username</button></div></form>`);
+  return;
+ }
+ const credSetPw=e.target.closest("[data-cred-setpw]");if(credSetPw){
+  const [type,id]=credSetPw.dataset.credSetpw.split(/:(.+)/).filter(Boolean);
+  S._credReturn={type,id:id||"",fromDetail:credFromDetail()};
+  showModal("Set password",`<form id="setPasswordForm" class="form-grid">
+   <input type="hidden" name="account_id" value="${esc(credSetPw.dataset.accountId||"")}">
+   <input type="hidden" name="rec_type" value="${esc(type||"")}">
+   <input type="hidden" name="rec_id" value="${esc(id||"")}">
+   <label class="field wide"><span>New password (your choice)</span>
+    <input name="password" type="password" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="At least 8 characters">
+    <small class="muted">You can view this password later from the card, unless they change it themselves. Their current sessions are signed out.</small></label>
+   <label class="check wide"><input type="checkbox" name="must_change" checked>
+    <span>Force them to set their own username + password on next login</span></label>
+   <div class="form-actions"><button type="button" class="btn" onclick="closeModal()">Cancel</button>
+   <button class="btn primary" type="submit">Set password</button></div></form>`);
+  return;
+ }
+ const credRegen=e.target.closest("[data-cred-regen]");if(credRegen){
+  const [type,id]=credRegen.dataset.credRegen.split(/:(.+)/).filter(Boolean);
+  const rec=type==="staff"?S.data.staff.find(x=>x.id===id):S.data.members.find(x=>x.id===id);
+  S._credReturn={type,id:id||"",fromDetail:credFromDetail()};
+  showModal((rec?.user_id?"Regenerate default login":"Create default login")+" — "+(rec?.name||""),
+   `<form id="regenDefaultForm" class="form-grid">
+   <input type="hidden" name="rec_type" value="${esc(type||"")}">
+   <input type="hidden" name="rec_id" value="${esc(id||"")}">
+   <p class="muted wide">Username becomes <code>fullname@last4phone</code> and password <code>fullname+first4phone</code> (from ${esc(rec?.name||"")} · ${esc(rec?.phone||"no phone")}).<br>
+   ${rec?.user_id?"Their current username/password stop working and sessions are signed out. ":""}On first login they must set their own username + password. You can view the default password on the card until they change it.</p>
+   <div class="form-actions"><button type="button" class="btn" onclick="closeModal()">Cancel</button>
+   <button class="btn primary" type="submit">${rec?.user_id?"Regenerate default":"Create default login"}</button></div></form>`);
+  return;
+ }
+ const credForce=e.target.closest("[data-cred-force]");if(credForce){
+  const [type,id]=credForce.dataset.credForce.split(/:(.+)/).filter(Boolean);
+  const flag=credForce.dataset.force==="1";
+  S._credReturn={type,id:id||"",fromDetail:credFromDetail()};
+  credForce.disabled=true;
+  try{
+   await invokeFn("account-admin",{action:"set_must_change",account_id:credForce.dataset.accountId,must_change_password:flag});
+   await afterCredChange(type,id);
+   toast(flag?"Force change ON — popup on their next login ✓":"Force change OFF");
+  }catch(err){reportErr(err);credForce.disabled=false}
+  return;
+ }
+ const bulkBtn=e.target.closest("[data-bulk-logins]");if(bulkBtn){
+  if(!confirm("Create default logins for all live/active members without one?\n\nUsername: fullname@last4phone · Password: fullname+first4phone\nEach member sets their own on first login. Expired members are skipped."))return;
+  bulkBtn.disabled=true;
+  const progress=$("bulkProgress");
+  let created=0,collisions=0,failed=0,invalid=0,notActive=0,guard=0;
+  try{
+   for(;;){
+    if(++guard>60)throw new Error("Too many chunks — tap again to continue (safe to resume).");
+    let r=null,lastErr=null;
+    for(let attempt=0;attempt<3&&!r;attempt++){
+     try{r=await invokeFn("account-admin",{action:"bulk_member_logins",limit:40})}
+     catch(err){lastErr=err;await new Promise(res=>setTimeout(res,1200))}
+    }
+    if(!r)throw lastErr||new Error("Bulk create failed — tap again to resume.");
+    created+=r.created||0;collisions+=r.collisions||0;failed+=r.failed||0;
+    invalid=r.skipped_invalid_phone||0;notActive=r.skipped_not_active||0;
+    if(progress)progress.textContent=`Creating logins… ${created} created · ${r.remaining_eligible||0} remaining`;
+    bulkBtn.textContent=`Creating… ${created} done`;
+    if(!r.remaining_eligible)break;
+    if(!r.created&&r.failed)throw new Error("Some logins failed ("+(r.failed_codes||[]).join(", ")+"). Tap again to retry.");
+   }
+   clearMemberCreds();
+   await loadAll(false);render();
+   toast(`Bulk logins done ✓ ${created} created · ${collisions} username collisions suffixed · ${invalid} invalid phone skipped · ${notActive} expired skipped`);
+  }catch(err){
+   reportErr(err);
+   if(progress)progress.textContent=`Stopped after ${created} created. Tap the button again to resume — existing logins are skipped.`;
+   bulkBtn.disabled=false;bulkBtn.textContent="Resume creating member logins";
+  }
   return;
  }
  const credCopyUser=e.target.closest("[data-cred-copy-user]");if(credCopyUser){
@@ -1716,6 +2058,42 @@ document.addEventListener("submit",async e=>{
   }catch(err){reportErr(err)}finally{btn.disabled=false;btn.textContent="Create owner login"}
   return;
  }
+ if(e.target.id==="setUsernameForm"){e.preventDefault();
+  const form=e.target,v=Object.fromEntries(new FormData(form).entries()),btn=form.querySelector('[type="submit"]');
+  btn.disabled=true;btn.textContent="Saving…";
+  try{
+   const username=String(v.username||"").trim().toLowerCase();
+   await invokeFn("account-admin",{action:"set_username",account_id:v.account_id,username});
+   closeModal();await afterCredChange(v.rec_type,v.rec_id);
+   toast("Username saved ✓ New username: "+username);
+  }catch(err){reportErr(err);btn.disabled=false;btn.textContent="Save username"}
+  return;
+ }
+ if(e.target.id==="setPasswordForm"){e.preventDefault();
+  const form=e.target,v=Object.fromEntries(new FormData(form).entries()),btn=form.querySelector('[type="submit"]');
+  btn.disabled=true;btn.textContent="Setting…";
+  try{
+   await invokeFn("account-admin",{action:"reset_password",account_id:v.account_id,
+    password:String(v.password||""),must_change_password:!!form.elements.must_change.checked});
+   closeModal();await afterCredChange(v.rec_type,v.rec_id,true);
+   toast("Password set ✓ View it on the card anytime");
+  }catch(err){reportErr(err);btn.disabled=false;btn.textContent="Set password"}
+  return;
+ }
+ if(e.target.id==="regenDefaultForm"){e.preventDefault();
+  const form=e.target,v=Object.fromEntries(new FormData(form).entries()),btn=form.querySelector('[type="submit"]');
+  btn.disabled=true;btn.textContent="Working…";
+  try{
+   const r=await invokeFn("account-admin",{action:"regenerate_default",
+    [v.rec_type==="staff"?"staff_id":"member_id"]:v.rec_id});
+   closeModal();
+   // Refresh member/staff user_id linkage too.
+   await loadAll(false);
+   await afterCredChange(v.rec_type,v.rec_id,true);
+   toast((r?.created?"Default login created ✓ Username: ":"Default login regenerated ✓ Username: ")+(r?.username||""));
+  }catch(err){reportErr(err);btn.disabled=false;btn.textContent="Try again"}
+  return;
+ }
  if(e.target.id==="resetAccountPasswordForm"){e.preventDefault();
   const form=e.target,v=Object.fromEntries(new FormData(form).entries()),btn=form.querySelector('[type="submit"]');
   btn.disabled=true;btn.textContent="Resetting…";
@@ -1724,6 +2102,41 @@ document.addEventListener("submit",async e=>{
    clearMemberCreds();
    closeModal();toast("Password reset ✓ — share the new password with the account holder");
   }catch(err){reportErr(err);btn.disabled=false;btn.textContent="Reset password"}
+  return;
+ }
+ if(e.target.id==="firstLoginForm"){e.preventDefault();
+  const form=e.target,v=Object.fromEntries(new FormData(form).entries()),btn=$("firstLoginBtn"),errBox=$("firstLoginError");
+  const username=String(v.username||"").trim().toLowerCase(),password=String(v.password||""),confirm=String(v.confirm||"");
+  const fail=msg=>{errBox.textContent=msg;errBox.classList.remove("hidden");btn.disabled=false;btn.textContent="Save & enter my dashboard"};
+  errBox.classList.add("hidden");
+  if(password!==confirm)return fail("Passwords do not match. Type the same password twice.");
+  btn.disabled=true;btn.textContent="Saving your login…";
+  try{
+   const done=await invokeFn("account-admin",{action:"complete_first_login",username,password});
+   if(done?.access_token&&done?.refresh_token){
+    const {error:sessionError}=await sb.auth.setSession({access_token:done.access_token,refresh_token:done.refresh_token});
+    if(sessionError)throw await sessionExpired();
+   }else if(done?.session_expired){throw await sessionExpired()}
+   S.username=done?.username||username;
+   S.mustChangePassword=false;
+   stashLoginContext({gym:S.gym,username:S.username,role:S.role,must_change_password:false});
+   S.page="overview";
+   await loadAll(false);render();
+   toast("Your login is set ✓ Welcome to your dashboard");
+  }catch(err){if(!err?.sessionExpired)fail(err.message||"Could not save. Please try again.")}
+  return;
+ }
+ if(e.target.id==="changeUsernameForm"){e.preventDefault();
+  const form=e.target,v=Object.fromEntries(new FormData(form).entries()),btn=form.querySelector('[type="submit"]');
+  btn.disabled=true;btn.textContent="Changing username…";
+  try{
+   const username=String(v.username||"").trim().toLowerCase();
+   const done=await invokeFn("account-admin",{action:"change_own_username",username,current_password:String(v.current_password||"")});
+   S.username=done?.username||username;
+   const ctx=readLoginContext();if(ctx)stashLoginContext({...ctx,username:S.username});
+   await sb.auth.refreshSession().catch(()=>null);
+   form.reset();render();toast("Username changed ✓ Use "+S.username+" from your next login");
+  }catch(err){reportErr(err)}finally{btn.disabled=false;btn.textContent="Change my username"}
   return;
  }
  if(e.target.id==="changeOwnPasswordForm"){e.preventDefault();
@@ -1891,6 +2304,7 @@ async function loadAll(show=true){
  if(errors.length){$("setupBanner").innerHTML="<b>Database setup incomplete.</b> Run <code>supabase/schema.sql</code> in Supabase SQL Editor, then sign in again.<br>"+esc(errors.join(" · "));
   $("setupBanner").classList.remove("hidden")}else $("setupBanner").classList.add("hidden");
  if(S.data.settings?.gym_name&&S.gym)S.gym={...S.gym,name:S.data.settings.gym_name};
+ if((S.role==="member"&&myMember())||(S.role==="staff"&&myStaff()))S.mustCompleteProfile=false;
  if(show)render();
 }
 async function enterApp(){
@@ -1951,7 +2365,18 @@ async function init(){
  S.mustChangePassword=meta.must_change_password===true||profile?.must_change_password===true||(meta.must_change_password===undefined&&profile?.must_change_password===undefined&&ctx.must_change_password===true);
  S.page=isSuper()&&!S.gym?.id?"global":"overview";
  S.mustCompleteProfile=!!profile&&!profile.profile_completed&&!isOwner();
- await enterApp();await loadAll();
+ // Re-check login state server-side on every open: a forced first-login
+ // change (bulk/default/reset) must show the popup even after the PWA
+ // was closed (sessionStorage is gone) or the owner toggled it later.
+ try{
+  const state=await invokeFn("account-admin",{action:"my_login_state"});
+  if(state?.username)S.username=state.username;
+  if(state?.role)S.role=state.role;
+  S.mustChangePassword=state?.must_change_password===true;
+  stashLoginContext({gym:S.gym,username:S.username,role:S.role,must_change_password:S.mustChangePassword});
+ }catch(_){/* keep metadata/context values */}
+ await enterApp();
+ if(!S.mustChangePassword)await loadAll();
 }
 $("passwordLoginForm").addEventListener("submit",async e=>{
  e.preventDefault();
@@ -2166,7 +2591,54 @@ function pageDashboardGGMS(){
   <span class="dash-date">${now.toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"})}</span>
   <span class="dash-strip-btns"><button class="btn small" data-nav="whatsapp">✉ Messages ${d.waMessages.filter(x=>x.status==="queued").length?`<b class="strip-badge">${d.waMessages.filter(x=>x.status==="queued").length}</b>`:""}</button>
   <button class="btn small" data-nav="notices">🔔 Updates ${d.notices.length?`<b class="strip-badge">${d.notices.length}</b>`:""}</button></span></div>`;
- const collapsed=S.ui.dashCollapsed||{};
+ // GGMS report groups start collapsed: cockpit first, full dashboard
+ // expandable below (Expand all / tap a group).
+ const collapsed=S.ui.dashCollapsed||(S.ui.dashCollapsed=Object.fromEntries(groups.map(([title])=>[groupSlug(title),1])));
+
+ // ---- Owner cockpit: precise today numbers + who to call/collect ----
+ const todayColl=collection(d.payments.filter(x=>x.paid_on===t));
+ const dueList=ms.map(m=>({m,amount:pendingOf(m)})).filter(x=>x.amount>0).sort((a,b)=>b.amount-a.amount);
+ const expToday=ms.filter(m=>daysLeft(m.expiry_date)===0);
+ const exp7=ms.filter(m=>{const x=daysLeft(m.expiry_date);return x!==null&&x>=0&&x<=7})
+  .sort((a,b)=>String(a.expiry_date).localeCompare(String(b.expiry_date)));
+ const checkedToday=d.attendance.filter(a=>a.checkin_date===t);
+ const newEnq=d.leads.filter(l=>String(l.created_at||"").slice(0,10)===t);
+ const followDue=d.leads.filter(l=>!["Converted","Lost","Uninterested"].includes(l.status)&&l.follow_up_date&&l.follow_up_date<=t)
+  .sort((a,b)=>String(a.follow_up_date).localeCompare(String(b.follow_up_date)));
+ const waQueued=d.waMessages.filter(x=>x.status==="queued").length;
+ const staffPresent=d.staffAttendance.filter(a=>a.attendance_date===t&&!a.checked_out_at).length;
+ const tile=(label,value,note,page,cls)=>`<button type="button" class="cockpit-tile ${cls||""}" data-nav="${page}"><small>${label}</small><strong>${value}</strong><em>${note}</em></button>`;
+ const actionRows=[
+  ...dueList.slice(0,3).map(({m,amount})=>item("💰 Collect "+money(amount)+" — "+esc(m.name),
+   esc(m.phone)+" · "+planName(m)+" · due amount",
+   `<button class="btn small primary" data-add="payment" data-member="${m.id}">Collect</button><a class="btn small" href="tel:${esc(m.phone)}">Call</a>`,
+   '<span class="pill warn">Due</span>')),
+  ...exp7.slice(0,3).map(m=>item("⏳ Renew — "+esc(m.name),
+   esc(m.phone)+" · "+planName(m)+" · expires "+fmtD(m.expiry_date),
+   `<button class="btn small primary" data-renew="${m.id}">Renew</button><a class="btn small" target="_blank" rel="noopener" href="${waLink(m.phone,"Hi "+m.name+", your membership expires on "+fmtD(m.expiry_date)+". Please contact "+(S.data.settings.gym_name||"7DaysFitness")+" for renewal.")}">WhatsApp</a>`,
+   expiryPill(m))),
+  ...followDue.slice(0,2).map(l=>item("📞 Follow up — "+esc(l.name),
+   esc(l.phone)+" · "+esc(l.interest||"Enquiry")+" · due "+fmtD(l.follow_up_date),
+   `<a class="btn small primary" href="tel:${esc(l.phone)}">Call</a><button class="btn small" data-nav="leads">Open</button>`,
+   statusPill(l.status)))
+ ];
+ const cockpit=`<section class="cockpit">
+  <div class="cockpit-head"><h2>🎯 Today cockpit</h2><span>${new Date(t+"T00:00:00").toLocaleDateString("en-IN",{weekday:"long",day:"numeric",month:"short"})}</span></div>
+  <div class="cockpit-grid">
+   ${tile("Today collection",money(todayColl),d.payments.filter(x=>x.paid_on===t).length+" payments today","payments","good")}
+   ${tile("Due to collect",money(totalPending()),dueList.length+" members with dues","payments","warn")}
+   ${tile("Expiring today",expToday.length,"Renew these first","members",expToday.length?"bad":"")}
+   ${tile("Expiring in 7 days",exp7.length,"Renewal pipeline","members","warn")}
+   ${tile("Checked in today",checkedToday.length,checkedToday.filter(a=>!a.checked_out_at).length+" inside now","checkin","good")}
+   ${tile("New enquiries",newEnq.length,followDue.length+" follow-ups due","leads","")}
+   ${tile("WhatsApp queue",waQueued,waQueued?"Messages waiting":"Queue clear","whatsapp",waQueued?"warn":"good")}
+   ${tile("Staff present",staffPresent+" / "+d.staff.length,"On duty now","staff","")}
+  </div>
+  <div class="cockpit-actions">
+   <h3>Who to call / collect now</h3>
+   <div class="list">${actionRows.join("")||empty("Nothing urgent — no dues, no expiries this week, no follow-ups due. 🎉")}</div>
+  </div>
+ </section>`;
  const months6=[...Array(6)].map((_,i)=>{const n=new Date(),tot=n.getFullYear()*12+n.getMonth()-(5-i);return Math.floor(tot/12)+"-"+String(tot%12+1).padStart(2,"0")});
  const chartRows=months6.map(k=>({k,label:new Date(k+"-02T00:00:00").toLocaleDateString("en-IN",{month:"short"}),
   coll:collection(d.payments.filter(p=>(p.paid_on||"").slice(0,7)===k)),
@@ -2191,7 +2663,7 @@ function pageDashboardGGMS(){
   <h3 class="section-title">Members — Live vs Expired</h3>
   <div class="donut-wrap"><div class="donut" style="background:conic-gradient(#12a06e 0 ${livePct}%,#e0654f ${livePct}% 100%)"><span>${livePct}%<small>live</small></span></div>
   <div class="donut-legend"><p><i class="dot-live"></i> Live — <b>${live}</b></p><p><i class="dot-exp"></i> Expired — <b>${expiredN}</b></p><p class="muted">Total ${ms.length} members</p></div></div></div>`:"";
- return headHtml+clockStrip+`<div class="stats dash-kpis">
+ return headHtml+clockStrip+cockpit+`<div class="stats dash-kpis">
   ${stat("Live Memberships",live,ms.length?Math.round(live*100/ms.length)+"% of "+ms.length+" total members":"No members yet","navy")}
   ${stat("Collection Month",money(collMonth),pct(collMonth,collSame),"navy")}
   ${stat("Joining Month",joinMonth,pct(joinMonth,joinSame),"navy")}
@@ -3066,6 +3538,13 @@ function pageMyProfile(){
     <label class="field wide"><span>Profile photo</span><input name="photo_file" type="file" accept="image/*">
      <small class="muted">Optional · stored compressed in your profile (initials shown if no photo).</small></label>
     <div class="form-actions"><button class="btn primary" type="submit">Save my profile</button></div>
+   </form></div>
+   <div class="card"><div class="card-head"><div><h2>Change username</h2>
+    <p>Current username: <b>${esc(S.username||"—")}</b> · Gym ID: <b>${esc(S.gym?.code||"")}</b></p></div></div>
+   <form id="changeUsernameForm" class="form-grid">
+    <label class="field"><span>New username</span><input name="username" required minlength="3" maxlength="64" autocomplete="username" value="${esc(S.username||"")}"></label>
+    <label class="field"><span>Current password</span><input name="current_password" type="password" required autocomplete="current-password"></label>
+    <div class="form-actions"><button class="btn primary" type="submit">Change my username</button></div>
    </form></div>
    <div class="card"><div class="card-head"><div><h2>Change password</h2></div></div>
    <form id="changeOwnPasswordForm" class="form-grid">
