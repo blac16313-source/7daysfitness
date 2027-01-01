@@ -2472,6 +2472,8 @@ function printTable(title,cols,rows,foot,mode){
 function dashGroups(){
  const d=S.data,t=today(),ms=liveMembers();
  const exp=n=>ms.filter(m=>{const x=daysLeft(m.expiry_date);return x!==null&&x>=0&&x<=n}).length;
+ const expRange=(lo,hi)=>ms.filter(m=>{const x=daysLeft(m.expiry_date);return x!==null&&x>=lo&&x<=hi}).length;
+ const expiredTotal=ms.filter(m=>isExpired(m)).length;
  const coll=(from,to)=>collection(d.payments.filter(p=>p.paid_on>=from&&p.paid_on<=to));
  const expn=(from,to)=>sumBy(d.expenses.filter(x=>x.expense_date>=from&&x.expense_date<=to),x=>x.amount);
  const joined=(from,to)=>ms.filter(m=>(m.join_date||"")>=from&&(m.join_date||"")<=to).length;
@@ -2485,15 +2487,15 @@ function dashGroups(){
  return [
   ["All Report",[
    card("Total Members",ms.length,"members"),card("Live Memberships",ms.filter(isActiveMember).length,"members","live"),
-   card("Total Collection",money(coll(yStart,t)),"ggmsreports","collection-all"),card("Total Joining",joined(yStart,t),"ggmsreports","joined"),
+   card("Total Collection",money(collection(d.payments)),"ggmsreports","collection-all"),card("Total Joining",ms.length,"ggmsreports","joined"),
    card("Gym Due Amount",money(totalPending()),"ggmsreports","due"),card("Total Enquiries",d.leads.length,"leads"),
    card("Checked In Today",d.attendance.filter(a=>a.checkin_date===t).length,"checkin"),
    card("Birthday Today",bday,"ggmsreports","today-events"),card("Anniversary Today",anniv,"ggmsreports","today-events"),
-   card("Irregular Members",irregular,"ggmsreports","irregular"),card("Members Left",left(yStart,t),"ggmsreports","left"),
-   card("PT / GroupX Members",ms.filter(m=>["PT","GroupX"].includes(m.category)).length,"members","PT")]],
+   card("Irregular Members",irregular,"ggmsreports","irregular"),card("Members Left",expiredTotal,"ggmsreports","left"),
+   card("PT / GroupX Members",ms.filter(m=>["PT","GroupX"].includes(m.category)&&isActiveMember(m)).length,"members","PT")]],
   ["Expiring Membership",[
-   card("Expiring Today",exp(0),"members","live"),card("Expiring 1–7 Days",exp(7),"ggmsreports","expired"),
-   card("Expiring 1–30 Days",exp(30),"ggmsreports","expired")]],
+   card("Expiring Today",exp(0),"members","live"),card("Expiring 1–7 Days",expRange(1,7),"ggmsreports","expired"),
+   card("Expiring 1–30 Days",expRange(1,30),"ggmsreports","expired")]],
   ["Collection Report",[
    card("Today Collection",money(coll(t,t)),"ggmsreports","collection"),card("Week Collection",money(coll(wStart,t)),"ggmsreports","collection"),
    card("Month Collection",money(coll(mStart,t)),"ggmsreports","collection"),card("Year Collection",money(coll(yStart,t)),"ggmsreports","collection-all")]],
@@ -2514,7 +2516,7 @@ function dashGroups(){
    card("Due Reminder 1–3 Days",ms.filter(m=>{const x=daysLeft(m.expiry_date);return x!==null&&x>=1&&x<=3}).length,"notifications"),
    card("Due Reminder 4–7 Days",ms.filter(m=>{const x=daysLeft(m.expiry_date);return x!==null&&x>=4&&x<=7}).length,"notifications"),
    card("Due Reminder 8–30 Days",ms.filter(m=>{const x=daysLeft(m.expiry_date);return x!==null&&x>=8&&x<=30}).length,"notifications"),
-   card("Due Amount",money(totalPending()),"ggmsreports","due"),
+   card("Due Amount",ms.filter(m=>pendingOf(m)>0).length,"ggmsreports","due"),
    card("Delayed Followups",d.leads.filter(l=>l.follow_up_date&&l.follow_up_date<t&&!["Converted","Lost","Uninterested"].includes(l.status)).length,"leads","delayed"),
    card("Fresh Followups",d.leads.filter(l=>l.status==="New").length,"leads")]],
   ["Extra",[
@@ -2553,7 +2555,7 @@ function pageDashboardGGMS(){
  const lastMStart=addDays(mStart,-1).slice(0,8)+"01",lastMEnd=addDays(mStart,-1);
  const collMonth=collection(d.payments.filter(p=>p.paid_on>=mStart&&p.paid_on<=t));
  const collLast=collection(d.payments.filter(p=>p.paid_on>=lastMStart&&p.paid_on<=lastMEnd));
- const joinMonth=ms.filter(m=>(m.join_date||"")>=mStart).length;
+ const joinMonth=ms.filter(m=>(m.join_date||"")>=mStart&&(m.join_date||"")<=t).length;
  const live=ms.filter(isActiveMember).length;
  const headHtml=head("Dashboard","Collections, attendance, leads and expiring memberships — live from your gym data.",
   `<div class="row"><button class="btn" data-ggms-tab="dashTab:overview">Overview</button>
@@ -2667,7 +2669,7 @@ function pageDashboardGGMS(){
   ${stat("Live Memberships",live,ms.length?Math.round(live*100/ms.length)+"% of "+ms.length+" total members":"No members yet","navy")}
   ${stat("Collection Month",money(collMonth),pct(collMonth,collSame),"navy")}
   ${stat("Joining Month",joinMonth,pct(joinMonth,joinSame),"navy")}
-  ${stat("Expiring 1–7 Days",ms.filter(m=>{const x=daysLeft(m.expiry_date);return x!==null&&x>=0&&x<=7}).length,ms.filter(m=>daysLeft(m.expiry_date)===0).length+" expiring today","navy")}
+  ${stat("Expiring 1–7 Days",ms.filter(m=>{const x=daysLeft(m.expiry_date);return x!==null&&x>=1&&x<=7}).length,ms.filter(m=>daysLeft(m.expiry_date)===0).length+" expiring today","navy")}
   ${stat("Gym Due Amount",money(totalPending()),dueMembers+" members with dues","navy")}
   </div>
   <div class="dash-controls"><button class="btn small ${S.ui.dashCharts?"primary":""}" data-dash-charts>📊 Charts</button>

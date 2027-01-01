@@ -5,9 +5,9 @@
    updating the app never signs anyone out or clears saved session data.
    Bump VERSION (and the ?v= asset refs in app/index.html) on every release
    that changes shell assets, so old caches are dropped on activate. */
-const VERSION = 'v20261231-profiles1';
+const VERSION = 'v20270101-audit1';
 const CACHE = '7daysfitness-app-' + VERSION;
-const ASSET_V = '20261231profiles1';
+const ASSET_V = '20270101audit1';
 
 /* Core shell: install fails (and the previous worker keeps serving) if any
    of these cannot be fetched, rather than activating a broken shell.
