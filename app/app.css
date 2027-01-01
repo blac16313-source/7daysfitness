@@ -1786,3 +1786,15 @@ body.first-login-lock .content{padding:0!important;max-width:none!important}
 .bulk-card{border:2px solid #bfe3cf;background:linear-gradient(120deg,#effaf2,#fffdf8 65%)}
 .bulk-card code{background:#e9f7df;border-radius:6px;padding:1px 6px;font-weight:700}
 #bulkProgress{font-weight:700;color:#0a5a3f;min-height:18px}
+
+/* Member details completion */
+.details-banner{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;
+ background:linear-gradient(135deg,#fff7e6,#ffe9c7);border:1px solid #f0cf9a;border-radius:16px;
+ padding:14px 16px;margin:14px 0;color:#5b3d10}
+.details-banner-main{display:flex;flex-direction:column;gap:4px;flex:1;min-width:220px}
+.details-banner-main span{font-size:13px}
+.details-track{display:block;height:8px;background:rgba(0,0,0,.12);border-radius:99px;overflow:hidden;margin-top:6px}
+.details-track i{display:block;height:100%;background:linear-gradient(90deg,#e8a33d,#12a06e);border-radius:99px}
+.details-progress{display:flex;flex-direction:column;gap:2px;font-size:13px;font-weight:600;margin:10px 0}
+.details-card{max-height:92vh;overflow:auto}
+.pill.warn{background:#fdeeda;color:#9a5a12}

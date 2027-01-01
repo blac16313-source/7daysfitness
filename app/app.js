@@ -7,7 +7,7 @@ const addDays=(d,n)=>{const x=new Date(d+"T00:00:00");x.setDate(x.getDate()+n);r
 const daysLeft=d=>d?Math.ceil((new Date(d+"T00:00:00")-new Date(today()+"T00:00:00"))/864e5):null;
 const fmtD=d=>d?new Date(d+"T00:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"}):"—";
 const DAYS=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
-let S={user:null,profile:null,role:"member",gym:null,username:null,mustChangePassword:false,accounts:[],accountsError:"",memberCreds:null,memberCredsError:"",memberCredsLoading:false,revealedCreds:{},staffCreds:null,staffCredsError:"",staffCredsLoading:false,gyms:[],gymsError:"",page:"overview",search:"",prefill:{},mustCompleteProfile:false,
+let S={user:null,profile:null,role:"member",gym:null,username:null,mustChangePassword:false,accounts:[],accountsError:"",memberCreds:null,memberCredsError:"",memberCredsLoading:false,revealedCreds:{},staffCreds:null,staffCredsError:"",staffCredsLoading:false,gyms:[],gymsError:"",page:"overview",search:"",prefill:{},mustCompleteProfile:false,detailsFormOpen:false,
  data:{members:[],staff:[],people:[],directory:[],plans:[],payments:[],attendance:[],classes:[],bookings:[],leads:[],notices:[],tasks:[],events:[],notifications:[],staffAttendance:[],salaryPayments:[],expenses:[],inventoryItems:[],posSales:[],posSaleItems:[],workoutPlans:[],dietPlans:[],bodyMeasurements:[],progressPhotos:[],freezeRequests:[],dietTemplates:[],workoutTemplates:[],gymEvents:[],offersGallery:[],feedback:[],inventoryPurchases:[],communicationLog:[],classCategories:[],waTemplates:[],waRules:[],waMessages:[],waStatus:null,settings:{gym_name:"7DaysFitness",show_management_menu:true},websiteTrainers:[]}};
 const isSuper=()=>S.role==="super_admin", isOwner=()=>["owner","super_admin"].includes(S.role), isStaff=()=>["owner","staff","super_admin"].includes(S.role);
 const roleText=r=>String(r||"member").replace(/_/g," ").toUpperCase();
@@ -209,8 +209,28 @@ function stashLoginContext(ctx){try{sessionStorage.setItem("7df_login_context",J
 function readLoginContext(){try{return JSON.parse(sessionStorage.getItem("7df_login_context")||"null")}catch(_){return null}}
 function clearLoginContext(){try{sessionStorage.removeItem("7df_login_context")}catch(_){}}
 S.posCart=[];
-S.ui={waTab:'queue',waFilter:'all',dashTab:'overview',memberTab:'view',memberPlan:'',memberGender:'',memberSort:'name',memberShown:50,leadTab:'view',report:'all-membership',repFrom:'',repTo:'',attDate:null,classTab:'manage',engTab:'diet',generalTab:'inventory',dietType:'All',invTab:'product',navOpen:{},attTab:'all',oldTab:'diet',dietView:'saved',workoutView:'saved',repPreset:'all',repEntries:'100',repSearch:'',memberPreset:'all',memberFrom:'',memberTo:'',memberEntries:'50',memberDue:'',offerEntries:'10',feedbackEntries:'10'};
+S.ui={waTab:'queue',waFilter:'all',dashTab:'overview',memberTab:'view',memberPlan:'',memberGender:'',memberSort:'name',memberShown:50,leadTab:'view',report:'all-membership',repFrom:'',repTo:'',attDate:null,classTab:'manage',engTab:'diet',generalTab:'inventory',dietType:'All',invTab:'product',navOpen:{},attTab:'all',oldTab:'diet',dietView:'saved',workoutView:'saved',repPreset:'all',repEntries:'100',repSearch:'',memberPreset:'all',memberFrom:'',memberTo:'',memberEntries:'50',memberDue:'',memberDetails:'',offerEntries:'10',feedbackEntries:'10'};
 const myMember=()=>S.data.members.find(m=>m.user_id===S.user?.id)||null;
+// Member details completion: 5 core fields (email optional, not counted).
+const DETAILS_FIELDS=[["photo_url","Photo"],["address","Address"],["date_of_birth","Date of birth"],["gender","Gender"],["emergency","Emergency contact"]];
+function memberDetailsStatus(m){
+ if(!m)return{done:0,total:5,pct:0,missing:DETAILS_FIELDS.map(f=>f[1]),complete:false};
+ const has={photo_url:!!m.photo_url,address:!!String(m.address||"").trim(),
+  date_of_birth:!!m.date_of_birth,gender:!!String(m.gender||"").trim(),
+  emergency:!!(String(m.emergency_name||"").trim()&&String(m.emergency_phone||"").trim())};
+ const missing=DETAILS_FIELDS.filter(f=>!has[f[0]]).map(f=>f[1]);
+ const done=5-missing.length;
+ return{done,total:5,pct:Math.round(done*100/5),missing,complete:done===5};
+}
+const detailsSkipKey=()=>"7df_details_skipped_"+(S.user?.id||"");
+function detailsBannerHtml(m){
+ const st=memberDetailsStatus(m);if(st.complete)return"";
+ return `<div class="details-banner" role="status">
+  <div class="details-banner-main"><strong>📝 Complete your details — ${st.pct}% done</strong>
+  <span>Missing: ${esc(st.missing.join(", "))}. Fill these so the gym can reach you and wish you on your birthday.</span>
+  <span class="details-track"><i style="width:${st.pct}%"></i></span></div>
+  <button class="btn primary" type="button" data-open-details>Complete now</button></div>`;
+}
 const memberName=id=>S.data.members.find(m=>m.id===id)?.name||"Member";
 const staffName=id=>(S.data.staff.find(s=>s.id===id)||S.data.directory.find(s=>s.id===id))?.name||"—";
 const PERMS=[["can_manage_enquiries","Enquiries & CRM"],["can_manage_members","Members directory"],["can_collect_fees","Fee collection & receipts"],["can_scan_attendance","QR gate scanner & attendance logs"],["can_override_attendance","Override expired/frozen entry"],["can_assign_plans","Workout & diet builder"],["can_use_pos","Supplement store & POS"],["classes","Classes & bookings"],["notices","Notices"],["notifications","Expiry reminders"],["tasks","Assigned tasks"],["can_view_financials","Financial reports & cash flow (sensitive)"],["can_view_salary","View own salary details (sensitive)"],["website","Website editor"]];
@@ -516,6 +536,7 @@ function pageOverview(){
      </div></div></div>
    <div class="qr-box profile-qr">${qrSVG(m,132)}<small>${esc(memberCode(m))} · Entry QR</small></div>
   </div>
+  ${detailsBannerHtml(m)}
   <div class="stats dash-kpis">
    ${stat("Days left",dl===null?"—":Math.max(0,dl),"Till "+fmtD(m.expiry_date),"navy")}
    ${stat("Due amount",money(due),due?"Please pay at front desk":"No outstanding dues","navy")}
@@ -1354,6 +1375,35 @@ function pageChangePassword(){
    <button class="btn small first-login-logout" type="button" data-first-logout>Log out instead</button>
   </div></div>`;
 }
+function pageDetailsForm(){
+ const m=myMember(),p=S.profile||{};
+ const rec=m||{},st=memberDetailsStatus(m);
+ const val=(a,b)=>esc(rec[a]||p[b||a]||"");
+ return `<div class="first-login-backdrop"><div class="first-login-card details-card" role="dialog" aria-modal="true" aria-label="Complete your details">
+  <div class="brand"><div class="brand-icon">7</div><div><strong>${esc(S.data.settings.gym_name||S.gym?.name||"7DaysFitness")}</strong><small>GYM MANAGEMENT</small></div></div>
+  <h2>Complete your details 📝</h2>
+  <p class="muted">One minute only. These details help the gym reach you in an emergency and wish you on your birthday.</p>
+  <div class="details-progress"><span>Profile ${st.pct}% complete</span><span class="details-track"><i style="width:${st.pct}%"></i></span></div>
+  <form id="detailsForm" class="form-grid">
+   <label class="field wide"><span>Profile photo</span>
+    <span class="row" style="align-items:center">${memberAvatar({name:rec.name||p.full_name||"You",photo_url:rec.photo_url||p.photo_url},56)}
+    <input name="photo_file" type="file" accept="image/*"></span>
+    <small class="muted">Compressed automatically before saving.</small></label>
+   <label class="field"><span>Date of birth</span><input name="date_of_birth" type="date" max="${today()}" value="${val("date_of_birth")}"></label>
+   <label class="field"><span>Gender</span><select name="gender">
+    <option value="">Select</option>
+    ${["Female","Male","Other","Prefer not to say"].map(g=>`<option ${ (rec.gender||p.gender)===g?"selected":""}>${g}</option>`).join("")}</select></label>
+   <label class="field"><span>Emergency contact name</span><input name="emergency_name" maxlength="90" value="${val("emergency_name")}" placeholder="Family member name"></label>
+   <label class="field"><span>Emergency contact phone</span><input name="emergency_phone" type="tel" maxlength="20" value="${val("emergency_phone")}" placeholder="Mobile number"></label>
+   <label class="field wide"><span>Address</span><textarea name="address" rows="2" maxlength="300" placeholder="Area / city">${val("address")}</textarea></label>
+   <label class="field wide"><span>Email (optional)</span><input name="contact_email" type="email" maxlength="120" value="${esc(rec.email||p.contact_email||"")}" placeholder="you@example.com"></label>
+   <p class="error hidden wide" id="detailsError"></p>
+   <div class="form-actions">
+    <button class="btn primary big" type="submit" id="detailsBtn">Save my details</button>
+    <button class="btn" type="button" data-skip-details>Skip for now</button>
+   </div>
+  </form></div></div>`;
+}
 const PAGES={overview:pageOverview,training:pageTraining,store:pageStore,people:pageAccounts,accounts:pageAccounts,global:pageGlobal,checkin:pageCheckin,members:pageMembers,staff:pageStaff,memberships:pagePlans,payments:pagePayments,classes:pageClasses,leads:pageLeads,notices:pageNotices,tasks:pageTasks,reports:pageReports,website:pageWebsite,settings:pageSettings,attendance:pageAttendance,notifications:pageNotifications,staffprofile:pageStaffProfile,profile:pageProfile};
 function render(){
  document.body.classList.toggle("first-login-lock",!!S.mustChangePassword);
@@ -1362,6 +1412,10 @@ function render(){
   content.innerHTML=pageChangePassword();void content.offsetWidth;content.classList.add("page-enter");
   const u=content.querySelector('[name="username"]');if(u){u.focus();u.setSelectionRange(u.value.length,u.value.length)}
   return;
+ }
+ if(S.detailsFormOpen&&S.role==="member"&&!S.mustChangePassword){
+  renderNav();const content=$("content");content.dataset.page="details-form";content.classList.remove("page-enter");
+  content.innerHTML=pageDetailsForm();void content.offsetWidth;content.classList.add("page-enter");return;
  }
  if(S.mustCompleteProfile){
   renderNav();const content=$("content");content.dataset.page="profile-setup";content.classList.remove("page-enter");
@@ -1400,6 +1454,7 @@ function memberDetail(id){
   <div class="profile-fact"><span>Pending due</span><strong>${money(pendingOf(m))}</strong></div>
   <div class="profile-fact"><span>Status</span><strong>${esc(m.status||"—")}</strong></div>
  </div>
+ <div class="details-progress" style="margin:10px 0"><span>Details ${memberDetailsStatus(m).pct}% complete${memberDetailsStatus(m).complete?"":" · missing "+esc(memberDetailsStatus(m).missing.join(", "))}</span><span class="details-track"><i style="width:${memberDetailsStatus(m).pct}%"></i></span></div>
  ${isOwner()?`<div class="profile-creds">${credentialHtml(m)}</div>`:""}
  <div class="row" style="margin:14px 0">
   <button class="btn primary small" data-renew="${m.id}">Renew membership</button>
@@ -1783,6 +1838,14 @@ document.addEventListener("click",async e=>{
   try{await sb.auth.signOut()}catch(_){}
   location.reload();return;
  }
+ if(e.target.closest("[data-open-details]")){S.detailsFormOpen=true;render();window.scrollTo(0,0);return}
+ if(e.target.closest("[data-skip-details]")){
+  try{localStorage.setItem(detailsSkipKey(),"1")}catch(_){}
+  S.detailsFormOpen=false;S.page="overview";render();
+  toast("Skipped — complete your details anytime from your dashboard");return}
+ if(e.target.closest("[data-incomplete-members]")){
+  S.ui.memberTab="live";S.ui.memberDetails="incomplete";S.ui.memberShown=50;
+  S.page="members";S.search="";render();window.scrollTo(0,0);return}
  const parseCredKey=key=>key.startsWith("staff:")?{type:"staff",id:key.slice(6)}:{type:"member",id:key};
  const credReveal=e.target.closest("[data-cred-reveal]");if(credReveal){
   const {type,id}=parseCredKey(credReveal.dataset.credReveal);
@@ -2121,7 +2184,10 @@ document.addEventListener("submit",async e=>{
    S.mustChangePassword=false;
    stashLoginContext({gym:S.gym,username:S.username,role:S.role,must_change_password:false});
    S.page="overview";
-   await loadAll(false);render();
+   await loadAll(false);
+   const me=myMember();
+   if(S.role==="member"&&me&&!memberDetailsStatus(me).complete)S.detailsFormOpen=true;
+   render();
    toast("Your login is set ✓ Welcome to your dashboard");
   }catch(err){if(!err?.sessionExpired)fail(err.message||"Could not save. Please try again.")}
   return;
@@ -2163,6 +2229,27 @@ document.addEventListener("submit",async e=>{
    S.data.settings=await saveSettings({show_management_menu:show});
    try{localStorage.setItem("7df_show_management_menu",show?"1":"0")}catch(_){}
    render();toast(show?"Website Menu button visible ✓":"Website Menu button hidden ✓")}catch(err){alert(err.message+" — run updated supabase/schema.sql first.")}}
+ if(e.target.id==="detailsForm"){e.preventDefault();
+  const form=e.target,v=Object.fromEntries(new FormData(form).entries()),btn=$("detailsBtn"),errBox=$("detailsError");
+  const m=myMember(),p=S.profile||{};
+  btn.disabled=true;btn.textContent="Saving your details…";errBox.classList.add("hidden");
+  try{
+   const photo=await photoFromForm(form);
+   const {data,error}=await sb.rpc("update_my_profile",{
+    p_name:m?.name||p.full_name||S.username,p_phone:m?.phone||p.phone||"",
+    p_contact_email:v.contact_email||null,p_photo_url:photo||null,
+    p_date_of_birth:v.date_of_birth||null,p_gender:v.gender||null,
+    p_address:v.address||null,p_emergency_name:v.emergency_name||null,
+    p_emergency_phone:v.emergency_phone||null});
+   if(error)throw error;
+   S.profile={...S.profile,...data};
+   S.detailsFormOpen=false;S.page="overview";
+   await loadAll(false);render();
+   const st=memberDetailsStatus(myMember());
+   toast(st.complete?"Details complete ✓ Thank you!":"Details saved ✓ Profile "+st.pct+"% complete");
+  }catch(err){errBox.textContent=err.message||"Could not save. Please try again.";errBox.classList.remove("hidden");btn.disabled=false;btn.textContent="Save my details"}
+  return;
+ }
  if(e.target.id==="profileSetupForm"){e.preventDefault();
   const v=Object.fromEntries(new FormData(e.target).entries()),btn=e.target.querySelector('[type=submit]');
   btn.disabled=true;btn.textContent="Saving profile…";
@@ -2608,6 +2695,7 @@ function pageDashboardGGMS(){
  const followDue=d.leads.filter(l=>!["Converted","Lost","Uninterested"].includes(l.status)&&l.follow_up_date&&l.follow_up_date<=t)
   .sort((a,b)=>String(a.follow_up_date).localeCompare(String(b.follow_up_date)));
  const waQueued=d.waMessages.filter(x=>x.status==="queued").length;
+ const incompleteLive=ms.filter(m=>isActiveMember(m)&&!m.deleted_at&&!memberDetailsStatus(m).complete);
  const staffPresent=d.staffAttendance.filter(a=>a.attendance_date===t&&!a.checked_out_at).length;
  const tile=(label,value,note,page,cls)=>`<button type="button" class="cockpit-tile ${cls||""}" data-nav="${page}"><small>${label}</small><strong>${value}</strong><em>${note}</em></button>`;
  const actionRows=[
@@ -2635,6 +2723,7 @@ function pageDashboardGGMS(){
    ${tile("New enquiries",newEnq.length,followDue.length+" follow-ups due","leads","")}
    ${tile("WhatsApp queue",waQueued,waQueued?"Messages waiting":"Queue clear","whatsapp",waQueued?"warn":"good")}
    ${tile("Staff present",staffPresent+" / "+d.staff.length,"On duty now","staff","")}
+   <button type="button" class="cockpit-tile ${incompleteLive.length?"warn":"good"}" data-incomplete-members><small>Details incomplete</small><strong>${incompleteLive.length}</strong><em>${incompleteLive.length?"Live members · tap to fill details":"All live members complete"}</em></button>
   </div>
   <div class="cockpit-actions">
    <h3>Who to call / collect now</h3>
@@ -2712,7 +2801,7 @@ function memberRowHtml(m,showCreds){
    <td class="mt-id"><strong>${esc(memberCode(m))}</strong></td>
    <td class="mt-photo">${memberAvatar(m,44)}</td>
    <td class="mt-name"><strong>${esc(m.name)}</strong>
-    <small>${live?'<span class="pill live-pill">Live</span>':expiryPill(m)}${m.category&&m.category!=="Regular"?` <span class="pill grey">${esc(m.category)}</span>`:""}${m.is_blocked?' <span class="pill bad">Blocked</span>':""}${m.deleted_at?' <span class="pill grey">Deleted</span>':""}</small></td>
+    <small>${live?'<span class="pill live-pill">Live</span>':expiryPill(m)}${m.category&&m.category!=="Regular"?` <span class="pill grey">${esc(m.category)}</span>`:""}${m.is_blocked?' <span class="pill bad">Blocked</span>':""}${m.deleted_at?' <span class="pill grey">Deleted</span>':""}${memberDetailsStatus(m).complete?'':' <span class="pill warn">Details '+memberDetailsStatus(m).pct+'%</span>'}</small></td>
    <td class="mt-plan">${esc(planName(m))}</td>
    <td class="mt-expiry"><strong>${fmtD(m.expiry_date)}</strong><small>${expiryPill(m)}</small></td>
    <td class="mt-contact"><a href="tel:${esc(m.phone)}">${esc(m.phone||"—")}</a>${m.email?`<small>${esc(m.email)}</small>`:""}</td>
@@ -2786,6 +2875,8 @@ function pageMembersGGMS(){
   else if(mp==="due")list=list.filter(m=>pendingOf(m)>0);
   else if(mp==="custom"){if(S.ui.memberFrom)list=list.filter(m=>(m.join_date||"")>=S.ui.memberFrom);
    if(S.ui.memberTo)list=list.filter(m=>(m.join_date||"9999")<=S.ui.memberTo)}}
+ if(S.ui.memberDetails==="incomplete")list=list.filter(m=>!memberDetailsStatus(m).complete);
+ else if(S.ui.memberDetails==="complete")list=list.filter(m=>memberDetailsStatus(m).complete);
  if(S.ui.memberDue==="due")list=list.filter(m=>pendingOf(m)>0);
  else if(S.ui.memberDue==="clear")list=list.filter(m=>pendingOf(m)<=0);
  list=list.filter(m=>match(m.name,m.phone,m.email,memberCode(m),planName(m),m.status,m.category,m.address));
@@ -2824,6 +2915,8 @@ function pageMembersGGMS(){
       ${[["","All"],["due","Due pending"],["clear","No due"]].map(([v,l])=>`<option value="${v}" ${S.ui.memberDue===v?"selected":""}>${l}</option>`).join("")}</select></label>
      <label class="smart-field"><span>Sort</span><select class="search" data-ggms-change="memberSort">
       ${[["name","Name"],["expiry","Expiry"],["joined","Recently joined"],["due","Due amount"]].map(([v,l])=>`<option value="${v}" ${sort===v?"selected":""}>${l}</option>`).join("")}</select></label>
+     <label class="smart-field"><span>Details</span><select class="search" data-ggms-change="memberDetails">
+      ${[["","All"],["incomplete","Details incomplete"],["complete","Details complete"]].map(([v,l])=>`<option value="${v}" ${S.ui.memberDetails===v?"selected":""}>${l}</option>`).join("")}</select></label>
      ${entriesSelect("memberEntries",S.ui.memberEntries)}
     </div>
     <div class="smart-foot">${exportBar("members")}
@@ -3658,7 +3751,7 @@ document.addEventListener("click",async e=>{
  if(rep){S.ui.report=rep.dataset.ggmsReport;S.page="ggmsreports";render();return}
  if(e.target.closest("[data-ggms-clear-range]")){S.ui.repFrom="";S.ui.repTo="";S.ui.repPreset="all";S.ui.repSearch="";render();return}
  if(e.target.closest("[data-clear-member-filters]")){S.search="";S.ui.memberPlan="";S.ui.memberGender="";
-  S.ui.memberPreset="all";S.ui.memberFrom="";S.ui.memberTo="";S.ui.memberDue="";S.ui.memberSort="name";
+  S.ui.memberPreset="all";S.ui.memberFrom="";S.ui.memberTo="";S.ui.memberDue="";S.ui.memberDetails="";S.ui.memberSort="name";
   S.ui.memberShown=Number(S.ui.memberEntries)||50;render();return}
  const smartExp=e.target.closest("[data-smart-export]");
  if(smartExp){const [kind,mode]=smartExp.dataset.smartExport.split(":");
