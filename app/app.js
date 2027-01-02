@@ -2229,6 +2229,10 @@ document.addEventListener("submit",async e=>{
   try{
    const username=String(v.username||"").trim().toLowerCase();
    const done=await invokeFn("account-admin",{action:"change_own_username",username,current_password:String(v.current_password||"")});
+   if(done?.access_token&&done?.refresh_token){
+    const {error:sessionError}=await sb.auth.setSession({access_token:done.access_token,refresh_token:done.refresh_token});
+    if(sessionError)throw await sessionExpired();
+   }else if(done?.session_expired){throw await sessionExpired()}
    S.username=done?.username||username;
    const ctx=readLoginContext();if(ctx)stashLoginContext({...ctx,username:S.username});
    await sb.auth.refreshSession().catch(()=>null);

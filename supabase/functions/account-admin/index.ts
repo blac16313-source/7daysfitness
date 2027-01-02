@@ -659,7 +659,7 @@ Deno.serve(async (req: Request) => {
         .eq("user_id", caller.id).maybeSingle();
       const { data: account } = await admin
         .from("gym_accounts")
-        .select("id")
+        .select("id, role")
         .eq("gym_id", gymId).eq("user_id", caller.id).maybeSingle();
       if (
         await usernameClash(
@@ -669,14 +669,28 @@ Deno.serve(async (req: Request) => {
       ) {
         return json({ error: "That username is already taken in this gym. Choose another." }, 409);
       }
-      await applyUsername(admin, gym, caller.id, username);
+      const email = await applyUsername(admin, gym, caller.id, username);
       if (superAccount?.is_active) {
         await admin.from("super_admin_accounts")
           .update({ username }).eq("id", superAccount.id);
       }
-      // The owner-visible password copy is untouched: the password did
-      // not change, only the username did.
-      return json({ ok: true, username });
+      // Member/staff changing their own credentials: clear the
+      // owner-visible copy so the owner never sees stale credentials.
+      if (!superAccount?.is_active &&
+          (account?.role === "member" || account?.role === "staff")) {
+        await clearPasswordCopies(admin, caller.id);
+      }
+      // Renaming the auth email can revoke the caller's session; mint a
+      // fresh one (same password) so they stay logged in.
+      const { data: fresh } = await anon.auth.signInWithPassword({
+        email, password: currentPassword,
+      });
+      return json({
+        ok: true, username,
+        access_token: fresh?.session?.access_token ?? null,
+        refresh_token: fresh?.session?.refresh_token ?? null,
+        session_expired: !fresh?.session,
+      });
     }
 
     // Everything else: owner of the JWT gym, or super admin in that gym.
