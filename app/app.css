@@ -1798,3 +1798,11 @@ body.first-login-lock .content{padding:0!important;max-width:none!important}
 .details-progress{display:flex;flex-direction:column;gap:2px;font-size:13px;font-weight:600;margin:10px 0}
 .details-card{max-height:92vh;overflow:auto}
 .pill.warn{background:#fdeeda;color:#9a5a12}
+
+/* Password eye toggle (all password fields) */
+.pw-wrap{position:relative;display:block;width:100%}
+.pw-wrap input{width:100%;padding-right:46px!important}
+.pw-eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:40px;height:40px;min-width:40px;display:flex;align-items:center;justify-content:center;background:transparent;border:0;border-radius:8px;color:#5c6e81;cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent}
+.pw-eye:hover{color:#293d50;background:rgba(41,61,80,.07)}
+.pw-eye:focus-visible{outline:2px solid #87986b;outline-offset:1px}
+.pw-eye[aria-pressed="true"]{color:#1f7a4d}

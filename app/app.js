@@ -1,6 +1,37 @@
 const $=id=>document.getElementById(id);
 const sb=window.supabase?window.supabase.createClient(window.SUPABASE_URL,window.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}}):null;
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+/* Show/hide eye toggle on EVERY password field (login, first-login,
+   change/create/reset password, member/staff/owner forms). A
+   MutationObserver enhances fields as they are rendered, so new
+   forms get the eye automatically. Button is type=button: it never
+   submits the form. */
+const EYE_SVG='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE_OFF_SVG='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.9 4.24A9.5 9.5 0 0 1 12 4c6.5 0 10 8 10 8a13.2 13.2 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.5 13.5 0 0 0 2 12s3.5 8 10 8a9.7 9.7 0 0 0 5.39-1.61"/><path d="m2 2 20 20"/><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/></svg>';
+function enhancePasswordFields(root){
+ (root||document).querySelectorAll('input[type="password"]:not([data-eye])').forEach(inp=>{
+  inp.dataset.eye="1";
+  const wrap=document.createElement("span");wrap.className="pw-wrap";
+  inp.parentNode.insertBefore(wrap,inp);wrap.appendChild(inp);
+  const btn=document.createElement("button");
+  btn.type="button";btn.className="pw-eye";btn.innerHTML=EYE_SVG;
+  btn.setAttribute("aria-label","Show password");btn.setAttribute("aria-pressed","false");
+  btn.title="Show password";
+  btn.addEventListener("click",()=>{
+   const show=inp.type==="password";
+   inp.type=show?"text":"password";
+   btn.innerHTML=show?EYE_OFF_SVG:EYE_SVG;
+   btn.setAttribute("aria-label",show?"Hide password":"Show password");
+   btn.setAttribute("aria-pressed",show?"true":"false");
+   btn.title=show?"Hide password":"Show password";
+   inp.focus({preventScroll:true});
+  });
+  wrap.appendChild(btn);
+ });
+}
+enhancePasswordFields(document);
+new MutationObserver(()=>enhancePasswordFields(document))
+ .observe(document.documentElement,{childList:true,subtree:true});
 const money=v=>"₹"+Number(v||0).toLocaleString("en-IN");
 const today=()=>new Date().toISOString().slice(0,10);
 const addDays=(d,n)=>{const x=new Date(d+"T00:00:00");x.setDate(x.getDate()+n);return x.toISOString().slice(0,10)};
