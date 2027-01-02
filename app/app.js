@@ -523,8 +523,10 @@ function plateIcon(label){const L=String(label||"").toUpperCase();
  if(/EVENT/.test(L))return"📅";
  if(/MEMBER|LIVE|ACTIVE|TOTAL|GYM|ACCOUNT|STAFF|TEAM|PLAN|PRODUCT/.test(L))return"👥";
  return"✦"}
-function stat(label,value,note,cls=""){const tone=cls==="navy"?"candy-navy":/^candy-/.test(cls)?cls:toneOf(label);
- return `<div class="stat ${tone}"><span class="plate-chip" aria-hidden="true">${plateIcon(label)}</span><div class="plate-body"><div class="stat-label">${label}</div><div class="stat-value">${value}</div><div class="stat-note">${note}</div></div></div>`}
+function stat(label,value,note,cls="",nav=""){const tone=cls==="navy"?"candy-navy":/^candy-/.test(cls)?cls:toneOf(label);
+ const inner=`<span class="plate-chip" aria-hidden="true">${plateIcon(label)}</span><div class="plate-body"><div class="stat-label">${label}</div><div class="stat-value">${value}</div><div class="stat-note">${note}</div></div>`;
+ return nav?`<button type="button" class="stat stat-tap ${tone}" data-dash-nav="${nav}" title="Tap to open">${inner}<span class="plate-go" aria-hidden="true">›</span></button>`
+ :`<div class="stat ${tone}">${inner}</div>`}
 function empty(msg){return `<div class="empty">${msg}</div>`}
 function item(title,sub,actions="",pill=""){return `<div class="item"><div class="item-main"><strong>${title} ${pill}</strong><small>${sub}</small></div><div class="item-actions">${actions}</div></div>`}
 const editBtn=(type,id)=>`<button class="btn small" data-edit="${type}" data-id="${id}">Edit</button>`;
@@ -710,7 +712,11 @@ function pageTraining(){
 let attMonth=today().slice(0,7);
 function pageCheckin(){
  const t=today(),done=new Map(S.data.attendance.filter(a=>a.checkin_date===t).map(a=>[a.member_id,a]));
- const list=S.data.members.filter(m=>match(m.name,m.phone,m.email,memberCode(m),planName(m),m.status));
+ let list=S.data.members.filter(m=>match(m.name,m.phone,m.email,memberCode(m),planName(m),m.status));
+ const attRange=S.ui.attRange;
+ if(attRange){const from=attRange==="today"?t:attRange==="week"?addDays(t,-6):t.slice(0,7)+"-01";
+  const ids=new Set(S.data.attendance.filter(a=>a.checkin_date>=from&&a.checkin_date<=t).map(a=>a.member_id));
+  list=list.filter(m=>ids.has(m.id))}
  const monthAtt=S.data.attendance.filter(a=>a.checkin_date.slice(0,7)===attMonth);
  const report=S.data.members.map(m=>({m,count:monthAtt.filter(a=>a.member_id===m.id).length,last:lastVisit(m.id)})).sort((a,b)=>b.count-a.count);
  return head("Attendance","QR code attendance, manual check-in/out, today's present members, history and monthly report.",
@@ -721,7 +727,7 @@ function pageCheckin(){
  <div class="card"><div class="card-head"><div><h2>QR / manual attendance</h2><p>Scan member QR with camera, or type Member ID / QR code. Scan again to check out.</p></div></div>
   <div id="qrScanner" class="qr-scanner hidden"><video id="qrVideo" playsinline muted></video><button class="btn danger" data-stop-scan>Stop camera</button><p class="muted" id="qrScanMsg">Point camera at member QR…</p></div>
   <form id="manualQrForm" class="inline-form"><input name="code" placeholder="Member ID e.g. 7DF-2026-ABC123 or QR code" autocomplete="off"><button class="btn primary" type="submit">Check in / out</button></form></div>
- <div class="card"><div class="card-head"><div><h2>Today's present members</h2><p>${done.size} checked in · ${[...done.values()].filter(a=>!a.checked_out_at).length} present now</p></div>${searchBox("Search name, phone or Member ID…")}</div>
+ <div class="card"><div class="card-head"><div><h2>${attRange==="week"?"Checked in — last 7 days":attRange==="month"?"Checked in — this month":"Today's present members"}</h2><p>${attRange&&attRange!=="today"?list.length+" member(s) visited in this period":done.size+" checked in · "+[...done.values()].filter(a=>!a.checked_out_at).length+" present now"}</p></div>${attRange?`<button class="btn small" data-clear-att-range>Show all members</button>`:""}${searchBox("Search name, phone or Member ID…")}</div>
  <div class="list">${list.map(m=>{const a=done.get(m.id);return `<div class="item">${memberAvatar(m)}<div class="item-main"><strong>${esc(m.name)} ${expiryPill(m)}</strong><small>${esc(memberCode(m))} · ${esc(m.phone)} · ${esc(planName(m))} · Last visit ${fmtD(lastVisit(m.id))}${a?"<br>Today: "+esc(a.source||"Manual")+(a.checked_out_at?" · Checked out":" · Present now"):""}</small></div>
    <div class="item-actions"><button class="btn small" data-member-detail="${m.id}">Profile</button>${a?(a.checked_out_at?`<span class="pill grey">Done today</span>`:`<button class="btn small" data-checkout="${a.id}">Check out</button>`):`<button class="btn primary small" data-checkin="${m.id}">Manual check in</button>`}</div></div>`}).join("")||empty("No members found. Add a member first.")}</div></div>
  <div class="card"><div class="card-head"><div><h2>Monthly attendance report</h2><p>Visits per member + last visit date</p></div>
@@ -769,14 +775,17 @@ function staffDetail(id){
  <div class="list">${sal.map(x=>item(money(x.amount)+" · "+esc(x.salary_month),`${fmtD(x.paid_on)} · ${esc(x.method)} · ${esc(x.receipt_no||"")}${x.note?" · "+esc(x.note):""}`,isOwner()?`${editBtn("salary",x.id)}${delBtn("salary",x.id,"salary record")}`:"",statusPill(x.status))).join("")||empty("No salary payments recorded yet.")}</div>`:""}`);
 }
 function pageStaff(){
- const list=S.data.staff.filter(st=>match(st.name,st.phone,st.email,st.role,st.specialty,st.status));
+ let list=S.data.staff.filter(st=>match(st.name,st.phone,st.email,st.role,st.specialty,st.status));
+ if(S.ui.staffFilter==="trainers")list=list.filter(st=>st.is_trainer);
+ else if(S.ui.staffFilter==="present"){const ids=new Set(S.data.staffAttendance.filter(a=>a.attendance_date===today()&&!a.checked_out_at).map(a=>a.staff_id));
+  list=list.filter(st=>ids.has(st.id))}
  const t=today(),month=t.slice(0,7);
  return head("Staff & Permissions","Manage staff profiles, attendance, assigned members, salary records and owner-controlled permissions.",
   `<div class="row"><button class="btn" data-nav="accounts">Accounts</button><button class="btn" data-nav="tasks">Team Tasks</button><button class="btn" data-export="staff">⬇ Staff CSV</button><button class="btn" data-add="salary">Pay Salary</button>${addBtn("staff","Add Trainer / Staff")}</div>`)+
  `<div class="stats">${stat("Team members",S.data.staff.length,"Staff records","lime")}${stat("Trainers",S.data.staff.filter(x=>x.is_trainer).length,"Coaches on the floor")}
  ${stat("Present today",S.data.staffAttendance.filter(a=>a.attendance_date===t&&!a.checked_out_at).length,"Staff checked in now")}
  ${stat("Salary paid this month",money(S.data.salaryPayments.filter(x=>x.salary_month===month&&x.status==="Paid").reduce((a,x)=>a+Number(x.amount||0),0)),"Monthly salary records","orange")}</div>
- <div class="card"><div class="card-head"><div><h2>Your team</h2><p>Staff sign in with the Gym ID, username and password created by the owner in Accounts. Permissions are set by the owner in Edit.</p></div>${searchBox("Search staff / trainer…")}</div>
+ <div class="card"><div class="card-head"><div><h2>${S.ui.staffFilter==="trainers"?"Trainers":S.ui.staffFilter==="present"?"Staff present now":"Your team"}</h2><p>Staff sign in with the Gym ID, username and password created by the owner in Accounts. Permissions are set by the owner in Edit.</p></div>${S.ui.staffFilter?`<button class="btn small" data-clear-staff-filter>Show all staff</button>`:""}${searchBox("Search staff / trainer…")}</div>
  <div class="list">${list.map(st=>{const a=staffToday(st.id);return `<div class="item">${memberAvatar(st,52)}<div class="item-main">
   <strong>${esc(st.name)} ${st.is_trainer?`<span class="pill">${st.is_public?"Trainer · Website":"Trainer"}</span>`:statusPill(st.status)}</strong>
   <small>${esc(st.role||"Staff")}${st.specialty?" · "+esc(st.specialty):""} · ${esc(st.phone)}${st.email?" · "+esc(st.email):""}<br>
@@ -2608,46 +2617,46 @@ function dashGroups(){
  const card=(label,value,page,extra="")=>({label,value,page,extra});
  return [
   ["All Report",[
-   card("Total Members",ms.length,"members"),card("Live Memberships",ms.filter(isActiveMember).length,"members","live"),
-   card("Total Collection",money(collection(d.payments)),"ggmsreports","collection-all"),card("Total Joining",ms.length,"ggmsreports","joined"),
-   card("Gym Due Amount",money(totalPending()),"ggmsreports","due"),card("Total Enquiries",d.leads.length,"leads"),
-   card("Checked In Today",d.attendance.filter(a=>a.checkin_date===t).length,"checkin"),
-   card("Birthday Today",bday,"ggmsreports","today-events"),card("Anniversary Today",anniv,"ggmsreports","today-events"),
-   card("Irregular Members",irregular,"ggmsreports","irregular"),card("Members Left",expiredTotal,"ggmsreports","left"),
-   card("PT / GroupX Members",ms.filter(m=>["PT","GroupX"].includes(m.category)&&isActiveMember(m)).length,"members","PT")]],
+   card("Total Members",ms.length,"dash","members-all"),card("Live Memberships",ms.filter(isActiveMember).length,"dash","members-live"),
+   card("Total Collection",money(collection(d.payments)),"dash","collection-all"),card("Total Joining",ms.length,"dash","joined-all"),
+   card("Gym Due Amount",money(totalPending()),"dash","members-due"),card("Total Enquiries",d.leads.length,"dash","leads-all"),
+   card("Checked In Today",d.attendance.filter(a=>a.checkin_date===t).length,"dash","checkin-today"),
+   card("Birthday Today",bday,"dash","members-birthday"),card("Anniversary Today",anniv,"dash","members-anniversary"),
+   card("Irregular Members",irregular,"dash","members-irregular"),card("Members Left",expiredTotal,"dash","members-expired"),
+   card("PT / GroupX Members",ms.filter(m=>["PT","GroupX"].includes(m.category)&&isActiveMember(m)).length,"dash","members-ptgroupx-live")]],
   ["Expiring Membership",[
-   card("Expiring Today",exp(0),"members","live"),card("Expiring 1–7 Days",expRange(1,7),"ggmsreports","expired"),
-   card("Expiring 1–30 Days",expRange(1,30),"ggmsreports","expired")]],
+   card("Expiring Today",exp(0),"dash","exp-0"),card("Expiring 1–7 Days",expRange(1,7),"dash","exp-1-7"),
+   card("Expiring 1–30 Days",expRange(1,30),"dash","exp-1-30")]],
   ["Collection Report",[
-   card("Today Collection",money(coll(t,t)),"ggmsreports","collection"),card("Week Collection",money(coll(wStart,t)),"ggmsreports","collection"),
-   card("Month Collection",money(coll(mStart,t)),"ggmsreports","collection"),card("Year Collection",money(coll(yStart,t)),"ggmsreports","collection-all")]],
+   card("Today Collection",money(coll(t,t)),"dash","collection-today"),card("Week Collection",money(coll(wStart,t)),"dash","collection-week"),
+   card("Month Collection",money(coll(mStart,t)),"dash","collection-month"),card("Year Collection",money(coll(yStart,t)),"dash","collection-year")]],
   ["Expense Report",[
-   card("Today Expense",money(expn(t,t)),"ggmsreports","profit-loss"),card("Week Expense",money(expn(wStart,t)),"ggmsreports","profit-loss"),
-   card("Month Expense",money(expn(mStart,t)),"ggmsreports","profit-loss"),card("Year Expense",money(expn(yStart,t)),"ggmsreports","profit-loss")]],
+   card("Today Expense",money(expn(t,t)),"dash","expense-today"),card("Week Expense",money(expn(wStart,t)),"dash","expense-week"),
+   card("Month Expense",money(expn(mStart,t)),"dash","expense-month"),card("Year Expense",money(expn(yStart,t)),"dash","expense-year")]],
   ["Joining Members",[
-   card("Today Joining",joined(t,t),"ggmsreports","joined"),card("Week Joining",joined(wStart,t),"ggmsreports","joined"),
-   card("Month Joining",joined(mStart,t),"ggmsreports","joined"),card("Year Joining",joined(yStart,t),"ggmsreports","joined")]],
+   card("Today Joining",joined(t,t),"dash","joined-today"),card("Week Joining",joined(wStart,t),"dash","joined-week"),
+   card("Month Joining",joined(mStart,t),"dash","joined-month"),card("Year Joining",joined(yStart,t),"dash","joined-year")]],
   ["Members Left Report",[
-   card("Left Today",left(t,t),"ggmsreports","left"),card("Left This Week",left(wStart,t),"ggmsreports","left"),
-   card("Left This Month",left(mStart,t),"ggmsreports","left"),card("Left This Year",left(yStart,t),"ggmsreports","left")]],
+   card("Left Today",left(t,t),"dash","left-today"),card("Left This Week",left(wStart,t),"dash","left-week"),
+   card("Left This Month",left(mStart,t),"dash","left-month"),card("Left This Year",left(yStart,t),"dash","left-year")]],
   ["Enquiry Report",[
-   card("Today Enquiry",enq(t,t),"leads"),card("Week Enquiry",enq(wStart,t),"leads"),
-   card("Month Enquiry",enq(mStart,t),"leads"),card("Year Enquiry",enq(yStart,t),"leads")]],
+   card("Today Enquiry",enq(t,t),"dash","leads-today"),card("Week Enquiry",enq(wStart,t),"dash","leads-week"),
+   card("Month Enquiry",enq(mStart,t),"dash","leads-month"),card("Year Enquiry",enq(yStart,t),"dash","leads-year")]],
   ["Reminder and Followups",[
-   card("Today Due",d.leads.filter(l=>l.follow_up_date===t&&!["Converted","Lost","Uninterested"].includes(l.status)).length,"leads","today"),
-   card("Due Reminder 1–3 Days",ms.filter(m=>{const x=daysLeft(m.expiry_date);return x!==null&&x>=1&&x<=3}).length,"notifications"),
-   card("Due Reminder 4–7 Days",ms.filter(m=>{const x=daysLeft(m.expiry_date);return x!==null&&x>=4&&x<=7}).length,"notifications"),
-   card("Due Reminder 8–30 Days",ms.filter(m=>{const x=daysLeft(m.expiry_date);return x!==null&&x>=8&&x<=30}).length,"notifications"),
-   card("Due Amount",ms.filter(m=>pendingOf(m)>0).length,"ggmsreports","due"),
-   card("Delayed Followups",d.leads.filter(l=>l.follow_up_date&&l.follow_up_date<t&&!["Converted","Lost","Uninterested"].includes(l.status)).length,"leads","delayed"),
-   card("Fresh Followups",d.leads.filter(l=>l.status==="New").length,"leads")]],
+   card("Today Due",d.leads.filter(l=>l.follow_up_date===t&&!["Converted","Lost","Uninterested"].includes(l.status)).length,"dash","leads-follow-today"),
+   card("Due Reminder 1–3 Days",ms.filter(m=>{const x=daysLeft(m.expiry_date);return x!==null&&x>=1&&x<=3}).length,"dash","exp-1-3"),
+   card("Due Reminder 4–7 Days",ms.filter(m=>{const x=daysLeft(m.expiry_date);return x!==null&&x>=4&&x<=7}).length,"dash","exp-4-7"),
+   card("Due Reminder 8–30 Days",ms.filter(m=>{const x=daysLeft(m.expiry_date);return x!==null&&x>=8&&x<=30}).length,"dash","exp-8-30"),
+   card("Due Amount",ms.filter(m=>pendingOf(m)>0).length,"dash","members-due"),
+   card("Delayed Followups",d.leads.filter(l=>l.follow_up_date&&l.follow_up_date<t&&!["Converted","Lost","Uninterested"].includes(l.status)).length,"dash","leads-delayed"),
+   card("Fresh Followups",d.leads.filter(l=>l.status==="New").length,"dash","leads-fresh")]],
   ["Extra",[
-   card("Total Trainers",d.staff.filter(x=>x.is_trainer).length,"staff"),card("Total Events",d.gymEvents.length,"general","events"),
-   card("Renewed Members",d.events.filter(e=>e.event_type==="Renewed").length,"ggmsreports","renewed"),
-   card("PT Expiring 1–7 Days",ms.filter(m=>m.category==="PT"&&daysLeft(m.expiry_date)>=0&&daysLeft(m.expiry_date)<=7).length,"ggmsreports","pt-expiring"),
-   card("Weekly Visits",d.attendance.filter(a=>a.checkin_date>=wStart).length,"checkin"),
-   card("Monthly Visits",d.attendance.filter(a=>a.checkin_date.slice(0,7)===t.slice(0,7)).length,"checkin"),
-   card("Frozen Members",ms.filter(m=>m.status==="Frozen").length,"ggmsreports","freeze")]]
+   card("Total Trainers",d.staff.filter(x=>x.is_trainer).length,"dash","staff-trainers"),card("Total Events",d.gymEvents.length,"dash","events-all"),
+   card("Renewed Members",d.events.filter(e=>e.event_type==="Renewed").length,"dash","renewed-all"),
+   card("PT Expiring 1–7 Days",ms.filter(m=>m.category==="PT"&&daysLeft(m.expiry_date)>=0&&daysLeft(m.expiry_date)<=7).length,"dash","members-pt-exp-0-7"),
+   card("Weekly Visits",d.attendance.filter(a=>a.checkin_date>=wStart).length,"dash","checkin-week"),
+   card("Monthly Visits",d.attendance.filter(a=>a.checkin_date.slice(0,7)===t.slice(0,7)).length,"dash","checkin-month"),
+   card("Frozen Members",ms.filter(m=>m.status==="Frozen").length,"dash","members-frozen")]]
  ];
 }
 /* design5: GGMS plate colours — uniform per report group, varied in All Report */
@@ -2715,9 +2724,8 @@ function pageDashboardGGMS(){
   <span class="dash-date">${now.toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"})}</span>
   <span class="dash-strip-btns"><button class="btn small" data-nav="whatsapp">✉ Messages ${d.waMessages.filter(x=>x.status==="queued").length?`<b class="strip-badge">${d.waMessages.filter(x=>x.status==="queued").length}</b>`:""}</button>
   <button class="btn small" data-nav="notices">🔔 Updates ${d.notices.length?`<b class="strip-badge">${d.notices.length}</b>`:""}</button></span></div>`;
- // GGMS report groups start collapsed: cockpit first, full dashboard
- // expandable below (Expand all / tap a group).
- const collapsed=S.ui.dashCollapsed||(S.ui.dashCollapsed=Object.fromEntries(groups.map(([title])=>[groupSlug(title),1])));
+ // GGMS report groups are always open (user decision 2027-01-02):
+ // no collapse option, plates show directly like GGMS.
 
  // ---- Owner cockpit: precise today numbers + who to call/collect ----
  const todayColl=collection(d.payments.filter(x=>x.paid_on===t));
@@ -2732,7 +2740,7 @@ function pageDashboardGGMS(){
  const waQueued=d.waMessages.filter(x=>x.status==="queued").length;
  const incompleteLive=ms.filter(m=>isActiveMember(m)&&!m.deleted_at&&!memberDetailsStatus(m).complete);
  const staffPresent=d.staffAttendance.filter(a=>a.attendance_date===t&&!a.checked_out_at).length;
- const tile=(label,value,note,page,cls)=>`<button type="button" class="cockpit-tile ${cls||""}" data-nav="${page}"><small>${label}</small><strong>${value}</strong><em>${note}</em></button>`;
+ const tile=(label,value,note,nav,cls)=>`<button type="button" class="cockpit-tile ${cls||""}" data-dash-nav="${nav}"><small>${label}</small><strong>${value}</strong><em>${note}</em><span class="plate-go" aria-hidden="true">›</span></button>`;
  const actionRows=[
   ...dueList.slice(0,3).map(({m,amount})=>item("💰 Collect "+money(amount)+" — "+esc(m.name),
    esc(m.phone)+" · "+planName(m)+" · due amount",
@@ -2750,15 +2758,15 @@ function pageDashboardGGMS(){
  const cockpit=`<section class="cockpit">
   <div class="cockpit-head"><h2>🎯 Today cockpit</h2><span>${new Date(t+"T00:00:00").toLocaleDateString("en-IN",{weekday:"long",day:"numeric",month:"short"})}</span></div>
   <div class="cockpit-grid">
-   ${tile("Today collection",money(todayColl),d.payments.filter(x=>x.paid_on===t).length+" payments today","payments","good")}
-   ${tile("Due to collect",money(totalPending()),dueList.length+" members with dues","payments","warn")}
-   ${tile("Expiring today",expToday.length,"Renew these first","members",expToday.length?"bad":"")}
-   ${tile("Expiring in 7 days",exp7.length,"Renewal pipeline","members","warn")}
-   ${tile("Checked in today",checkedToday.length,checkedToday.filter(a=>!a.checked_out_at).length+" inside now","checkin","good")}
-   ${tile("New enquiries",newEnq.length,followDue.length+" follow-ups due","leads","")}
-   ${tile("WhatsApp queue",waQueued,waQueued?"Messages waiting":"Queue clear","whatsapp",waQueued?"warn":"good")}
-   ${tile("Staff present",staffPresent+" / "+d.staff.length,"On duty now","staff","")}
-   <button type="button" class="cockpit-tile ${incompleteLive.length?"warn":"good"}" data-incomplete-members><small>Details incomplete</small><strong>${incompleteLive.length}</strong><em>${incompleteLive.length?"Live members · tap to fill details":"All live members complete"}</em></button>
+   ${tile("Today collection",money(todayColl),d.payments.filter(x=>x.paid_on===t).length+" payments today","collection-today","ck-teal")}
+   ${tile("Due to collect",money(totalPending()),dueList.length+" members with dues","members-due","ck-rose")}
+   ${tile("Expiring today",expToday.length,"Renew these first","exp-0",expToday.length?"ck-red":"ck-green")}
+   ${tile("Expiring in 7 days",exp7.length,"Renewal pipeline","exp-0-7","ck-amber")}
+   ${tile("Checked in today",checkedToday.length,checkedToday.filter(a=>!a.checked_out_at).length+" inside now","checkin-today","ck-green")}
+   ${tile("New enquiries",newEnq.length,followDue.length+" follow-ups due","leads-today","ck-purple")}
+   ${tile("WhatsApp queue",waQueued,waQueued?"Messages waiting":"Queue clear","whatsapp-queue",waQueued?"ck-amber":"ck-green")}
+   ${tile("Staff present",staffPresent+" / "+d.staff.length,"On duty now","staff-present","ck-blue")}
+   <button type="button" class="cockpit-tile ${incompleteLive.length?"ck-orange":"ck-green"}" data-incomplete-members><small>Details incomplete</small><strong>${incompleteLive.length}</strong><em>${incompleteLive.length?"Live members · tap to fill details":"All live members complete"}</em></button>
   </div>
   <div class="cockpit-actions">
    <h3>Who to call / collect now</h3>
@@ -2790,25 +2798,25 @@ function pageDashboardGGMS(){
   <div class="donut-wrap"><div class="donut" style="background:conic-gradient(#12a06e 0 ${livePct}%,#e0654f ${livePct}% 100%)"><span>${livePct}%<small>live</small></span></div>
   <div class="donut-legend"><p><i class="dot-live"></i> Live — <b>${live}</b></p><p><i class="dot-exp"></i> Expired — <b>${expiredN}</b></p><p class="muted">Total ${ms.length} members</p></div></div></div>`:"";
  return headHtml+clockStrip+cockpit+`<div class="stats dash-kpis">
-  ${stat("Live Memberships",live,ms.length?Math.round(live*100/ms.length)+"% of "+ms.length+" total members":"No members yet","navy")}
-  ${stat("Collection Month",money(collMonth),pct(collMonth,collSame),"navy")}
-  ${stat("Joining Month",joinMonth,pct(joinMonth,joinSame),"navy")}
-  ${stat("Expiring 1–7 Days",ms.filter(m=>{const x=daysLeft(m.expiry_date);return x!==null&&x>=1&&x<=7}).length,ms.filter(m=>daysLeft(m.expiry_date)===0).length+" expiring today","navy")}
-  ${stat("Gym Due Amount",money(totalPending()),dueMembers+" members with dues","navy")}
+  ${stat("Live Memberships",live,ms.length?Math.round(live*100/ms.length)+"% of "+ms.length+" total members":"No members yet","navy","members-live")}
+  ${stat("Collection Month",money(collMonth),pct(collMonth,collSame),"navy","collection-month")}
+  ${stat("Joining Month",joinMonth,pct(joinMonth,joinSame),"navy","joined-month")}
+  ${stat("Expiring 1–7 Days",ms.filter(m=>{const x=daysLeft(m.expiry_date);return x!==null&&x>=1&&x<=7}).length,ms.filter(m=>daysLeft(m.expiry_date)===0).length+" expiring today","navy","exp-1-7")}
+  ${stat("Gym Due Amount",money(totalPending()),dueMembers+" members with dues","navy","members-due")}
   </div>
   <div class="dash-controls"><button class="btn small ${S.ui.dashCharts?"primary":""}" data-dash-charts>📊 Charts</button>
-  <span class="dash-controls-right"><button class="btn small" data-dash-expand="1">Expand all</button><button class="btn small" data-dash-expand="0">Collapse all</button></span></div>
+  <span class="dash-controls-right muted">Tap any plate to open its exact list ›</span></div>
   ${charts}
   <div class="card"><div class="card-head"><div><h2>Quick actions</h2></div>
   <div class="row">${addBtn("member","Add Member")}${addBtn("lead","Add Enquiry")}
   <button class="btn" data-nav="checkin">Attendance</button><button class="btn" data-nav="ggmsreports">All Reports</button></div></div>
   <div class="row"><input class="search" id="globalSearchDash" placeholder="Search by name or mobile…" style="max-width:340px">
   <span id="globalSearchDashResults"></span></div></div>
-  ${groups.map(([title,cards])=>{const slug=groupSlug(title),isC=collapsed[slug];
-   return `<div class="ggms-group ggms-group-${slug}"><button type="button" class="ggms-group-head" data-dash-toggle="${slug}" aria-expanded="${!isC}">
+  ${groups.map(([title,cards])=>{const slug=groupSlug(title);
+   return `<section class="ggms-group ggms-group-${slug}"><div class="ggms-group-head">
    <span class="ggms-group-dot ${title==="All Report"?"candy-blue":(GGMS_GROUP_TONE[title]||"candy-blue")}"></span>${title.toUpperCase()}
-   <span class="ggms-group-count">${cards.length}</span><span class="ggms-group-chev">${isC?"▸":"▾"}</span></button>
-   ${isC?"":`<div class="ggms-cards">${cards.map((c,i)=>`<button class="ggms-card ${title==="All Report"?allReportTone(c.label,i):(GGMS_GROUP_TONE[title]||toneOf(c.label))}" data-ggms-card="${c.page}:${esc(c.extra)}"><span class="plate-chip" aria-hidden="true">${plateIcon(c.label)}</span><span class="plate-body"><span class="plate-label">${esc(c.label)}</span><strong>${esc(c.value)}</strong></span></button>`).join("")}</div>`}</div>`}).join("")}
+   <span class="ggms-group-count">${cards.length}</span></div>
+   <div class="ggms-cards">${cards.map((c,i)=>`<button type="button" class="ggms-card ${title==="All Report"?allReportTone(c.label,i):(GGMS_GROUP_TONE[title]||toneOf(c.label))}" data-dash-nav="${esc(c.extra)}" title="Tap to open exact list"><span class="plate-chip" aria-hidden="true">${plateIcon(c.label)}</span><span class="plate-body"><span class="plate-label">${esc(c.label)}</span><strong>${esc(c.value)}</strong></span><span class="plate-go" aria-hidden="true">›</span></button>`).join("")}</div></section>`}).join("")}
   <div class="card"><div class="card-head"><div><h2>Insights</h2><p>Computed from real data only.</p></div></div>
   <div class="list">
    ${item("Retention signal",live+" live of "+ms.length+" members ("+(ms.length?Math.round(live*100/ms.length):0)+"%). Expired: "+ms.filter(isExpired).length+".")}
@@ -2834,7 +2842,7 @@ function memberRowHtml(m,showCreds){
   const live=isActiveMember(m)&&!m.is_blocked&&!m.deleted_at,due=pendingOf(m);
   return `<tr>
    <td class="mt-id"><strong>${esc(memberCode(m))}</strong></td>
-   <td class="mt-photo">${memberAvatar(m,44)}</td>
+   <td class="mt-photo">${memberAvatar(m,34)}</td>
    <td class="mt-name"><strong>${esc(m.name)}</strong>
     <small>${live?'<span class="pill live-pill">Live</span>':expiryPill(m)}${m.category&&m.category!=="Regular"?` <span class="pill grey">${esc(m.category)}</span>`:""}${m.is_blocked?' <span class="pill bad">Blocked</span>':""}${m.deleted_at?' <span class="pill grey">Deleted</span>':""}${memberDetailsStatus(m).complete?'':' <span class="pill warn">Details '+memberDetailsStatus(m).pct+'%</span>'}</small></td>
    <td class="mt-plan">${esc(planName(m))}</td>
@@ -2907,6 +2915,16 @@ function pageMembersGGMS(){
   else if(mp==="joined-30d")list=list.filter(m=>m.join_date&&m.join_date>=addDays(t,-29));
   else if(mp==="expiring-7")list=list.filter(m=>{const d=daysLeft(m.expiry_date);return d!==null&&d>=0&&d<=7});
   else if(mp==="expiring-30")list=list.filter(m=>{const d=daysLeft(m.expiry_date);return d!==null&&d>=0&&d<=30});
+  else if(/^exp-\d+-\d+$/.test(mp)){const[,lo,hi]=mp.split("-").map(Number);
+   list=list.filter(m=>{const d=daysLeft(m.expiry_date);return d!==null&&d>=lo&&d<=hi})}
+  else if(mp==="joined-week")list=list.filter(m=>m.join_date&&m.join_date>=addDays(t,-6)&&m.join_date<=t);
+  else if(mp==="joined-year")list=list.filter(m=>(m.join_date||"").slice(0,4)===t.slice(0,4)&&m.join_date<=t);
+  else if(mp==="birthday-today")list=list.filter(m=>m.date_of_birth&&m.date_of_birth.slice(5)===t.slice(5));
+  else if(mp==="anniversary-today")list=list.filter(m=>m.join_date&&m.join_date.slice(5)===t.slice(5)&&m.join_date.slice(0,4)!==t.slice(0,4));
+  else if(mp==="irregular")list=list.filter(m=>isActiveMember(m)&&(!lastVisit(m.id)||lastVisit(m.id)<addDays(t,-14)));
+  else if(mp==="ptgroupx-live")list=list.filter(m=>["PT","GroupX"].includes(m.category)&&isActiveMember(m));
+  else if(mp==="pt-exp-0-7")list=list.filter(m=>m.category==="PT"&&daysLeft(m.expiry_date)!==null&&daysLeft(m.expiry_date)>=0&&daysLeft(m.expiry_date)<=7);
+  else if(mp==="frozen")list=list.filter(m=>m.status==="Frozen");
   else if(mp==="due")list=list.filter(m=>pendingOf(m)>0);
   else if(mp==="custom"){if(S.ui.memberFrom)list=list.filter(m=>(m.join_date||"")>=S.ui.memberFrom);
    if(S.ui.memberTo)list=list.filter(m=>(m.join_date||"9999")<=S.ui.memberTo)}}
@@ -2921,7 +2939,7 @@ function pageMembersGGMS(){
   :sort==="due"?pendingOf(b)-pendingOf(a):a.name.localeCompare(b.name));
  S._memberFiltered=list;
  const freeze=S.data.freezeRequests.filter(r=>r.status==="Pending");
- return head("Members",titles[tab]||"View Members",
+ return head("Members",S.ui.memberTitle||titles[tab]||"View Members",
    `<div class="row">${hasPerm("members")?addBtn("member","Add Member"):""}</div>`)
  + ggmsTabs("memberTab",[["view","Member Profile / View"],["live","Live"],["vip","VIP"],["pt","PT"],
     ["groupx","GroupX"],["sports","Sports"],["expired","Expired"],["upgrade","Upgrade Plan"],
@@ -2943,7 +2961,7 @@ function pageMembersGGMS(){
       <option value="">All Gender</option>
       ${["Female","Male","Other"].map(g=>`<option ${S.ui.memberGender===g?"selected":""}>${g}</option>`).join("")}</select></label>
      <label class="smart-field"><span>Date filter</span><select class="search" data-ggms-change="memberPreset">
-      ${[["all","All dates"],["joined-today","Joined today"],["joined-month","Joined this month"],["joined-30d","Joined last 30 days"],["expiring-7","Expiring in 1–7 days"],["expiring-30","Expiring in 30 days"],["due","Due pending"],["custom","Joined custom range…"]].map(([v,l])=>`<option value="${v}" ${S.ui.memberPreset===v?"selected":""}>${l}</option>`).join("")}</select></label>
+      ${[["all","All dates"],["joined-today","Joined today"],["joined-month","Joined this month"],["joined-30d","Joined last 30 days"],["expiring-7","Expiring in 0–7 days"],["exp-0-0","Expiring today"],["exp-1-7","Expiring in 1–7 days"],["exp-1-30","Expiring in 1–30 days"],["exp-1-3","Expiring in 1–3 days"],["exp-4-7","Expiring in 4–7 days"],["exp-8-30","Expiring in 8–30 days"],["joined-week","Joined last 7 days"],["joined-year","Joined this year"],["birthday-today","Birthday today"],["anniversary-today","Anniversary today"],["irregular","Irregular (no visit 14d)"],["ptgroupx-live","PT/GroupX live"],["pt-exp-0-7","PT expiring 0–7 days"],["frozen","Frozen"],["due","Due pending"],["custom","Joined custom range…"]].map(([v,l])=>`<option value="${v}" ${S.ui.memberPreset===v?"selected":""}>${l}</option>`).join("")}</select></label>
      ${S.ui.memberPreset==="custom"?`<label class="smart-field"><span>Joined from</span><input type="date" class="search" data-ggms-change="memberFrom" value="${esc(S.ui.memberFrom)}"></label>
      <label class="smart-field"><span>Joined to</span><input type="date" class="search" data-ggms-change="memberTo" value="${esc(S.ui.memberTo)}"></label>`:""}
      <label class="smart-field"><span>Due</span><select class="search" data-ggms-change="memberDue">
@@ -2956,7 +2974,7 @@ function pageMembersGGMS(){
     </div>
     <div class="smart-foot">${exportBar("members")}
      <button class="btn small" data-clear-member-filters>Clear filters</button></div></div>`
- + `<div class="card"><div class="card-head"><div><h2>${titles[tab]||"View Members"}</h2><p>${list.length} member(s) · scroll the table for more</p></div></div>${memberListHtml(list)}</div>`
+ + `<div class="card"><div class="card-head"><div><h2>${esc(S.ui.memberTitle||titles[tab]||"View Members")}</h2><p>${list.length} member(s)${S.ui.memberTitle?" · exactly the members behind the plate you tapped":""} · scroll the table for more</p></div>${S.ui.memberTitle?`<button class="btn small" data-clear-member-filters>Show all members</button>`:""}</div>${memberListHtml(list)}</div>`
  + (freeze.length?`<div class="card"><div class="card-head"><div><h2>Pending freeze requests</h2></div></div>
     <div class="list">${freeze.map(r=>item(esc(memberName(r.member_id)),fmtD(r.requested_start)+" – "+fmtD(r.requested_end)+(r.reason?" · "+esc(r.reason):""),
      `<button class="btn small primary" data-freeze-review="${r.id}" data-approved="true">Approve</button>
@@ -2990,6 +3008,10 @@ function pageLeadsGGMS(){
  else if(tab==="delayed"){list=open.filter(l=>l.follow_up_date&&l.follow_up_date<t);title="Delayed Followup"}
  else if(tab==="uninterested"){list=list.filter(l=>l.status==="Uninterested"||l.status==="Lost");title="Uninterested Enquiry"}
  else if(tab==="category"){title="Category Wise Enquiry"}
+ else if(tab==="fresh"){list=list.filter(l=>l.status==="New");title="Fresh Followups"}
+ if(S.ui.leadPreset&&S.ui.leadPreset!=="all"){const[lf,lt]=S.ui.leadPreset==="custom"&&S.ui.leadFrom?[S.ui.leadFrom,S.ui.leadTo]:presetRange(S.ui.leadPreset);
+  list=list.filter(l=>{const cd=String(l.created_at||"").slice(0,10);return cd>=lf&&cd<=lt});
+  title=S.ui.leadTitle||title}
  list=list.filter(l=>match(l.name,l.phone,l.interest,l.status,l.source,l.category,staffName(l.assigned_to)))
    .sort((a,b)=>(a.follow_up_date||"9999").localeCompare(b.follow_up_date||"9999"));
  let body="";
@@ -3058,7 +3080,7 @@ function reportData(key){
   case "left": return {cols:["Date","Member","Event","Plan","Note"],
     rows:d.events.filter(e=>["Left","Deleted","Expired","Blocked"].includes(e.event_type)&&inRange(String(e.created_at||"").slice(0,10)))
       .map(e=>[String(e.created_at||"").slice(0,10),memberName(e.member_id),e.event_type,e.plan_name||"",e.note||""])
-      .concat(ms.filter(isExpired).map(m=>[m.expiry_date,m.name,"Expired (current)",planName(m),""]))};
+      .concat((S.ui.repFrom||S.ui.repTo)?[]:ms.filter(isExpired).map(m=>[m.expiry_date,m.name,"Expired (current)",planName(m),""]))};
   case "renewed": return {cols:["Date","Member","Plan","Start","Expiry","Amount ₹"],
     rows:d.events.filter(e=>["Renewed","Upgraded"].includes(e.event_type)&&inRange(String(e.created_at||"").slice(0,10)))
       .map(e=>[String(e.created_at||"").slice(0,10),memberName(e.member_id),e.plan_name||"",e.start_date||"",e.expiry_date||"",e.amount??""])};
@@ -3114,6 +3136,9 @@ function reportData(key){
       ms.filter(m=>m.trainer_id===x.id&&m.category==="PT").length,
       d.dietPlans.filter(p=>p.trainer_id===x.id).length,
       d.workoutPlans.filter(p=>p.trainer_id===x.id).length])};
+  case "expense": {const ex=d.expenses.filter(x=>inRange(x.expense_date));
+    return {cols:["Date","Category","Amount ₹","Note"],rows:ex.map(x=>[x.expense_date,x.category||"",x.amount,x.note||""]),
+     foot:"Total expense: "+money(sumBy(ex,x=>x.amount))};}
   case "due": return {cols:memberCols,rows:ms.filter(m=>pendingOf(m)>0).map(memberRow),
     foot:"Total due: "+money(totalPending())};
   case "profit-loss": {const months=[...Array(12)].map((_,i)=>{const dt=new Date();dt.setMonth(dt.getMonth()-(11-i));return dt.toISOString().slice(0,7)});
@@ -3766,27 +3791,74 @@ function globalSearchResults(q){
 }
 
 
+
+/* Dashboard plate -> exact filtered list (design10). Every plate count
+   must match the list it opens. */
+function openDashTarget(key){
+ const t=today(),mStart=t.slice(0,8)+"01",yStart=t.slice(0,4)+"-01-01",wStart=addDays(t,-6);
+ const goMembers=(preset,title,sort="expiry",tab="view")=>{S.ui.memberTab=tab;S.ui.memberPreset=preset;
+  S.ui.memberTitle=title;S.ui.memberSort=sort;S.ui.memberPlan="";S.ui.memberGender="";S.ui.memberDue="";
+  S.ui.memberDetails="";S.ui.memberShown=50;S.page="members";S.search="";render();window.scrollTo(0,0)};
+ const goReport=(report,from,to,preset="custom")=>{S.ui.report=report;S.ui.repFrom=from;S.ui.repTo=to;
+  S.ui.repPreset=preset;S.ui.repSearch="";S.page="ggmsreports";S.search="";render();window.scrollTo(0,0)};
+ const goLeads=(tab,preset,title)=>{S.ui.leadTab=tab;S.ui.leadPreset=preset;S.ui.leadTitle=title;
+  S.page="leads";S.search="";render();window.scrollTo(0,0)};
+ const ranges={today:[t,t,"today"],week:[wStart,t,"custom"],month:[mStart,t,"month"],year:[yStart,t,"year"],all:["","","all"]};
+ const [kind,per]=[key.replace(/-(today|week|month|year|all)$/,""),(key.match(/-(today|week|month|year|all)$/)||[])[1]];
+ if(kind==="collection"&&per){const[f,to,pr]=ranges[per];return goReport("collection",f,to,pr)}
+ if(kind==="expense"&&per){const[f,to,pr]=ranges[per];return goReport("expense",f,to,pr)}
+ if(kind==="left"&&per){const[f,to,pr]=ranges[per];return goReport("left",f,to,pr)}
+ if(kind==="joined"&&per)return goMembers(per==="all"?"all":"joined-"+per,
+   {today:"Joined Today",week:"Joined This Week",month:"Joined This Month",year:"Joined This Year",all:"All Members (Total Joining)"}[per],"joined");
+ if(kind==="leads"&&per){if(per==="week"){S.ui.leadFrom=wStart;S.ui.leadTo=t;return goLeads("view","custom","This Week's Enquiries")}
+  S.ui.leadFrom="";S.ui.leadTo="";return goLeads("view",per,
+   {today:"Today's Enquiries",month:"This Month's Enquiries",year:"This Year's Enquiries",all:"All Enquiries"}[per])}
+ switch(key){
+  case "members-all":return goMembers("all","All Members","name");
+  case "members-live":return goMembers("all","Live Memberships","expiry","live");
+  case "members-expired":return goMembers("all","Members Left / Expired","expiry","expired");
+  case "members-due":return goMembers("due","Members With Due Amount","due");
+  case "members-birthday":return goMembers("birthday-today","Birthday Today","name");
+  case "members-anniversary":return goMembers("anniversary-today","Anniversary Today","name");
+  case "members-irregular":return goMembers("irregular","Irregular Members","name");
+  case "members-ptgroupx-live":return goMembers("ptgroupx-live","PT / GroupX Live Members","expiry");
+  case "members-pt-exp-0-7":return goMembers("pt-exp-0-7","PT Expiring in 0–7 Days");
+  case "members-frozen":return goMembers("frozen","Frozen Members","name");
+  case "exp-0":return goMembers("exp-0-0","Expiring Today");
+  case "exp-0-7":return goMembers("exp-0-7","Expiring in 0–7 Days (incl. today)");
+  case "exp-1-7":return goMembers("exp-1-7","Expiring in 1–7 Days");
+  case "exp-1-30":return goMembers("exp-1-30","Expiring in 1–30 Days");
+  case "exp-1-3":return goMembers("exp-1-3","Expiring in 1–3 Days");
+  case "exp-4-7":return goMembers("exp-4-7","Expiring in 4–7 Days");
+  case "exp-8-30":return goMembers("exp-8-30","Expiring in 8–30 Days");
+  case "leads-follow-today":return goLeads("today","all","");
+  case "leads-delayed":return goLeads("delayed","all","");
+  case "leads-fresh":return goLeads("fresh","all","");
+  case "checkin-today":case "checkin-week":case "checkin-month":
+   S.ui.attRange=key.replace("checkin-","");S.page="checkin";S.search="";render();window.scrollTo(0,0);return;
+  case "staff-trainers":S.ui.staffFilter="trainers";S.page="staff";S.search="";render();window.scrollTo(0,0);return;
+  case "staff-present":S.ui.staffFilter="present";S.page="staff";S.search="";render();window.scrollTo(0,0);return;
+  case "events-all":S.ui.generalTab="events";S.page="general";render();window.scrollTo(0,0);return;
+  case "renewed-all":return goReport("renewed","","","all");
+  case "whatsapp-queue":S.ui.waTab="queue";S.page="whatsapp";render();window.scrollTo(0,0);return;
+  default:S.page="overview";render();
+ }
+}
+
 /* ---------- GGMS event handlers ---------- */
 document.addEventListener("click",async e=>{
  const tab=e.target.closest("[data-ggms-tab]");
  if(tab){const [k,v]=tab.dataset.ggmsTab.split(":");S.ui[k]=v;if(k==="memberTab")S.ui.memberShown=50;render();return}
  if(e.target.closest("[data-dash-charts]")){S.ui.dashCharts=!S.ui.dashCharts;render();return}
- const dExp=e.target.closest("[data-dash-expand]");
- if(dExp){const open=dExp.dataset.dashExpand==="1";S.ui.dashCollapsed={};if(!open)dashGroups().forEach(([t])=>S.ui.dashCollapsed[groupSlug(t)]=1);render();return}
- const dTog=e.target.closest("[data-dash-toggle]");
- if(dTog){S.ui.dashCollapsed=S.ui.dashCollapsed||{};const k=dTog.dataset.dashToggle;S.ui.dashCollapsed[k]=!S.ui.dashCollapsed[k];render();return}
- const card=e.target.closest("[data-ggms-card]");
- if(card){const [page,extra]=card.dataset.ggmsCard.split(":");
-  if(page==="ggmsreports"&&extra)S.ui.report=extra;
-  if(page==="members"&&extra){S.ui.memberTab=["live","PT"].includes(extra)?(extra==="PT"?"pt":"live"):"view"}
-  if(page==="leads"&&extra)S.ui.leadTab=extra;
-  if(page==="general"&&extra)S.ui.generalTab=extra;
-  S.page=page;S.search="";render();window.scrollTo(0,0);return}
+ if(e.target.closest("[data-clear-att-range]")){S.ui.attRange="";render();return}
+ if(e.target.closest("[data-clear-staff-filter]")){S.ui.staffFilter="";render();return}
+ const dashNav=e.target.closest("[data-dash-nav]");
+ if(dashNav){openDashTarget(dashNav.dataset.dashNav);return}
  const rep=e.target.closest("[data-ggms-report]");
  if(rep){S.ui.report=rep.dataset.ggmsReport;S.page="ggmsreports";render();return}
  if(e.target.closest("[data-ggms-clear-range]")){S.ui.repFrom="";S.ui.repTo="";S.ui.repPreset="all";S.ui.repSearch="";render();return}
  if(e.target.closest("[data-clear-member-filters]")){S.search="";S.ui.memberPlan="";S.ui.memberGender="";
-  S.ui.memberPreset="all";S.ui.memberFrom="";S.ui.memberTo="";S.ui.memberDue="";S.ui.memberDetails="";S.ui.memberSort="name";
+  S.ui.memberPreset="all";S.ui.memberFrom="";S.ui.memberTo="";S.ui.memberDue="";S.ui.memberDetails="";S.ui.memberSort="name";S.ui.memberTitle="";S.ui.memberTab="view";
   S.ui.memberShown=Number(S.ui.memberEntries)||50;render();return}
  const smartExp=e.target.closest("[data-smart-export]");
  if(smartExp){const [kind,mode]=smartExp.dataset.smartExport.split(":");
